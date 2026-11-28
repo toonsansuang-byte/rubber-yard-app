@@ -1153,6 +1153,60 @@ function initRealtimeSubscriptions() {
             const amountStr = formatNumber(t.total_price);
             showToast(`⚡ มีรายการใหม่! รหัส ${t.member_code} (${t.member_name}) — ${weightStr} กก. [${amountStr} ฿]`, 'info');
           }
+        } else if (payload.eventType === 'UPDATE' && payload.new) {
+          const t = payload.new;
+          if (isDesktopApp() && t.id) {
+            try {
+              const existing = await window.desktopDB.query(
+                'SELECT id, synced FROM transactions WHERE supabase_id = ? LIMIT 1',
+                [String(t.id)]
+              );
+              if (existing && existing.length > 0) {
+                const localId = existing[0].id;
+                const inQueue = await window.desktopDB.query(
+                  "SELECT id FROM sync_queue WHERE table_name = 'transactions' AND local_id = ? LIMIT 1",
+                  [localId]
+                );
+                // Only apply remote update if this machine has no pending unsynced edit for this bill
+                if (existing[0].synced !== 0 && (!inQueue || inQueue.length === 0)) {
+                  let mappedRoundId = t.round_id;
+                  if (t.round_id) {
+                    const r = await window.desktopDB.query(
+                      'SELECT id FROM purchase_rounds WHERE supabase_id = ? OR id = ? LIMIT 1',
+                      [String(t.round_id), String(t.round_id)]
+                    );
+                    if (r && r.length > 0) mappedRoundId = r[0].id;
+                  }
+                  const normalizedTrips = typeof t.trips === 'string' ? t.trips : JSON.stringify(t.trips || []);
+                  await window.desktopDB.update('transactions', {
+                    round_id: mappedRoundId,
+                    member_code: t.member_code,
+                    member_name: t.member_name,
+                    member_account_no: t.member_account_no || '',
+                    rubber_type: t.rubber_type || 'cup',
+                    gross_weight: t.gross_weight || 0,
+                    cart_weight: t.cart_weight || 0,
+                    net_weight: t.net_weight || 0,
+                    deduction_percent: t.deduction_percent || 0,
+                    final_weight: t.final_weight || 0,
+                    auction_price: t.auction_price || 0,
+                    yard_fee: t.yard_fee || 0,
+                    price_per_kg: t.price_per_kg || 0,
+                    total_price: t.total_price || 0,
+                    trip_count: t.trip_count || 1,
+                    trips: normalizedTrips,
+                    trips_detail: normalizedTrips,
+                    truck_number: t.truck_number || '',
+                    trailer_type: t.trailer_type || '',
+                    confirmed_by_display_name: t.confirmed_by_display_name || '',
+                    synced: 1
+                  }, { id: localId });
+                }
+              }
+            } catch (updErr) {
+              console.warn('Realtime SQLite update error:', updErr);
+            }
+          }
         } else if (payload.eventType === 'DELETE') {
           if (isDesktopApp() && payload.old && payload.old.id) {
             try {
@@ -2577,7 +2631,7 @@ async function initAutoUpdater() {
   if (typeof window.desktopUpdater === 'undefined') {
     const verEl = document.getElementById('app-current-version-text');
     if (verEl) {
-      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.11 (เว็บแอพ)';
+      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.14 (เว็บแอพ)';
     }
     return;
   }
@@ -2798,27 +2852,50 @@ async function init() {
           }
         }
         const dupes = await window.desktopDB.query(`
-          SELECT member_code, round_id, final_weight, COUNT(*) as cnt, GROUP_CONCAT(id) as ids, GROUP_CONCAT(supabase_id) as sids
+          SELECT member_code, round_id, final_weight, COUNT(*) as cnt, GROUP_CONCAT(id) as ids
           FROM transactions
           GROUP BY member_code, round_id, final_weight
           HAVING COUNT(*) > 1
         `) || [];
         for (const d of dupes) {
           if (!d.ids) continue;
-          const ids = String(d.ids).split(',').map(Number);
-          const sids = d.sids ? String(d.sids).split(',') : [];
-          let keepIdx = 0;
-          for (let i = 0; i < sids.length; i++) {
-            if (sids[i] && sids[i] !== 'null' && sids[i] !== 'undefined') {
-              keepIdx = i;
-              break;
+          const ids = String(d.ids).split(',').map(Number).filter(n => !isNaN(n));
+          if (ids.length < 2) continue;
+          const placeholders = ids.map(() => '?').join(',');
+          const rows = await window.desktopDB.query(
+            `SELECT id, supabase_id, date, created_at FROM transactions WHERE id IN (${placeholders}) ORDER BY id ASC`,
+            ids
+          ) || [];
+
+          // Safe duplicate check: NEVER delete two distinct bills that have different supabase_ids
+          // or were created more than 60 seconds apart (e.g., legitimate repeat deliveries of equal weight)!
+          const removedSet = new Set();
+          for (let i = 0; i < rows.length; i++) {
+            if (removedSet.has(rows[i].id)) continue;
+            const r1 = rows[i];
+            const sid1 = (r1.supabase_id && r1.supabase_id !== 'null' && r1.supabase_id !== 'undefined') ? String(r1.supabase_id).trim() : '';
+            const t1 = new Date(r1.date || r1.created_at || 0).getTime();
+
+            for (let j = i + 1; j < rows.length; j++) {
+              if (removedSet.has(rows[j].id)) continue;
+              const r2 = rows[j];
+              const sid2 = (r2.supabase_id && r2.supabase_id !== 'null' && r2.supabase_id !== 'undefined') ? String(r2.supabase_id).trim() : '';
+              const t2 = new Date(r2.date || r2.created_at || 0).getTime();
+
+              // Different valid cloud IDs = definitely two legitimate distinct transactions!
+              if (sid1 && sid2 && sid1 !== sid2) continue;
+
+              // Only treat as accidental duplicate if timestamps are within 60 seconds of each other
+              const timeDiffMs = (!isNaN(t1) && !isNaN(t2)) ? Math.abs(t1 - t2) : Infinity;
+              if (timeDiffMs > 60000) continue;
+
+              // Keep the row that has a supabase_id (or the earlier ID if both match)
+              const remId = (!sid1 && sid2) ? r1.id : r2.id;
+              removedSet.add(remId);
+              await window.desktopDB.run('DELETE FROM transactions WHERE id = ?', [remId]);
+              await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "transactions" AND local_id = ?', [remId]);
+              if (remId === r1.id) break;
             }
-          }
-          const keepId = ids[keepIdx] || ids[0];
-          const removeIds = ids.filter(id => id !== keepId);
-          for (const remId of removeIds) {
-            await window.desktopDB.run('DELETE FROM transactions WHERE id = ?', [remId]);
-            await window.desktopDB.run('DELETE FROM sync_queue WHERE local_id = ?', [remId]);
           }
         }
 
@@ -3179,11 +3256,15 @@ async function loadAndRenderSeasonSummary() {
         rounds = rData || [];
         const roundIds = rounds.map(r => r.id);
         if (roundIds.length > 0) {
-          const { data: tData } = await sb.from('transactions').select('*').in('round_id', roundIds).order('date', { ascending: true });
+          const { data: tData } = await fetchAllSupabaseRows(() =>
+            sb.from('transactions').select('*').in('round_id', roundIds).order('date', { ascending: true })
+          );
           transactions = tData || [];
         } else {
           // Fallback: load all transactions if rounds haven't set season_id on cloud yet
-          const { data: tData } = await sb.from('transactions').select('*').order('date', { ascending: true });
+          const { data: tData } = await fetchAllSupabaseRows(() =>
+            sb.from('transactions').select('*').order('date', { ascending: true })
+          );
           transactions = tData || [];
         }
       } catch (e) {

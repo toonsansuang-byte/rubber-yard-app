@@ -192,6 +192,30 @@ async function dbUpdate(table, payload, matchFilters = {}) {
   }
 }
 
+/**
+ * ดึงข้อมูลจาก Supabase แบบแบ่งหน้าอัตโนมัติ (ข้ามข้อจำกัด 1,000 แถวของ PostgREST)
+ * @param {Function} buildQueryFn - ฟังก์ชันที่คืนค่า Supabase query builder (เช่น () => sb.from('transactions').select('*').order('date', { ascending: false }))
+ * @param {number} pageSize - จำนวนแถวต่อหน้า (ค่าเริ่มต้น 1000)
+ * @returns {Promise<{ data: Array, error: Error|null }>}
+ */
+async function fetchAllSupabaseRows(buildQueryFn, pageSize = 1000) {
+  const allRows = [];
+  let from = 0;
+  try {
+    while (true) {
+      const { data, error } = await buildQueryFn().range(from, from + pageSize - 1);
+      if (error) return { data: allRows, error };
+      if (!data || data.length === 0) break;
+      allRows.push(...data);
+      if (data.length < pageSize) break;
+      from += pageSize;
+    }
+    return { data: allRows, error: null };
+  } catch (err) {
+    return { data: allRows, error: err };
+  }
+}
+
 // ========================================================
 // GLOBAL EXPORT
 // ========================================================
@@ -204,6 +228,7 @@ window.isAppOffline = isAppOffline;
 window.dbQuery = dbQuery;
 window.dbInsert = dbInsert;
 window.dbUpdate = dbUpdate;
+window.fetchAllSupabaseRows = fetchAllSupabaseRows;
 
 // Auto-initialize Supabase client immediately when script loads
 if (typeof window !== 'undefined') {

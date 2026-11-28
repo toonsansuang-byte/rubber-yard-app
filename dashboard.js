@@ -31,9 +31,9 @@ async function renderDashboard(showSpinner = true, newTransaction = null) {
       totalRoundsCount = rounds.length;
     } else {
       if (sb && !isAppOffline()) {
-        const { data: txList } = await sb.from('transactions')
-          .select('*')
-          .order('date', { ascending: false });
+        const { data: txList } = await fetchAllSupabaseRows(() =>
+          sb.from('transactions').select('*').order('date', { ascending: false }).order('id', { ascending: false })
+        );
         allTx = txList || [];
         recentTx = allTx.slice(0, 10);
 
@@ -258,17 +258,23 @@ async function renderDashboardLeaderboard() {
 
         if (targetRound) {
           const tId = targetRound.supabase_id || targetRound.id;
-          const { data } = await sb.from('transactions').select('*').or(`round_id.eq.${tId},round_id.eq.${targetRound.id}`);
+          const { data } = await fetchAllSupabaseRows(() =>
+            sb.from('transactions').select('*').or(`round_id.eq.${tId},round_id.eq.${targetRound.id}`).order('id', { ascending: true })
+          );
           txs = data || [];
         } else {
           const { data } = await sb.from('transactions').select('*').order('id', { ascending: false }).limit(50);
           txs = data || [];
         }
       } else if (scope === 'season') {
-        const { data } = await sb.from('transactions').select('*').gte('date', startOfYear);
+        const { data } = await fetchAllSupabaseRows(() =>
+          sb.from('transactions').select('*').gte('date', startOfYear).order('id', { ascending: true })
+        );
         txs = data || [];
         if (txs.length === 0) {
-          const { data: allData } = await sb.from('transactions').select('*');
+          const { data: allData } = await fetchAllSupabaseRows(() =>
+            sb.from('transactions').select('*').order('id', { ascending: true })
+          );
           txs = allData || [];
         }
       } else if (scope.startsWith('round_')) {
@@ -276,7 +282,9 @@ async function renderDashboardLeaderboard() {
         const { data: rList } = await sb.from('purchase_rounds').select('*');
         const rObj = (rList || []).find(r => String(r.id) === String(targetRoundId) || String(r.supabase_id) === String(targetRoundId));
         const sId = rObj?.supabase_id || targetRoundId;
-        const { data } = await sb.from('transactions').select('*').or(`round_id.eq.${sId},round_id.eq.${targetRoundId}`);
+        const { data } = await fetchAllSupabaseRows(() =>
+          sb.from('transactions').select('*').or(`round_id.eq.${sId},round_id.eq.${targetRoundId}`).order('id', { ascending: true })
+        );
         txs = data || [];
       }
     }

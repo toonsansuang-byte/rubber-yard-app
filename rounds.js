@@ -298,9 +298,12 @@ async function renderRounds() {
         if (currentRound.supabase_id) roundIds.push(String(currentRound.supabase_id));
         txArr = await window.desktopDB.query('SELECT net_weight, final_weight, total_price, member_code FROM transactions WHERE round_id = ? OR round_id = ?', [roundIds[0], roundIds[1] || roundIds[0]]) || [];
       } else if (sb && !isAppOffline()) {
-        const { data: roundTx } = await sb.from('transactions')
-          .select('net_weight, final_weight, total_price, member_code')
-          .eq('round_id', currentRound.id);
+        const { data: roundTx } = await fetchAllSupabaseRows(() =>
+          sb.from('transactions')
+            .select('net_weight, final_weight, total_price, member_code')
+            .eq('round_id', currentRound.id)
+            .order('id', { ascending: true })
+        );
         txArr = roundTx || [];
       }
 
@@ -585,7 +588,9 @@ async function showRoundReport(roundId) {
       if ((!transactions || transactions.length === 0) && sb && !isAppOffline() && round) {
         try {
           const targetRId = round.supabase_id || round.id;
-          const { data: txList } = await sb.from('transactions').select('*').eq('round_id', targetRId).order('created_at', { ascending: true }).limit(2000);
+          const { data: txList } = await fetchAllSupabaseRows(() =>
+            sb.from('transactions').select('*').eq('round_id', targetRId).order('created_at', { ascending: true })
+          );
           if (txList && txList.length > 0) {
             transactions = txList;
           }
@@ -594,11 +599,9 @@ async function showRoundReport(roundId) {
     } else if (sb && !isAppOffline()) {
       const { data } = await sb.from('purchase_rounds').select('*').eq('id', roundId).maybeSingle();
       round = data;
-      const { data: txList } = await sb.from('transactions')
-        .select('*')
-        .eq('round_id', roundId)
-        .order('created_at', { ascending: true })
-        .limit(2000);
+      const { data: txList } = await fetchAllSupabaseRows(() =>
+        sb.from('transactions').select('*').eq('round_id', roundId).order('created_at', { ascending: true })
+      );
       transactions = txList || [];
     }
     if (!round) throw new Error('ไม่พบข้อมูลรอบการรับซื้อ');
@@ -897,7 +900,9 @@ async function exportRoundToExcel(roundId = null) {
       } else if (sb && !isAppOffline()) {
         const { data } = await sb.from('purchase_rounds').select('*').eq('id', roundId).single();
         if (data) round = data;
-        const { data: txList } = await sb.from('transactions').select('*').eq('round_id', roundId).order('created_at', { ascending: true }).limit(2000);
+        const { data: txList } = await fetchAllSupabaseRows(() =>
+          sb.from('transactions').select('*').eq('round_id', roundId).order('created_at', { ascending: true })
+        );
         transactions = txList || [];
       }
     } catch (e) { /* ignore */ }
@@ -918,7 +923,9 @@ async function exportRoundToExcel(roundId = null) {
     if ((!transactions || transactions.length === 0) && sb && !isAppOffline()) {
       try {
         const targetRId = round.supabase_id || round.id;
-        const { data: txList } = await sb.from('transactions').select('*').eq('round_id', targetRId).order('created_at', { ascending: true }).limit(2000);
+        const { data: txList } = await fetchAllSupabaseRows(() =>
+          sb.from('transactions').select('*').eq('round_id', targetRId).order('created_at', { ascending: true })
+        );
         transactions = txList || [];
       } catch (e) {}
     }
@@ -1207,7 +1214,9 @@ async function printRoundReport(roundId = null) {
         transactions = await window.desktopDB.query('SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ?) ORDER BY sequence_no ASC, id ASC', [roundId, String(round?.supabase_id || roundId), String(roundId)]) || [];
       } else if (sb && !isAppOffline()) {
         const { data: rData } = await sb.from('purchase_rounds').select('*').eq('id', roundId).single();
-        const { data: tData } = await sb.from('transactions').select('*').eq('round_id', roundId).order('created_at', { ascending: true }).limit(2000);
+        const { data: tData } = await fetchAllSupabaseRows(() =>
+          sb.from('transactions').select('*').eq('round_id', roundId).order('created_at', { ascending: true })
+        );
         round = rData;
         transactions = tData || [];
       }
