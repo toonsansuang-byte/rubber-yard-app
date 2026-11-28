@@ -1278,13 +1278,13 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">ระบบ / สถาปัตยกรรม:</span>
                   <span style="font-size:1.05rem; font-weight:700; color:var(--text-accent);">
-                    เวอร์ชัน: v1.3.15 (Dual-Mode ERP)
+                    เวอร์ชัน: v1.3.16 (Dual-Mode ERP)
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">แพ็กเกจโปรแกรม:</span>
                   <span style="font-weight:600; color:var(--text-primary);" id="app-current-version-text">
-                    เวอร์ชันปัจจุบัน: v1.3.15
+                    เวอร์ชันปัจจุบัน: v1.3.16
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -1959,9 +1959,191 @@
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-secondary" onclick="closeRoundReportModal()">ปิด</button>
+          <button class="btn btn-secondary" onclick="openMarketDeliveryModal()" title="รายงานแจ้งน้ำหนักส่งมอบยาง (ตลาดกลาง)">📋 แจ้งน้ำหนักส่งมอบยาง</button>
+          <button class="btn btn-secondary" onclick="openMemberWeightSheetModal()" title="ใบจดน้ำหนักสมาชิก แยกครั้งที่ 1-5 (ตลาดกลาง)">📝 ใบจดน้ำหนักสมาชิก</button>
           <button class="btn btn-gold" onclick="exportRoundToExcel()">📊 ดาวน์โหลด Excel (.xlsx)</button>
           <button class="btn btn-primary" onclick="printRoundReport()">🖨️ พิมพ์ / บันทึก PDF (A4)</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MARKET DELIVERY WEIGHT NOTICE MODAL (รายงานแจ้งน้ำหนักส่งมอบยาง) ===== -->
+  <div class="modal-overlay" id="market-delivery-modal">
+    <div class="modal-content" style="max-width: 880px; width: 95%;">
+      <div class="modal-header">
+        <h3>📋 รายงานแจ้งน้ำหนักส่งมอบยาง (ตลาดกลาง)</h3>
+        <button class="modal-close" onclick="closeMarketDeliveryModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 14px; font-size: 0.85rem; color: var(--text-secondary);">
+          ℹ️ ข้อมูลน้ำหนัก, ราคาประมูล, จำนวนเงิน (ก่อนหักค่าจัดการ) และจำนวนสมาชิก ดึงอัตโนมัติจากบิลขายจริงทุกรายการในรอบ <strong id="md-round-title" style="color: var(--text-accent);">-</strong>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px;">
+          <div class="form-group mb-0" style="grid-column: 1 / -1;">
+            <label class="form-label" for="md-heading-text">หัวข้อเอกสาร</label>
+            <input type="text" id="md-heading-text" class="form-input" value="แจ้งน้ำหนักส่งมอบยางกลุ่ม  กลุ่มเกษตรกรชาวสวนยาง กยท.ท่าสะแก" oninput="updateMarketDeliveryPreview()">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label" for="md-auction-date">ประมูลวันที่</label>
+            <input type="date" id="md-auction-date" class="form-input" onchange="updateMarketDeliveryPreview()">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label" for="md-delivery-date">วันส่งมอบยาง</label>
+            <input type="date" id="md-delivery-date" class="form-input" onchange="onMarketDeliveryDateChange()">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label" for="md-weigh-time">เวลาชั่งยาง</label>
+            <input type="text" id="md-weigh-time" class="form-input" value="07:00:00" placeholder="07:00:00" oninput="updateMarketDeliveryPreview()">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label" for="md-note">หมายเหตุ (ถ้ามี)</label>
+            <input type="text" id="md-note" class="form-input" placeholder="เว้นว่างได้" oninput="updateMarketDeliveryPreview()">
+          </div>
+        </div>
+
+        <!-- Live Framed Preview matching WPS / Excel layout -->
+        <div style="background: #ffffff; color: #000000; border: 2px solid #000000; padding: 20px 18px 24px 18px; overflow-x: auto; font-family: 'Sarabun', 'TH Sarabun New', Tahoma, sans-serif;">
+          <div style="display: flex; align-items: center; justify-content: center; position: relative; min-height: 66px; margin-bottom: 14px;">
+            <div id="md-preview-logo-wrap" style="position: absolute; left: 8px; top: 0; display: none;">
+              <img id="md-preview-logo" src="" alt="โลโก้กลุ่ม" style="width: 64px; height: 64px; object-fit: contain;">
+            </div>
+            <div style="text-align: center; padding: 0 76px;">
+              <div style="font-weight: 700; font-size: 1.15rem; color: #000;" id="md-preview-title">
+                แจ้งน้ำหนักส่งมอบยางกลุ่ม  กลุ่มเกษตรกรชาวสวนยาง กยท.ท่าสะแก
+              </div>
+              <div style="font-weight: 700; font-size: 0.98rem; color: #000; margin-top: 4px;" id="md-preview-auction">
+                ประมูลวันที่ -
+              </div>
+            </div>
+          </div>
+
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; text-align: center; margin-bottom: 24px; color: #000;">
+            <thead>
+              <tr>
+                <th style="border: 1px solid #000; padding: 7px 8px; background: #fff; color: #000; font-weight: 700;">วันส่งมอบยาง</th>
+                <th style="border: 1px solid #000; padding: 7px 8px; background: #fff; color: #000; font-weight: 700;">น้ำหนักยาง</th>
+                <th style="border: 1px solid #000; padding: 7px 8px; background: #fff; color: #000; font-weight: 700;">ราคาประมูล</th>
+                <th style="border: 1px solid #000; padding: 7px 8px; background: #fff; color: #000; font-weight: 700;">จำนวนเงิน</th>
+                <th style="border: 1px solid #000; padding: 7px 8px; background: #fff; color: #000; font-weight: 700;">จำนวนสมาชิก</th>
+                <th style="border: 1px solid #000; padding: 7px 8px; background: #fff; color: #000; font-weight: 700;">เวลาชั่งยาง</th>
+                <th style="border: 1px solid #000; padding: 7px 8px; background: #fff; color: #000; font-weight: 700;">หมายเหตุ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border: 1px solid #000; padding: 8px; font-weight: 700;" id="md-preview-delivery-date">-</td>
+                <td style="border: 1px solid #000; padding: 8px; font-weight: 700; text-align: right;" id="md-preview-weight">0.00</td>
+                <td style="border: 1px solid #000; padding: 8px; font-weight: 700; text-align: right;" id="md-preview-price">0.00</td>
+                <td style="border: 1px solid #000; padding: 8px; font-weight: 700; text-align: right;" id="md-preview-amount">0.00</td>
+                <td style="border: 1px solid #000; padding: 8px; font-weight: 700;" id="md-preview-members">0</td>
+                <td style="border: 1px solid #000; padding: 8px; font-weight: 700;" id="md-preview-time">07:00:00</td>
+                <td style="border: 1px solid #000; padding: 8px;" id="md-preview-note"></td>
+              </tr>
+              <tr>
+                <td style="border: 1px solid #000; height: 28px;">&nbsp;</td>
+                <td style="border: 1px solid #000;">&nbsp;</td>
+                <td style="border: 1px solid #000;">&nbsp;</td>
+                <td style="border: 1px solid #000;">&nbsp;</td>
+                <td style="border: 1px solid #000;">&nbsp;</td>
+                <td style="border: 1px solid #000;">&nbsp;</td>
+                <td style="border: 1px solid #000;">&nbsp;</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style="display: flex; justify-content: flex-end; padding-right: 18px;">
+            <table style="border-collapse: collapse; border: none; width: auto; font-size: 0.95rem; color: #000; margin: 0;">
+              <tr>
+                <td style="border: none; padding: 3px 6px; text-align: right; white-space: nowrap;">(ลงชื่อ)</td>
+                <td style="border: none; padding: 3px 4px; text-align: center; white-space: nowrap;">........................................</td>
+                <td style="border: none; padding: 3px 6px; text-align: left; white-space: nowrap;"></td>
+              </tr>
+              <tr>
+                <td style="border: none; padding: 3px 6px; text-align: right; white-space: nowrap;"></td>
+                <td style="border: none; padding: 3px 4px; text-align: center; white-space: nowrap;">( ........................................ )</td>
+                <td style="border: none; padding: 3px 6px; text-align: left; white-space: nowrap;">ประธานฯ/ตัวแทน</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+
+        <div style="margin-top: 10px; font-size: 0.8rem; color: var(--text-muted);" id="md-preview-bill-meta">
+          สรุปจากบิลขายจริง: 0 บิล
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
+        <button class="btn btn-secondary" onclick="closeMarketDeliveryModal()">ปิด</button>
+        <button class="btn btn-primary" onclick="printMarketDeliveryForm()">🖨️ พิมพ์ / บันทึก PDF (A4)</button>
+        <button class="btn btn-gold" onclick="exportMarketDeliveryExcel()">📥 ดาวน์โหลด Excel (.xlsx)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MEMBER WEIGHT SHEET MODAL (ใบจดน้ำหนักสมาชิก ตลาดกลางเชียงราย) ===== -->
+  <div class="modal-overlay" id="member-weight-sheet-modal">
+    <div class="modal-content" style="max-width: 980px; width: 96%;">
+      <div class="modal-header">
+        <h3>📝 ใบจดน้ำหนักสมาชิก (ตลาดกลาง)</h3>
+        <button class="modal-close" onclick="closeMemberWeightSheetModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 14px; font-size: 0.85rem; color: var(--text-secondary);">
+          ℹ️ ข้อมูลรายชื่อและน้ำหนักแยกช่อง <strong>ครั้งที่ 1 – 5+</strong> ดึงจากบิลขายจริงทุกรายการในรอบ <strong id="mws-round-title" style="color: var(--text-accent);">-</strong> (ถ้าเกิน 5 ครั้ง ระบบขยายคอลัมน์ให้อัตโนมัติ และยอดรวมตรงกับรายงานส่งมอบ 100%)
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px;">
+          <div class="form-group mb-0" style="grid-column: 1 / -1;">
+            <label class="form-label" for="mws-market-title">บรรทัดที่ 1 (ชื่อแบบบันทึก / ตลาดกลาง)</label>
+            <input type="text" id="mws-market-title" class="form-input" value="แบบบันทึกน้ำหนักสมาชิกผู้ขายยางผ่านสำนักงานตลาดกลางยางพาราจังหวัดเชียงราย" oninput="updateMemberWeightSheetPreview()">
+          </div>
+          <div class="form-group mb-0" style="grid-column: 1 / -1;">
+            <label class="form-label" for="mws-group-title">บรรทัดที่ 2 (ใบจดน้ำหนักสมาชิก กลุ่ม)</label>
+            <input type="text" id="mws-group-title" class="form-input" value="ใบจดน้ำหนักสมาชิก กลุ่ม  เกษตรกรชาวสวนยาง กยท.ท่าสะแก" oninput="updateMemberWeightSheetPreview()">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label" for="mws-auction-date">ประมูลวันที่ <small style="color: var(--text-muted);">(ก่อนส่งมอบ 1 วัน / แก้ได้)</small></label>
+            <input type="date" id="mws-auction-date" class="form-input" onchange="updateMemberWeightSheetPreview()">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label" for="mws-delivery-date">วันส่งมอบวันที่</label>
+            <input type="date" id="mws-delivery-date" class="form-input" onchange="onMemberSheetDeliveryDateChange()">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label" for="mws-split-mode">รูปแบบช่องชั่งน้ำหนัก (ครั้งที่ 1, 2, 3...)</label>
+            <select id="mws-split-mode" class="form-input" onchange="onMemberSheetSplitModeChange()">
+              <option value="trip">⚖️ แยกตามเที่ยวชั่งจริงทุกเที่ยว (แนะนำ)</option>
+              <option value="bill">🧾 แยกตามบิลที่มาขาย</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Live Preview Box -->
+        <div style="background: #ffffff; color: #000000; border: 1px solid #94a3b8; border-radius: var(--radius-md); padding: 16px; max-height: 410px; overflow: auto; font-family: 'TH Sarabun New', 'Sarabun', Tahoma, sans-serif;">
+          <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 12px;">
+            <div id="mws-preview-logo-wrap" style="flex-shrink: 0;">
+              <img id="mws-preview-logo" src="" alt="โลโก้ สตก.จ.เชียงราย" style="width: 58px; height: 102px; object-fit: contain;">
+            </div>
+            <div style="flex: 1; text-align: center; line-height: 1.45;">
+              <div style="font-weight: 700; font-size: 1.05rem;" id="mws-preview-line1">-</div>
+              <div style="font-weight: 700; font-size: 1rem;" id="mws-preview-line2">-</div>
+              <div style="font-weight: 700; font-size: 0.95rem;" id="mws-preview-auction">ประมูลวันที่ -</div>
+              <div style="font-weight: 700; font-size: 0.95rem;" id="mws-preview-delivery">วันส่งมอบวันที่ -</div>
+            </div>
+          </div>
+
+          <div id="mws-preview-table-wrap"></div>
+        </div>
+
+        <div style="margin-top: 10px; font-size: 0.8rem; color: var(--text-muted);" id="mws-preview-meta">
+          สรุปสมาชิกทั้งหมด 0 คน (0 บิล)
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
+        <button class="btn btn-secondary" onclick="closeMemberWeightSheetModal()">ปิด</button>
+        <button class="btn btn-primary" onclick="printMemberWeightSheet()">🖨️ พิมพ์ / บันทึก PDF (A4)</button>
+        <button class="btn btn-gold" onclick="exportMemberWeightSheetExcel()">📥 ดาวน์โหลด Excel (.xlsx)</button>
       </div>
     </div>
   </div>
@@ -2547,6 +2729,8 @@
     <script src="js/auth.js"></script>
   <script src="js/members.js"></script>
     <script src="js/purchase.js"></script>
+  <script src="js/raot-logo.js"></script>
+  <script src="js/cm-chiangrai-logo.js"></script>
   <script src="js/rounds.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/history.js"></script>
