@@ -105,71 +105,7 @@ async function initPurchase(forceReset = false) {
   const savedTruck = truckSelect ? truckSelect.value : '';
   const savedTrailer = trailerSelect ? trailerSelect.value : 'head';
 
-  if (truckSelect) {
-    try {
-      let existingTrucks = [];
-      if (isDesktopApp()) {
-        let rows = [];
-        if (currentRound) {
-          rows = await window.desktopDB.query('SELECT DISTINCT truck_number FROM transactions WHERE (round_id = ? OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ?)) AND truck_number != ""', [currentRound.id, currentRound.id]);
-        } else {
-          rows = await window.desktopDB.query('SELECT DISTINCT truck_number FROM transactions WHERE truck_number != "" ORDER BY id DESC LIMIT 100');
-        }
-        existingTrucks = Array.from(new Set((rows || []).map(t => decodeTripsFromTruckNumber(t.truck_number).cleanTruckNumber).filter(Boolean)));
-      } else if (sb && !isAppOffline()) {
-        let query = sb.from('transactions').select('truck_number').neq('truck_number', '');
-        if (currentRound) query = query.eq('round_id', currentRound.id);
-        const { data: tData } = await query;
-        existingTrucks = Array.from(new Set((tData || []).map(t => decodeTripsFromTruckNumber(t.truck_number).cleanTruckNumber).filter(Boolean)));
-      }
-
-      // Filter out invalid/NEW values
-      const validExistingTrucks = existingTrucks.filter(t => t && t !== 'NEW');
-
-      // Find max truck number (e.g. คันที่ 3 -> max is 3)
-      let maxTruckNo = 3;
-      for (const t of validExistingTrucks) {
-        const m = t.match(/คันที่\s*(\d+)/);
-        if (m) {
-          const n = parseInt(m[1], 10);
-          if (n > maxTruckNo) maxTruckNo = n;
-        }
-      }
-
-      // Provide at least คันที่ 1 ถึง คันที่ 5 by default, or up to maxTruckNo + 1
-      const targetLimit = Math.max(5, maxTruckNo + 1);
-      const truckList = [];
-      for (let i = 1; i <= targetLimit; i++) {
-        truckList.push(`คันที่ ${i}`);
-      }
-      for (const t of validExistingTrucks) {
-        if (!truckList.includes(t)) {
-          truckList.push(t);
-        }
-      }
-
-      if (savedTruck && savedTruck !== 'NEW') {
-        const cleanSaved = decodeTripsFromTruckNumber(savedTruck).cleanTruckNumber;
-        if (cleanSaved && !truckList.includes(cleanSaved)) {
-          truckList.push(cleanSaved);
-        }
-      }
-
-      truckSelect.innerHTML = '<option value="">-- ไม่ระบุ --</option>' +
-        truckList.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('') +
-        '<option value="NEW">➕ เพิ่มรถคันใหม่...</option>';
-
-      if (savedTruck && savedTruck !== 'NEW') {
-        truckSelect.value = savedTruck;
-        truckSelect.dataset.prevTruck = savedTruck;
-      } else {
-        truckSelect.value = '';
-        truckSelect.dataset.prevTruck = '';
-      }
-    } catch (e) {
-      console.warn('Populate truck options error:', e);
-    }
-  }
+  await populatePurchaseTruckOptions(savedTruck, currentRound ? currentRound.id : null);
 
   if (trailerSelect && savedTrailer) {
     trailerSelect.value = savedTrailer;
@@ -188,6 +124,76 @@ async function initPurchase(forceReset = false) {
   calculatePrice();
   updatePurchaseDualModeUI();
   updatePurchaseTruckIndicator();
+}
+
+async function populatePurchaseTruckOptions(selectedTruckVal = '', targetRoundId = null) {
+  const truckSelect = document.getElementById('purchase-truck-number');
+  if (!truckSelect) return;
+
+  try {
+    let existingTrucks = [];
+    const roundIdToQuery = targetRoundId || (currentRound ? currentRound.id : null);
+    if (isDesktopApp()) {
+      let rows = [];
+      if (roundIdToQuery) {
+        rows = await window.desktopDB.query(
+          'SELECT DISTINCT truck_number FROM transactions WHERE (round_id = ? OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ?) OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ?)) AND truck_number != ""',
+          [roundIdToQuery, roundIdToQuery, String(roundIdToQuery)]
+        );
+      } else {
+        rows = await window.desktopDB.query('SELECT DISTINCT truck_number FROM transactions WHERE truck_number != "" ORDER BY id DESC LIMIT 100');
+      }
+      existingTrucks = Array.from(new Set((rows || []).map(t => decodeTripsFromTruckNumber(t.truck_number).cleanTruckNumber).filter(Boolean)));
+    } else if (sb && !isAppOffline()) {
+      let query = sb.from('transactions').select('truck_number').neq('truck_number', '');
+      if (roundIdToQuery) query = query.eq('round_id', roundIdToQuery);
+      const { data: tData } = await query;
+      existingTrucks = Array.from(new Set((tData || []).map(t => decodeTripsFromTruckNumber(t.truck_number).cleanTruckNumber).filter(Boolean)));
+    }
+
+    const validExistingTrucks = existingTrucks.filter(t => t && t !== 'NEW');
+
+    let maxTruckNo = 3;
+    for (const t of validExistingTrucks) {
+      const m = t.match(/คันที่\s*(\d+)/);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n > maxTruckNo) maxTruckNo = n;
+      }
+    }
+
+    const targetLimit = Math.max(5, maxTruckNo + 1);
+    const truckList = [];
+    for (let i = 1; i <= targetLimit; i++) {
+      truckList.push(`คันที่ ${i}`);
+    }
+    for (const t of validExistingTrucks) {
+      if (!truckList.includes(t)) {
+        truckList.push(t);
+      }
+    }
+
+    const cleanSelected = (selectedTruckVal && selectedTruckVal !== 'NEW')
+      ? decodeTripsFromTruckNumber(selectedTruckVal).cleanTruckNumber
+      : '';
+    if (cleanSelected && cleanSelected !== 'NEW' && !truckList.includes(cleanSelected)) {
+      truckList.push(cleanSelected);
+    }
+
+    truckSelect.innerHTML = '<option value="">-- ไม่ระบุ --</option>' +
+      truckList.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('') +
+      '<option value="NEW">➕ เพิ่มรถคันใหม่...</option>';
+
+    if (cleanSelected && cleanSelected !== 'NEW') {
+      truckSelect.value = cleanSelected;
+      truckSelect.dataset.prevTruck = cleanSelected;
+    } else {
+      truckSelect.value = '';
+      truckSelect.dataset.prevTruck = '';
+    }
+  } catch (e) {
+    console.warn('Populate truck options error:', e);
+  }
 }
 
 function updatePurchaseTruckIndicator() {
@@ -540,10 +546,12 @@ function clearSelectedMember() {
   document.getElementById('selected-member-info').classList.remove('show');
 }
 
-function selectRubberType(type) {
+function selectRubberType(type, savePreference = true) {
   const hiddenInput = document.getElementById('rubber-type');
   if (hiddenInput) hiddenInput.value = type;
-  try { localStorage.setItem('last_selected_rubber_type', type); } catch (e) {}
+  if (savePreference && !window.editingTransaction) {
+    try { localStorage.setItem('last_selected_rubber_type', type); } catch (e) {}
+  }
 
   const btnCup = document.getElementById('btn-type-cup');
   const btnOvernight = document.getElementById('btn-type-overnight');
@@ -614,7 +622,10 @@ function onRubberTypeChange() {
 function calculatePrice() {
   const cartWeight = parseFloat(document.getElementById('cart-weight').value) || 0;
   const auctionPrice = parseFloat(document.getElementById('price-per-kg').value) || 0;
-  const yardFee = cachedSettings && cachedSettings.yard_fee !== undefined ? parseFloat(cachedSettings.yard_fee) : 0.50;
+  let yardFee = cachedSettings && cachedSettings.yard_fee !== undefined ? parseFloat(cachedSettings.yard_fee) : 0.50;
+  if (editingTransaction && editingTransaction.yard_fee !== undefined && editingTransaction.yard_fee !== null && !isNaN(Number(editingTransaction.yard_fee))) {
+    yardFee = parseFloat(editingTransaction.yard_fee);
+  }
   const netPricePerKg = Math.max(0, auctionPrice - yardFee);
 
   const netHint = document.getElementById('net-price-hint');
@@ -626,7 +637,10 @@ function calculatePrice() {
     }
   }
 
-  const deductionPercent = cachedSettings?.deduction_percent || 0;
+  let deductionPercent = cachedSettings?.deduction_percent || 0;
+  if (editingTransaction && editingTransaction.deduction_percent !== undefined && editingTransaction.deduction_percent !== null && !isNaN(Number(editingTransaction.deduction_percent))) {
+    deductionPercent = parseFloat(editingTransaction.deduction_percent);
+  }
 
   let totalNet = 0;
   const detailHtml = [];
@@ -672,7 +686,7 @@ function calculatePrice() {
 }
 
 async function saveTransaction(confirmedOverride = false) {
-  if (!currentRound) {
+  if (!currentRound && !editingTransaction) {
     showToast('❌ ยังไม่ได้เปิดรอบการรับซื้อ กรุณาเปิดรอบการรับซื้อก่อนทำรายการ', 'error');
     return;
   }
@@ -680,10 +694,16 @@ async function saveTransaction(confirmedOverride = false) {
 
   const cartWeight = parseFloat(document.getElementById('cart-weight').value) || 0;
   const auctionPrice = parseFloat(document.getElementById('price-per-kg').value) || 0;
-  const yardFee = cachedSettings && cachedSettings.yard_fee !== undefined ? parseFloat(cachedSettings.yard_fee) : 0.50;
+  let yardFee = cachedSettings && cachedSettings.yard_fee !== undefined ? parseFloat(cachedSettings.yard_fee) : 0.50;
+  if (editingTransaction && editingTransaction.yard_fee !== undefined && editingTransaction.yard_fee !== null && !isNaN(Number(editingTransaction.yard_fee))) {
+    yardFee = parseFloat(editingTransaction.yard_fee);
+  }
   const netPricePerKg = Math.max(0, auctionPrice - yardFee);
   const rubberType = document.getElementById('rubber-type').value;
-  const deductionPercent = cachedSettings?.deduction_percent || 0;
+  let deductionPercent = cachedSettings?.deduction_percent || 0;
+  if (editingTransaction && editingTransaction.deduction_percent !== undefined && editingTransaction.deduction_percent !== null && !isNaN(Number(editingTransaction.deduction_percent))) {
+    deductionPercent = parseFloat(editingTransaction.deduction_percent);
+  }
 
   // Direct DOM trip input reading to guarantee all on-screen trip boxes are captured
   const tripInputEls = document.querySelectorAll('.trip-gross-input');
@@ -765,101 +785,152 @@ async function saveTransaction(confirmedOverride = false) {
     const editorName = currentUser?.display_name || currentUser?.username || 'ผู้ดูแลระบบ';
     const editTimestamp = formatDateTime(new Date().toISOString());
     const editorLabel = `${editorName} (${editTimestamp})`;
+    const historicalBuyer = editingTransaction.buyer_name || editingTransaction.auction_buyer || cachedSettings?.auction_buyer || '';
+    const tripsJsonStr = JSON.stringify(tripDetails);
 
     const updateDataSQLite = {
       rubber_type: rubberType,
       gross_weight: totalGross,
       cart_weight: totalCart,
       net_weight: totalNet,
-      deduction_percent: deductionPercent,  // FIX H2: Use actual calculated value instead of 0
+      deduction_percent: deductionPercent,
       final_weight: finalWeight,
       auction_price: auctionPrice,
       yard_fee: yardFee,
       price_per_kg: netPricePerKg,
       total_price: totalPrice,
       trip_count: tripDetails.length,
-      trips: JSON.stringify(tripDetails),
-      trips_detail: JSON.stringify(tripDetails),
+      trips: tripsJsonStr,
+      trips_detail: tripsJsonStr,
       member_code: selectedMember.code,
       member_name: selectedMember.name,
       member_account_no: selectedMember.account_no || '',
-      buyer_name: cachedSettings?.auction_buyer || '',
-      auction_buyer: cachedSettings?.auction_buyer || '',
+      buyer_name: historicalBuyer,
+      auction_buyer: historicalBuyer,
       truck_number: encodedTruckNumber,
       trailer_type: trailerType,
       confirmed_by_display_name: editorLabel
     };
 
-    // FIX H1: Include ALL important fields in cloud update payload
+    // Clean cloud payload: include trips, exclude local-only columns (buyer_name, auction_buyer, trips_detail)
     const updateDataCloud = {
       rubber_type: rubberType,
       gross_weight: totalGross,
       cart_weight: totalCart,
       net_weight: totalNet,
-      deduction_percent: deductionPercent,  // FIX H2
+      deduction_percent: deductionPercent,
       final_weight: finalWeight,
       auction_price: auctionPrice,
       yard_fee: yardFee,
       price_per_kg: netPricePerKg,
       total_price: totalPrice,
       trip_count: tripDetails.length,
+      trips: tripsJsonStr,
       member_code: selectedMember.code,
       member_name: selectedMember.name,
       member_account_no: selectedMember.account_no || '',
-      buyer_name: cachedSettings?.auction_buyer || '',
-      auction_buyer: cachedSettings?.auction_buyer || '',
       truck_number: encodedTruckNumber,
       trailer_type: trailerType,
       confirmed_by_display_name: editorLabel
     };
 
-    try {
-      if (isDesktopApp()) {
-        await window.desktopDB.update('transactions', { ...updateDataSQLite, synced: 0 }, { id: editingTransaction.id });
-        
-        const isUUID = (s) => typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
-        const targetCloudId = isUUID(editingTransaction.supabase_id) ? editingTransaction.supabase_id : (isUUID(editingTransaction.id) ? editingTransaction.id : '');
+    const runCloudUpdateWithRetry = async (targetId, payloadObj) => {
+      const cleanPayload = { ...payloadObj };
+      let res = await sb.from('transactions').update(cleanPayload).eq('id', targetId).select();
+      while (res && res.error && res.error.message && res.error.message.includes('column')) {
+        const match = res.error.message.match(/Could not find the '([^']+)' column/);
+        if (match && match[1] && cleanPayload[match[1]] !== undefined) {
+          delete cleanPayload[match[1]];
+          res = await sb.from('transactions').update(cleanPayload).eq('id', targetId).select();
+        } else {
+          break;
+        }
+      }
+      return res;
+    };
 
-        await window.desktopDB.insert('sync_queue', {
-          table_name: 'transactions',
-          action: 'UPDATE',
-          row_data: JSON.stringify({
-            ...editingTransaction,
-            ...updateDataCloud,
-            supabase_id: targetCloudId,
-            id: targetCloudId || editingTransaction.id
-          }),
-          local_id: editingTransaction.id
-        });
+    try {
+      const wasReturnToHistory = Boolean(window.returnToHistoryAfterEdit);
+      const originalEditingTx = editingTransaction;
+
+      if (isDesktopApp()) {
+        await window.desktopDB.update('transactions', { ...updateDataSQLite, synced: 0 }, { id: originalEditingTx.id });
+
+        const isUUID = (s) => typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+        let targetCloudId = isUUID(originalEditingTx.supabase_id) ? originalEditingTx.supabase_id : (isUUID(originalEditingTx.id) ? originalEditingTx.id : '');
+        let cloudUpdated = false;
 
         if (sb && !isAppOffline()) {
           try {
+            if (!targetCloudId && originalEditingTx.member_code && originalEditingTx.date) {
+              // Strictly match by original member_code + exact timestamp prefix (NEVER blindly pick candidates[0]!)
+              const txDatePrefix = String(originalEditingTx.date).slice(0, 19);
+              const { data: matchTxs } = await sb.from('transactions').select('id, date').eq('member_code', originalEditingTx.member_code).limit(20);
+              const exactMatch = (matchTxs || []).find(t => t.date && String(t.date).slice(0, 19) === txDatePrefix);
+              if (exactMatch && isUUID(exactMatch.id)) {
+                targetCloudId = exactMatch.id;
+                await window.desktopDB.update('transactions', { supabase_id: targetCloudId }, { id: originalEditingTx.id });
+              }
+            }
+
             if (targetCloudId) {
-              await sb.from('transactions').update(updateDataCloud).eq('id', targetCloudId);
-            } else if (editingTransaction.member_code) {
-              const txDatePrefix = (editingTransaction.date || '').slice(0, 19);
-              const { data: matchTxs } = await sb.from('transactions').select('id, date').eq('member_code', editingTransaction.member_code).limit(10);
-              const match = (matchTxs || []).find(t => t.date && t.date.startsWith(txDatePrefix)) || (matchTxs && matchTxs[0]);
-              if (match) {
-                await sb.from('transactions').update(updateDataCloud).eq('id', match.id);
-                await window.desktopDB.update('transactions', { supabase_id: match.id }, { id: editingTransaction.id });
+              const res = await runCloudUpdateWithRetry(targetCloudId, updateDataCloud);
+              if (!res.error && res.data && res.data.length > 0) {
+                cloudUpdated = true;
+                await window.desktopDB.update('transactions', { synced: 1, supabase_id: targetCloudId }, { id: originalEditingTx.id });
+                await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "transactions" AND action = "UPDATE" AND local_id = ?', [originalEditingTx.id]);
+              } else if (res.error) {
+                console.warn('Direct cloud update tx error:', res.error);
               }
             }
           } catch (e) {
             console.warn('Direct cloud update tx error:', e);
           }
         }
+
+        if (!cloudUpdated) {
+          // If an unsynced INSERT for this local_id already exists in sync_queue, update that INSERT payload instead of adding a conflicting UPDATE
+          const pendingInsert = await window.desktopDB.query(
+            'SELECT id, row_data FROM sync_queue WHERE table_name = "transactions" AND action = "INSERT" AND local_id = ? LIMIT 1',
+            [originalEditingTx.id]
+          );
+          if (pendingInsert && pendingInsert.length > 0) {
+            let existingPayload = {};
+            try { existingPayload = JSON.parse(pendingInsert[0].row_data || '{}'); } catch (e) {}
+            const mergedInsert = { ...existingPayload, ...updateDataCloud };
+            await window.desktopDB.update('sync_queue', { row_data: JSON.stringify(mergedInsert), retry_count: 0 }, { id: pendingInsert[0].id });
+          } else {
+            await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "transactions" AND action = "UPDATE" AND local_id = ?', [originalEditingTx.id]);
+            await window.desktopDB.insert('sync_queue', {
+              table_name: 'transactions',
+              action: 'UPDATE',
+              row_data: JSON.stringify({
+                ...originalEditingTx,
+                ...updateDataCloud,
+                orig_member_code: originalEditingTx.member_code,
+                orig_date: originalEditingTx.date,
+                supabase_id: targetCloudId,
+                id: targetCloudId || originalEditingTx.id
+              }),
+              local_id: originalEditingTx.id
+            });
+          }
+        }
       } else if (sb && !isAppOffline()) {
-        const { error } = await sb.from('transactions').update(updateDataCloud).eq('id', editingTransaction.id);
-        if (error) throw error;
+        const res = await runCloudUpdateWithRetry(originalEditingTx.id, updateDataCloud);
+        if (res.error) throw res.error;
       }
 
       const receiptObj = {
-        ...editingTransaction,
+        ...originalEditingTx,
         ...updateDataSQLite
       };
 
-      // Reset edit mode
+      // Update local memory trips cache
+      if (!window._transactionTripsCache) window._transactionTripsCache = {};
+      if (receiptObj.id) window._transactionTripsCache[String(receiptObj.id)] = tripDetails;
+
+      // Reset edit mode & clear form cleanly so stale edited data never lingers on Purchase screen
       editingTransaction = null;
       const banner = document.getElementById('purchase-edit-banner');
       const saveBtn = document.getElementById('save-transaction-btn');
@@ -869,10 +940,14 @@ async function saveTransaction(confirmedOverride = false) {
         saveBtn.style.background = '';
         saveBtn.style.borderColor = '';
       }
+      clearSelectedMember();
+      trips = [{ grossWeight: 0 }];
+      renderTrips();
+      calculatePrice();
 
       hideLoading();
       showToast('✅ บันทึกการแก้ไขธุรกรรมสำเร็จ!', 'success');
-      showReceipt(receiptObj);
+      showReceipt(receiptObj, wasReturnToHistory ? 'history' : 'purchase');
       return;
     } catch (updateErr) {
       hideLoading();
@@ -1888,9 +1963,10 @@ function printReceipt() {
   frameDoc.close();
 
   // Close receipt modal immediately
+  const wasReturningToHistory = Boolean(window.returnToHistoryAfterEdit);
   closeReceiptModal();
 
-  if (receiptSourceSection === 'purchase') {
+  if (!wasReturningToHistory && receiptSourceSection === 'purchase') {
     navigateTo('purchase');
     if (typeof initPurchase === 'function') {
       initPurchase();
@@ -1961,36 +2037,54 @@ async function editTransactionOnPurchasePage(txId) {
     const yardFee = (tx.yard_fee !== undefined && tx.yard_fee !== null && !isNaN(Number(tx.yard_fee))) ? parseFloat(tx.yard_fee) : (cachedSettings && cachedSettings.yard_fee !== undefined ? parseFloat(cachedSettings.yard_fee) : 0.50);
     const cartEl = document.getElementById('cart-weight');
     const priceEl = document.getElementById('price-per-kg');
-    if (cartEl) cartEl.value = tx.cart_weight || cachedSettings?.default_cart_weight || 0;
     // Use tx.auction_price if available, otherwise reconstruct from price_per_kg + yard_fee
     if (priceEl) priceEl.value = tx.auction_price ? Number(tx.auction_price).toFixed(2) : (Number(tx.price_per_kg || 0) + yardFee).toFixed(2);
 
-    // Set rubber_type to match original transaction
-    selectRubberType(tx.rubber_type || 'cup');
+    // Set rubber_type to match original transaction WITHOUT overwriting sticky localStorage preference
+    selectRubberType(tx.rubber_type || 'cup', false);
 
-    // FIX C5: Decode trips from truck_number FIRST (primary source of truth)
+    // Decode trips from trips/trips_detail fields FIRST (scale source of truth)
     let tripsArr = [];
+    let hasDecodedTrips = false;
     try {
-      // Priority 1: Decode from truck_number (same as buildReceiptCopyHTML)
-      if (tx.truck_number && typeof decodeTripsFromTruckNumber === 'function') {
+      if (tx.trips && typeof tx.trips === 'string' && tx.trips.trim().startsWith('[') && tx.trips.trim() !== '[]') tripsArr = JSON.parse(tx.trips);
+      else if (tx.trips_detail && typeof tx.trips_detail === 'string' && tx.trips_detail.trim().startsWith('[') && tx.trips_detail.trim() !== '[]') tripsArr = JSON.parse(tx.trips_detail);
+      else if (Array.isArray(tx.trips) && tx.trips.length > 0) tripsArr = tx.trips;
+      else if (Array.isArray(tx.trips_detail) && tx.trips_detail.length > 0) tripsArr = tx.trips_detail;
+
+      // Fallback: Decode from truck_number if trips was empty
+      if (tripsArr.length === 0 && tx.truck_number && typeof decodeTripsFromTruckNumber === 'function') {
         const decoded = decodeTripsFromTruckNumber(tx.truck_number);
         const extracted = decoded.extractedTrips || decoded.trips;
-        if (extracted && extracted.length > 0) {
+        if (Array.isArray(extracted) && extracted.length > 0) {
           tripsArr = extracted;
         }
       }
-      // Priority 2: Parse from trips/trips_detail fields
-      if (tripsArr.length === 0) {
-        if (tx.trips && typeof tx.trips === 'string' && tx.trips.startsWith('[')) tripsArr = JSON.parse(tx.trips);
-        else if (tx.trips_detail && typeof tx.trips_detail === 'string' && tx.trips_detail.startsWith('[')) tripsArr = JSON.parse(tx.trips_detail);
-        else if (Array.isArray(tx.trips)) tripsArr = tx.trips;
-        else if (Array.isArray(tx.trips_detail)) tripsArr = tx.trips_detail;
+      if (Array.isArray(tripsArr) && tripsArr.length > 0) {
+        hasDecodedTrips = true;
       }
     } catch (e) {}
 
     if (!tripsArr || tripsArr.length === 0) {
       tripsArr = [{ gross_weight: tx.gross_weight || tx.net_weight, cart_weight: tx.cart_weight || 0 }];
     }
+
+    // Calculate exact PER-TRIP cart weight, handling direct-rubber trips (cart_weight = 0) accurately!
+    const tripCount = Number(tx.trip_count) || (Array.isArray(tripsArr) && tripsArr.length > 0 ? tripsArr.length : 1);
+    let perTripCart = 0;
+    const deductedTrips = hasDecodedTrips
+      ? tripsArr.filter(t => !t.is_direct_rubber && Number(t.cart_weight || 0) > 0)
+      : [];
+
+    if (deductedTrips.length > 0) {
+      // Read exact per-trip cart weight from a non-direct trip (avoids distortion when some trips had cart_weight = 0)
+      perTripCart = Math.round(Number(deductedTrips[0].cart_weight) * 100) / 100;
+    } else if (tx.cart_weight !== undefined && tx.cart_weight !== null && !isNaN(Number(tx.cart_weight))) {
+      perTripCart = tripCount > 0 ? Math.round((Number(tx.cart_weight) / tripCount) * 100) / 100 : Number(tx.cart_weight);
+    } else {
+      perTripCart = cachedSettings?.default_cart_weight || 0;
+    }
+    if (cartEl) cartEl.value = perTripCart;
 
     trips = tripsArr.map(t => ({
       grossWeight: Number(t.gross_weight || t.grossWeight || t.gross || t.net_weight || 0)
@@ -1999,19 +2093,13 @@ async function editTransactionOnPurchasePage(txId) {
     renderTrips();
     calculatePrice();
 
-    // Populate Truck & Trailer
-    const truckSelect = document.getElementById('purchase-truck-number');
+    // Populate Truck & Trailer dropdown options FIRST so selecting cleanTruck never silently becomes empty!
+    const cleanTruck = tx.truck_number ? decodeTripsFromTruckNumber(tx.truck_number).cleanTruckNumber : '';
+    await populatePurchaseTruckOptions(cleanTruck, tx.round_id);
+
     const trailerSelect = document.getElementById('purchase-trailer-type');
-    if (truckSelect && tx.truck_number) {
-      const cleanTruck = decodeTripsFromTruckNumber(tx.truck_number).cleanTruckNumber;
-      if (cleanTruck && cleanTruck !== 'NEW') {
-        truckSelect.value = cleanTruck;
-      } else {
-        truckSelect.value = '';
-      }
-    }
-    if (trailerSelect && tx.trailer_type) {
-      trailerSelect.value = tx.trailer_type;
+    if (trailerSelect) {
+      trailerSelect.value = tx.trailer_type || 'head';
     }
     updatePurchaseTruckIndicator();
 

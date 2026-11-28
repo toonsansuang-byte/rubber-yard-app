@@ -18,10 +18,7 @@
   window.quickAssignTargetTxId = window.quickAssignTargetTxId || null;
 
 // ========== HISTORY PAGINATION & EXPAND CONTROLS ==========
-let historyCurrentPage = 1;
-const HISTORY_PAGE_SIZE = 100;
-let historyShowAll = false;
-let currentHistoryDisplayList = [];
+// State synced directly on window.* (declared above) so cross-module readers like buildReceiptCopyHTML see live data.
 
 function renderHistoryRows() {
   const tbody = document.getElementById('history-table-body');
@@ -65,7 +62,7 @@ function renderHistoryRows() {
   }
 
   let rowsHtml = paginatedList.map(t => {
-    const isSynced = t.synced === 1 || !!t.supabase_id || (!isDesktopApp() && !!t.id);
+    const isSynced = isDesktopApp() ? (t.synced === 1) : Boolean(t.id);
     const statusBadge = isSynced
       ? `<span class="badge" style="background:rgba(34, 197, 94, 0.15); color:#4ade80; border:1px solid rgba(34, 197, 94, 0.3); font-size:0.75rem; padding:3px 8px; font-weight:500; display:inline-flex; align-items:center; gap:5px; border-radius:12px;"><span style="width:6px; height:6px; border-radius:50%; background:#22c55e; display:inline-block;"></span>ซิงค์แล้ว</span>`
       : `<span class="badge" style="background:rgba(245, 158, 11, 0.15); color:#fbbf24; border:1px solid rgba(245, 158, 11, 0.3); font-size:0.75rem; padding:3px 8px; font-weight:500; display:inline-flex; align-items:center; gap:5px; border-radius:12px;"><span style="width:6px; height:6px; border-radius:50%; background:#f59e0b; display:inline-block;"></span>รอซิงค์</span>`;
@@ -265,8 +262,6 @@ async function renderHistory() {
   await filterHistory();
 }
 
-let currentFilteredHistory = [];
-
 async function filterHistory(silent = false) {
   if (!silent) showLoading();
   try {
@@ -292,15 +287,15 @@ async function filterHistory(silent = false) {
       sql += ' ORDER BY date DESC, id DESC';
       filtered = await window.desktopDB.query(sql, params);
     } else {
-      let query = sb.from('transactions').select('*').order('date', { ascending: false });
-
-      if (roundId) query = query.eq('round_id', roundId);
-      if (dateFrom) query = query.gte('date', dateFrom + 'T00:00:00');
-      if (dateTo) query = query.lte('date', dateTo + 'T23:59:59');
-      if (memberCode) query = query.eq('member_code', memberCode);
-      if (rubberTypeFilter) query = query.eq('rubber_type', rubberTypeFilter);
-
-      const { data, error } = await query;
+      const { data, error } = await fetchAllSupabaseRows(() => {
+        let query = sb.from('transactions').select('*').order('date', { ascending: false }).order('id', { ascending: false });
+        if (roundId) query = query.eq('round_id', roundId);
+        if (dateFrom) query = query.gte('date', dateFrom + 'T00:00:00');
+        if (dateTo) query = query.lte('date', dateTo + 'T23:59:59');
+        if (memberCode) query = query.eq('member_code', memberCode);
+        if (rubberTypeFilter) query = query.eq('rubber_type', rubberTypeFilter);
+        return query;
+      });
       if (error) throw error;
       filtered = data || [];
     }
@@ -327,7 +322,7 @@ async function filterHistory(silent = false) {
     }
 
     const totalCount = displayList.length;
-    const syncedCount = displayList.filter(t => t.synced === 1 || !!t.supabase_id || (!isDesktopApp() && !!t.id)).length;
+    const syncedCount = displayList.filter(t => isDesktopApp() ? (t.synced === 1) : Boolean(t.id)).length;
     const pendingCount = totalCount - syncedCount;
     const totalWeight = Math.round(displayList.reduce((s, t) => s + Number(t.final_weight || t.net_weight || 0), 0) * 100) / 100;
     const totalAmount = Math.round(displayList.reduce((s, t) => s + (Math.round(Number(t.total_price || 0) * 100) / 100), 0) * 100) / 100;
@@ -424,12 +419,12 @@ async function deleteSelectedHistory(ids) {
 
       if (sb && !isAppOffline() && txRows && txRows.length > 0) {
         try {
-          const cloudIds = txRows.map(r => r.supabase_id || r.id).filter(Boolean);
+          const cloudIds = txRows.map(r => r.supabase_id).filter(Boolean);
           if (cloudIds.length > 0) {
             await sb.from('transactions').delete().in('id', cloudIds);
           }
           for (const tx of txRows) {
-            if (tx.member_code && tx.total_price) {
+            if (!tx.supabase_id && tx.member_code && tx.total_price && tx.date) {
               await sb.from('transactions').delete().match({
                 member_code: tx.member_code,
                 total_price: tx.total_price,
@@ -439,6 +434,22 @@ async function deleteSelectedHistory(ids) {
           }
         } catch (cloudErr) {
           console.warn('Cloud batch delete error:', cloudErr);
+        }
+      } else if (isAppOffline() && txRows && txRows.length > 0) {
+        // Queue offline deletes so bills do NOT resurrect when back online
+        for (const tx of txRows) {
+          if (tx.supabase_id) {
+            try {
+              await window.desktopDB.insert('sync_queue', {
+                table_name: 'transactions',
+                local_id: tx.id,
+                action: 'DELETE',
+                row_data: JSON.stringify({ supabase_id: tx.supabase_id, member_code: tx.member_code, date: tx.date, total_price: tx.total_price }),
+                retry_count: 0,
+                created_at: new Date().toISOString()
+              });
+            } catch (qErr) {}
+          }
         }
       }
     } else if (sb && !isAppOffline()) {
@@ -490,12 +501,12 @@ async function deleteAllFilteredHistory() {
 
       if (sb && !isAppOffline() && txRows && txRows.length > 0) {
         try {
-          const cloudIds = txRows.map(r => r.supabase_id || r.id).filter(Boolean);
+          const cloudIds = txRows.map(r => r.supabase_id).filter(Boolean);
           if (cloudIds.length > 0) {
             await sb.from('transactions').delete().in('id', cloudIds);
           }
           for (const tx of txRows) {
-            if (tx.member_code && tx.total_price) {
+            if (!tx.supabase_id && tx.member_code && tx.total_price && tx.date) {
               await sb.from('transactions').delete().match({
                 member_code: tx.member_code,
                 total_price: tx.total_price,
@@ -505,6 +516,21 @@ async function deleteAllFilteredHistory() {
           }
         } catch (cloudErr) {
           console.warn('Cloud deleteAllFilteredHistory error:', cloudErr);
+        }
+      } else if (isAppOffline() && txRows && txRows.length > 0) {
+        for (const tx of txRows) {
+          if (tx.supabase_id) {
+            try {
+              await window.desktopDB.insert('sync_queue', {
+                table_name: 'transactions',
+                local_id: tx.id,
+                action: 'DELETE',
+                row_data: JSON.stringify({ supabase_id: tx.supabase_id, member_code: tx.member_code, date: tx.date, total_price: tx.total_price }),
+                retry_count: 0,
+                created_at: new Date().toISOString()
+              });
+            } catch (qErr) {}
+          }
         }
       }
     } else if (sb && !isAppOffline()) {
@@ -522,7 +548,6 @@ async function deleteAllFilteredHistory() {
 }
 
 // ========== TRUCK WEIGHTS (ข้อมูลน้ำหนักรถพ่วง อัตโนมัติ 100%) ==========
-let currentTruckWeightsRoundId = null;
 
 async function renderTruckWeights(targetRoundId = null) {
   await loadCurrentRound();
@@ -596,13 +621,17 @@ async function renderTruckWeights(targetRoundId = null) {
         txArr = await window.desktopDB.query('SELECT * FROM transactions ORDER BY date DESC') || [];
       }
     } else if (sb && !isAppOffline()) {
-      let query = sb.from('transactions').select('*');
-      if (selectedRoundId && selectedRoundId !== 'all') {
-        const rObj = (roundsList || []).find(r => String(r.id) === String(selectedRoundId) || String(r.supabase_id) === String(selectedRoundId));
-        const targetId = rObj?.supabase_id || rObj?.id || selectedRoundId;
-        query = query.or(`round_id.eq.${targetId},round_id.eq.${selectedRoundId}`);
-      }
-      const { data: roundTx, error: txErr } = await query;
+      const rObj = (selectedRoundId && selectedRoundId !== 'all')
+        ? (roundsList || []).find(r => String(r.id) === String(selectedRoundId) || String(r.supabase_id) === String(selectedRoundId))
+        : null;
+      const targetId = rObj?.supabase_id || rObj?.id || selectedRoundId;
+      const { data: roundTx, error: txErr } = await fetchAllSupabaseRows(() => {
+        let query = sb.from('transactions').select('*').order('date', { ascending: false });
+        if (selectedRoundId && selectedRoundId !== 'all') {
+          query = query.or(`round_id.eq.${targetId},round_id.eq.${selectedRoundId}`);
+        }
+        return query;
+      });
       if (txErr) throw txErr;
       txArr = roundTx || [];
     }
@@ -733,14 +762,19 @@ async function showTruckMembersModal(truckNum) {
         list = await window.desktopDB.query('SELECT * FROM transactions WHERE truck_number LIKE ? OR truck_number LIKE ? ORDER BY date DESC', [pattern, extraPattern]) || [];
       }
     } else if (sb && !isAppOffline()) {
-      let query = sb.from('transactions').select('*').ilike('truck_number', `${cleanTruckNum}%`).order('date', { ascending: false });
+      let targetId = currentTruckWeightsRoundId;
       if (currentTruckWeightsRoundId && currentTruckWeightsRoundId !== 'all') {
         const { data: rList } = await sb.from('purchase_rounds').select('*');
         const rObj = (rList || []).find(r => String(r.id) === String(currentTruckWeightsRoundId) || String(r.supabase_id) === String(currentTruckWeightsRoundId));
-        const targetId = rObj?.supabase_id || rObj?.id || currentTruckWeightsRoundId;
-        query = query.or(`round_id.eq.${targetId},round_id.eq.${currentTruckWeightsRoundId}`);
+        targetId = rObj?.supabase_id || rObj?.id || currentTruckWeightsRoundId;
       }
-      const { data, error } = await query;
+      const { data, error } = await fetchAllSupabaseRows(() => {
+        let query = sb.from('transactions').select('*').ilike('truck_number', `${cleanTruckNum}%`).order('date', { ascending: false });
+        if (currentTruckWeightsRoundId && currentTruckWeightsRoundId !== 'all') {
+          query = query.or(`round_id.eq.${targetId},round_id.eq.${currentTruckWeightsRoundId}`);
+        }
+        return query;
+      });
       if (error) throw error;
       list = data || [];
     }
@@ -849,12 +883,14 @@ async function printTruckWeightsReport() {
         roundObj = allRounds[0];
       }
 
-      let query = sb.from('transactions').select('*');
-      if (roundObj && roundObj.id !== 'all') {
-        const targetId = roundObj.supabase_id || roundObj.id;
-        query = query.or(`round_id.eq.${targetId},round_id.eq.${roundObj.id}`);
-      }
-      const { data: roundTx } = await query;
+      const { data: roundTx } = await fetchAllSupabaseRows(() => {
+        let query = sb.from('transactions').select('*').order('date', { ascending: false });
+        if (roundObj && roundObj.id !== 'all') {
+          const targetId = roundObj.supabase_id || roundObj.id;
+          query = query.or(`round_id.eq.${targetId},round_id.eq.${roundObj.id}`);
+        }
+        return query;
+      });
       txArr = roundTx || [];
       if (!roundObj) {
         roundObj = { id: 'all', title: 'ทุกรอบส่งมอบยาง (รวมทั้งหมด)', start_date: new Date().toISOString() };
@@ -1249,29 +1285,55 @@ async function confirmQuickAssignTruck() {
         synced: 0
       }, { id: tx.id });
 
-      await window.desktopDB.insert('sync_queue', {
-        table_name: 'transactions',
-        action: 'UPDATE',
-        row_data: JSON.stringify({
-          ...tx,
-          truck_number: newEncodedTruck,
-          trailer_type: chosenTrailer,
-          confirmed_by_display_name: editorLabel,
-          id: tx.supabase_id || tx.id
-        }),
-        local_id: tx.id
-      });
+      const isUUID = (s) => typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+      const targetCloudId = isUUID(tx.supabase_id) ? tx.supabase_id : (isUUID(tx.id) ? tx.id : '');
+      let cloudUpdated = false;
 
-      if (sb && !isAppOffline()) {
+      if (sb && !isAppOffline() && targetCloudId) {
         try {
-          const targetCloudId = tx.supabase_id || tx.id;
-          await sb.from('transactions').update({
+          const { error: qErr } = await sb.from('transactions').update({
             truck_number: newEncodedTruck,
             trailer_type: chosenTrailer,
             confirmed_by_display_name: editorLabel
           }).eq('id', targetCloudId);
+          if (!qErr) {
+            cloudUpdated = true;
+            await window.desktopDB.update('transactions', { synced: 1 }, { id: tx.id });
+            await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "transactions" AND action = "UPDATE" AND local_id = ?', [tx.id]);
+          }
         } catch (e) {
           console.warn('Supabase cloud update quick truck failed:', e);
+        }
+      }
+
+      if (!cloudUpdated) {
+        const pendingInsert = await window.desktopDB.query(
+          'SELECT id, row_data FROM sync_queue WHERE table_name = "transactions" AND action = "INSERT" AND local_id = ? LIMIT 1',
+          [tx.id]
+        );
+        if (pendingInsert && pendingInsert.length > 0) {
+          let existingPayload = {};
+          try { existingPayload = JSON.parse(pendingInsert[0].row_data || '{}'); } catch (e) {}
+          await window.desktopDB.update('sync_queue', {
+            row_data: JSON.stringify({ ...existingPayload, truck_number: newEncodedTruck, trailer_type: chosenTrailer, confirmed_by_display_name: editorLabel })
+          }, { id: pendingInsert[0].id });
+        } else {
+          await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "transactions" AND action = "UPDATE" AND local_id = ?', [tx.id]);
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'transactions',
+            action: 'UPDATE',
+            row_data: JSON.stringify({
+              ...tx,
+              truck_number: newEncodedTruck,
+              trailer_type: chosenTrailer,
+              confirmed_by_display_name: editorLabel,
+              orig_member_code: tx.member_code,
+              orig_date: tx.date,
+              supabase_id: targetCloudId,
+              id: targetCloudId || tx.id
+            }),
+            local_id: tx.id
+          });
         }
       }
     } else if (sb && !isAppOffline()) {

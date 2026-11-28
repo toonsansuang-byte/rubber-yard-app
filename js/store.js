@@ -804,38 +804,42 @@
           });
         }
 
-        // B. Deduct stock in SQLite & sync_queue
+        // B. Deduct stock in SQLite & sync_queue (deduplicated if direct cloud succeeds)
         for (const item of cart) {
           const prod = (window.currentStoreProducts || []).find(p => String(p.id) === String(item.product_id));
           if (prod) {
             const newStock = Math.max(0, (parseInt(prod.stock_quantity || 0, 10) - item.quantity));
             await window.desktopDB.update('store_products', { stock_quantity: newStock }, { id: prod.id });
-            await window.desktopDB.insert('sync_queue', {
-              table_name: 'store_products',
-              action: 'UPDATE',
-              row_data: JSON.stringify({ name: prod.name, stock_quantity: newStock }),
-              local_id: Number(prod.id)
-            });
             prod.stock_quantity = newStock;
 
-            // Direct cloud stock deduction if online
+            let stockSynced = false;
             if (isOnline && prod.supabase_id) {
               try {
-                await sb.from('store_products').update({ stock_quantity: newStock }).eq('id', prod.supabase_id);
+                const { error: stockErr } = await sb.from('store_products').update({ stock_quantity: newStock }).eq('id', prod.supabase_id);
+                if (!stockErr) stockSynced = true;
               } catch (e) {}
+            }
+            if (!stockSynced) {
+              await window.desktopDB.insert('sync_queue', {
+                table_name: 'store_products',
+                action: 'UPDATE',
+                row_data: JSON.stringify({ name: prod.name, stock_quantity: newStock }),
+                local_id: Number(prod.id)
+              });
             }
           }
         }
 
-        // C. Direct cloud transaction insert if online
+        // C. Direct cloud transaction insert if online; clear queue row if succeeded to prevent duplicates!
         if (isOnline && insertedTxId) {
           try {
-            const { data: cloudRes } = await sb.from('store_transactions').insert({
+            const { data: cloudRes, error: cloudInsErr } = await sb.from('store_transactions').insert({
               ...txPayload,
               items: cartItemsSnapshot
             }).select().single();
-            if (cloudRes && cloudRes.id) {
+            if (!cloudInsErr && cloudRes && cloudRes.id) {
               await window.desktopDB.update('store_transactions', { synced: 1, supabase_id: String(cloudRes.id) }, { id: insertedTxId });
+              await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "store_transactions" AND action = "INSERT" AND local_id = ?', [insertedTxId]);
             }
           } catch (cloudErr) {
             console.warn('Store sale cloud sync deferred to queue:', cloudErr);
@@ -1170,10 +1174,12 @@
         sales = await window.desktopDB.select('store_transactions', ['*']);
         sales = sales || [];
 
-        // If online, sync down any new cloud store transactions
+        // If online, sync down any new cloud store transactions (paginated)
         if (isOnline) {
           try {
-            const { data: cloudTxs, error } = await sb.from('store_transactions').select('*').order('created_at', { ascending: false });
+            const { data: cloudTxs, error } = await fetchAllSupabaseRows(() =>
+              sb.from('store_transactions').select('*').order('created_at', { ascending: false })
+            );
             if (!error && cloudTxs && cloudTxs.length > 0) {
               let hasNew = false;
               for (const ctx of cloudTxs) {
@@ -1220,7 +1226,9 @@
           }
         }
       } else if (isOnline) {
-        const { data, error } = await sb.from('store_transactions').select('*').order('created_at', { ascending: false });
+        const { data, error } = await fetchAllSupabaseRows(() =>
+          sb.from('store_transactions').select('*').order('created_at', { ascending: false })
+        );
         if (!error && data) sales = data;
       }
 
@@ -1531,7 +1539,8 @@
 
             if (!prodId) {
               try {
-                const dbProd = await window.desktopDB.get("SELECT id, name, stock_quantity, supabase_id FROM store_products WHERE name = ?", [item.name]);
+                const dbRows = await window.desktopDB.query("SELECT id, name, stock_quantity, supabase_id FROM store_products WHERE name = ? LIMIT 1", [item.name]);
+                const dbProd = dbRows && dbRows.length > 0 ? dbRows[0] : null;
                 if (dbProd) {
                   prodId = dbProd.id;
                   currentStock = parseFloat(dbProd.stock_quantity || 0);
@@ -1544,18 +1553,22 @@
             if (prodId) {
               const newStock = currentStock + qtyToRestore;
               await window.desktopDB.update('store_products', { stock_quantity: newStock }, { id: prodId });
-              await window.desktopDB.insert('sync_queue', {
-                table_name: 'store_products',
-                action: 'UPDATE',
-                row_data: JSON.stringify({ name: prodName, stock_quantity: newStock }),
-                local_id: Number(prodId)
-              });
               if (prod) prod.stock_quantity = newStock;
 
+              let stockSynced = false;
               if (isOnline && prodSupabaseId) {
                 try {
-                  await sb.from('store_products').update({ stock_quantity: newStock }).eq('id', prodSupabaseId);
+                  const { error: stockErr } = await sb.from('store_products').update({ stock_quantity: newStock }).eq('id', prodSupabaseId);
+                  if (!stockErr) stockSynced = true;
                 } catch (e) {}
+              }
+              if (!stockSynced) {
+                await window.desktopDB.insert('sync_queue', {
+                  table_name: 'store_products',
+                  action: 'UPDATE',
+                  row_data: JSON.stringify({ name: prodName, stock_quantity: newStock }),
+                  local_id: Number(prodId)
+                });
               }
             }
           } else if (isOnline) {
@@ -1577,19 +1590,24 @@
       // 2. Delete the store transaction
       if (isDesktop) {
         await window.desktopDB.delete('store_transactions', { id: tx.id });
+        await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "store_transactions" AND local_id = ?', [tx.id]);
         
         const cloudId = tx.supabase_id;
         if (cloudId) {
-          await window.desktopDB.insert('sync_queue', {
-            table_name: 'store_transactions',
-            action: 'DELETE',
-            row_data: JSON.stringify({ id: cloudId, supabase_id: cloudId, receipt_no: tx.receipt_no }),
-            local_id: Number(tx.id)
-          });
+          let cloudDeleted = false;
           if (isOnline) {
             try {
-              await sb.from('store_transactions').delete().eq('id', cloudId);
+              const { error: delErr } = await sb.from('store_transactions').delete().eq('id', cloudId);
+              if (!delErr) cloudDeleted = true;
             } catch (e) {}
+          }
+          if (!cloudDeleted) {
+            await window.desktopDB.insert('sync_queue', {
+              table_name: 'store_transactions',
+              action: 'DELETE',
+              row_data: JSON.stringify({ id: cloudId, supabase_id: cloudId, receipt_no: tx.receipt_no }),
+              local_id: Number(tx.id)
+            });
           }
         }
       } else if (isOnline) {
