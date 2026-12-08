@@ -54,7 +54,8 @@ async function renderDashboard(showSpinner = true, newTransaction = null) {
     const totalGrossMerchantAmount = allTx.reduce((s, t) => {
       const wt = Number(t.final_weight || t.net_weight || 0);
       const auctionPrice = Number(t.auction_price || 0);
-      const yardFee = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : (cachedSettings?.yard_fee || 0.5);
+      const defaultYardFee = (cachedSettings && cachedSettings.yard_fee !== undefined && cachedSettings.yard_fee !== null && !isNaN(Number(cachedSettings.yard_fee))) ? Number(cachedSettings.yard_fee) : 0.50;
+      const yardFee = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : defaultYardFee;
       const pricePerKg = Number(t.price_per_kg || 0);
       const merchantPrice = auctionPrice > 0 ? auctionPrice : (pricePerKg + yardFee);
       return s + Math.round((wt * merchantPrice) * 100) / 100;

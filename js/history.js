@@ -273,6 +273,10 @@ async function filterHistory(silent = false) {
 
     let filtered = [];
 
+    // Convert Thai local date (UTC+7) bounds to UTC ISO strings so early-morning bills (00:00–06:59 ICT) are never missed
+    const dateFromUtc = dateFrom ? new Date(`${dateFrom}T00:00:00+07:00`).toISOString() : '';
+    const dateToUtc = dateTo ? new Date(`${dateTo}T23:59:59.999+07:00`).toISOString() : '';
+
     if (isDesktopApp()) {
       let sql = 'SELECT * FROM transactions WHERE 1=1';
       const params = [];
@@ -280,8 +284,8 @@ async function filterHistory(silent = false) {
         sql += ' AND (round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ? OR id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ?))';
         params.push(roundId, roundId, roundId, roundId);
       }
-      if (dateFrom) { sql += ' AND date >= ?'; params.push(dateFrom + 'T00:00:00'); }
-      if (dateTo) { sql += ' AND date <= ?'; params.push(dateTo + 'T23:59:59'); }
+      if (dateFromUtc) { sql += ' AND date >= ?'; params.push(dateFromUtc); }
+      if (dateToUtc) { sql += ' AND date <= ?'; params.push(dateToUtc); }
       if (memberCode) { sql += ' AND member_code = ?'; params.push(memberCode); }
       if (rubberTypeFilter) { sql += ' AND rubber_type = ?'; params.push(rubberTypeFilter); }
       sql += ' ORDER BY date DESC, id DESC';
@@ -290,8 +294,8 @@ async function filterHistory(silent = false) {
       const { data, error } = await fetchAllSupabaseRows(() => {
         let query = sb.from('transactions').select('*').order('date', { ascending: false }).order('id', { ascending: false });
         if (roundId) query = query.eq('round_id', roundId);
-        if (dateFrom) query = query.gte('date', dateFrom + 'T00:00:00');
-        if (dateTo) query = query.lte('date', dateTo + 'T23:59:59');
+        if (dateFromUtc) query = query.gte('date', dateFromUtc);
+        if (dateToUtc) query = query.lte('date', dateToUtc);
         if (memberCode) query = query.eq('member_code', memberCode);
         if (rubberTypeFilter) query = query.eq('rubber_type', rubberTypeFilter);
         return query;
@@ -472,7 +476,8 @@ function confirmDeleteAllFilteredHistory() {
     return;
   }
 
-  const count = currentFilteredHistory.length;
+  const targetList = currentHistoryDisplayList || [];
+  const count = targetList.length;
   if (count === 0) return;
 
   const modal = document.getElementById('confirm-modal');
@@ -487,7 +492,7 @@ function confirmDeleteAllFilteredHistory() {
 }
 
 async function deleteAllFilteredHistory() {
-  const ids = currentFilteredHistory.map(t => t.id);
+  const ids = (currentHistoryDisplayList || []).map(t => t.id);
   if (ids.length === 0) return;
 
   showLoading();

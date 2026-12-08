@@ -312,7 +312,7 @@ function removeTrip(index) {
 }
 
 function onTripGrossKeydown(e, index) {
-  if (e.key === 'Enter') {
+  if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
     if (index === trips.length - 1) {
       addTrip();
@@ -335,7 +335,7 @@ function renderTrips() {
     const net = isDirectRubber ? trip.grossWeight : Math.max(0, trip.grossWeight - cartWeight);
 
     return `
-      <div class="trip-item ${isDirectRubber ? 'trip-item-direct' : ''}">
+      <div class="trip-item ${isDirectRubber ? 'trip-item-direct' : ''}" id="trip-item-${i}">
         <div class="trip-header">
           <span class="trip-number">🚛 เที่ยวที่ ${i + 1}</span>
           ${trips.length > 1 ? `<button class="btn btn-danger btn-icon btn-sm" onclick="removeTrip(${i})" title="ลบเที่ยวนี้">✕</button>` : ''}
@@ -354,18 +354,35 @@ function renderTrips() {
               : `สุทธิ: ${formatNumber(net)} กก.`}
           </div>
         </div>
-        ${isDirectRubber ? `
-          <div class="trip-info-box" style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.4); color: #10b981; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 0.82rem; margin-top: 10px;">
-            💡 <strong>ชั่งเฉพาะยาง / เศษยาง:</strong> น้ำหนักชั่ง (${formatNumber(trip.grossWeight)} กก.) น้อยกว่ารถเข็น (${formatNumber(cartWeight)} กก.) ระบบจึงคิดสุทธิ <strong>${formatNumber(net)} กก.</strong> โดยไม่หักรถเข็น
-          </div>
-        ` : ''}
+        <div class="trip-info-box" id="trip-direct-box-${i}" style="display: ${isDirectRubber ? 'block' : 'none'}; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.4); color: #10b981; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 0.82rem; margin-top: 10px;">
+          💡 <strong>ชั่งเฉพาะยาง / เศษยาง:</strong> น้ำหนักชั่ง (${formatNumber(trip.grossWeight)} กก.) น้อยกว่ารถเข็น (${formatNumber(cartWeight)} กก.) ระบบจึงคิดสุทธิ <strong>${formatNumber(net)} กก.</strong> โดยไม่หักรถเข็น
+        </div>
       </div>
     `;
   }).join('');
 }
 
 function onTripInput(index, value) {
-  trips[index].grossWeight = parseFloat(value) || 0;
+  const grossVal = parseFloat(value) || 0;
+  trips[index].grossWeight = grossVal;
+
+  // Live-update direct-rubber alert card without re-rendering <input> so cursor focus is preserved
+  const cartWeight = parseFloat(document.getElementById('cart-weight')?.value) || 0;
+  const isDirectRubber = grossVal > 0 && cartWeight > 0 && grossVal <= cartWeight;
+  const net = isDirectRubber ? grossVal : Math.max(0, Math.round((grossVal - cartWeight) * 100) / 100);
+
+  const itemEl = document.getElementById(`trip-item-${index}`);
+  if (itemEl) itemEl.classList.toggle('trip-item-direct', isDirectRubber);
+  const netEl = document.getElementById(`trip-net-${index}`);
+  if (netEl) netEl.classList.toggle('direct-net', isDirectRubber);
+  const boxEl = document.getElementById(`trip-direct-box-${index}`);
+  if (boxEl) {
+    boxEl.style.display = isDirectRubber ? 'block' : 'none';
+    if (isDirectRubber) {
+      boxEl.innerHTML = `💡 <strong>ชั่งเฉพาะยาง / เศษยาง (ไม่หักรถเข็น):</strong> น้ำหนักชั่ง (${formatNumber(grossVal)} กก.) น้อยกว่าหรือเท่ารถเข็น (${formatNumber(cartWeight)} กก.) ระบบจึงคิดสุทธิ <strong>${formatNumber(net)} กก.</strong> — ตรวจสอบว่าไม่ได้พิมพ์ตกเลข 0`;
+    }
+  }
+
   calculatePrice();
 }
 
@@ -598,14 +615,16 @@ function selectRubberType(type, savePreference = true) {
     }
   }
 
-  // Update starting auction price if not editing an existing transaction
+  // Update starting auction price if not editing an existing transaction (clear if target type's price is 0 so stale price never lingers!)
   if (!window.editingTransaction && cachedSettings) {
     const priceEl = document.getElementById('price-per-kg');
     if (priceEl) {
-      if (type === 'overnight' && cachedSettings.price_overnight && Number(cachedSettings.price_overnight) > 0) {
-        priceEl.value = cachedSettings.price_overnight;
-      } else if (type === 'cup' && cachedSettings.price_cup && Number(cachedSettings.price_cup) > 0) {
-        priceEl.value = cachedSettings.price_cup;
+      if (type === 'overnight') {
+        const pOvernight = Number(cachedSettings.price_overnight);
+        priceEl.value = (!isNaN(pOvernight) && pOvernight > 0) ? pOvernight : '';
+      } else if (type === 'cup') {
+        const pCup = Number(cachedSettings.price_cup);
+        priceEl.value = (!isNaN(pCup) && pCup > 0) ? pCup : '';
       }
     }
   }
@@ -622,11 +641,13 @@ function onRubberTypeChange() {
 function calculatePrice() {
   const cartWeight = parseFloat(document.getElementById('cart-weight').value) || 0;
   const auctionPrice = parseFloat(document.getElementById('price-per-kg').value) || 0;
-  let yardFee = cachedSettings && cachedSettings.yard_fee !== undefined ? parseFloat(cachedSettings.yard_fee) : 0.50;
+  let yardFee = (cachedSettings && cachedSettings.yard_fee !== undefined && cachedSettings.yard_fee !== null && !isNaN(Number(cachedSettings.yard_fee)))
+    ? Number(cachedSettings.yard_fee)
+    : 0.50;
   if (editingTransaction && editingTransaction.yard_fee !== undefined && editingTransaction.yard_fee !== null && !isNaN(Number(editingTransaction.yard_fee))) {
     yardFee = parseFloat(editingTransaction.yard_fee);
   }
-  const netPricePerKg = Math.max(0, auctionPrice - yardFee);
+  const netPricePerKg = Math.round(Math.max(0, auctionPrice - yardFee) * 100) / 100;
 
   const netHint = document.getElementById('net-price-hint');
   if (netHint) {
@@ -647,10 +668,10 @@ function calculatePrice() {
 
   trips.forEach((trip, i) => {
     if (trip.grossWeight > 0) {
-      const isDirectRubber = trip.grossWeight <= cartWeight;
-      const net = isDirectRubber ? trip.grossWeight : Math.max(0, trip.grossWeight - cartWeight);
+      const isDirectRubber = cartWeight > 0 && trip.grossWeight <= cartWeight;
+      const net = isDirectRubber ? trip.grossWeight : Math.round(Math.max(0, trip.grossWeight - cartWeight) * 100) / 100;
       trip.netWeight = net;
-      totalNet += net;
+      totalNet = Math.round((totalNet + net) * 100) / 100;
 
       const netEl = document.getElementById(`trip-net-${i}`);
       if (netEl) {
@@ -685,7 +706,15 @@ function calculatePrice() {
   if (deductRow) deductRow.style.display = deductionPercent > 0 ? 'flex' : 'none';
 }
 
-async function saveTransaction(confirmedOverride = false) {
+let isSavingTransaction = false;
+
+async function saveTransaction(confirmOpts = {}) {
+  if (isSavingTransaction) return;
+  // Normalize backwards-compatible boolean flag vs independent warning/truck flags
+  const opts = (confirmOpts === true)
+    ? { skipWarnings: true, skipTruckCheck: true }
+    : (confirmOpts && typeof confirmOpts === 'object' ? confirmOpts : {});
+
   if (!currentRound && !editingTransaction) {
     showToast('❌ ยังไม่ได้เปิดรอบการรับซื้อ กรุณาเปิดรอบการรับซื้อก่อนทำรายการ', 'error');
     return;
@@ -694,11 +723,13 @@ async function saveTransaction(confirmedOverride = false) {
 
   const cartWeight = parseFloat(document.getElementById('cart-weight').value) || 0;
   const auctionPrice = parseFloat(document.getElementById('price-per-kg').value) || 0;
-  let yardFee = cachedSettings && cachedSettings.yard_fee !== undefined ? parseFloat(cachedSettings.yard_fee) : 0.50;
+  let yardFee = (cachedSettings && cachedSettings.yard_fee !== undefined && cachedSettings.yard_fee !== null && !isNaN(Number(cachedSettings.yard_fee)))
+    ? Number(cachedSettings.yard_fee)
+    : 0.50;
   if (editingTransaction && editingTransaction.yard_fee !== undefined && editingTransaction.yard_fee !== null && !isNaN(Number(editingTransaction.yard_fee))) {
     yardFee = parseFloat(editingTransaction.yard_fee);
   }
-  const netPricePerKg = Math.max(0, auctionPrice - yardFee);
+  const netPricePerKg = Math.round(Math.max(0, auctionPrice - yardFee) * 100) / 100;
   const rubberType = document.getElementById('rubber-type').value;
   let deductionPercent = cachedSettings?.deduction_percent || 0;
   if (editingTransaction && editingTransaction.deduction_percent !== undefined && editingTransaction.deduction_percent !== null && !isNaN(Number(editingTransaction.deduction_percent))) {
@@ -719,14 +750,22 @@ async function saveTransaction(confirmedOverride = false) {
   if (activeTrips.length === 0) { showToast('กรุณากรอกน้ำหนักอย่างน้อย 1 เที่ยว', 'error'); return; }
   if (auctionPrice <= 0) { showToast('กรุณากรอกราคาประมูลต่อ กก.', 'error'); return; }
 
-  // Check warning for auction price
+  // Check warnings: (1) low auction price, (2) direct rubber <= cartWeight (typo risk e.g. missing trailing 0), (3) outlier trip weight > 3,000 kg
   const warnings = [];
   if (auctionPrice > 0 && auctionPrice <= yardFee) {
     warnings.push(`<strong>ราคาประมูล:</strong> ราคาประมูล (${formatNumber(auctionPrice)} บาท) น้อยกว่าหรือเท่ากับค่าบริหารจัดการ (${formatNumber(yardFee)} บาท)`);
   }
+  activeTrips.forEach((t, idx) => {
+    if (cartWeight > 0 && t.grossWeight <= cartWeight) {
+      warnings.push(`<strong>เที่ยวที่ ${idx + 1} (${formatNumber(t.grossWeight)} กก.):</strong> น้อยกว่าหรือเท่ารถเข็น (${formatNumber(cartWeight)} กก.) ระบบจะ<strong>ไม่หักน้ำหนักรถเข็น</strong> — ยืนยันว่าชั่งเฉพาะยาง (ไม่ได้พิมพ์ตกเลข 0) ใช่หรือไม่?`);
+    }
+    if (t.grossWeight > 3000) {
+      warnings.push(`<strong>เที่ยวที่ ${idx + 1} (${formatNumber(t.grossWeight)} กก.):</strong> น้ำหนักต่อเที่ยวสูงเกิน 3,000 กก. — กรุณาตรวจสอบว่าไม่ได้พิมพ์เลขเบิ้ลหลัก`);
+    }
+  });
 
-  if (warnings.length > 0 && !confirmedOverride) {
-    openWeightWarningModal(warnings, () => saveTransaction(true));
+  if (warnings.length > 0 && !opts.skipWarnings) {
+    openWeightWarningModal(warnings, () => saveTransaction({ ...opts, skipWarnings: true }));
     return;
   }
 
@@ -736,7 +775,7 @@ async function saveTransaction(confirmedOverride = false) {
   }
   const trailerType = document.getElementById('purchase-trailer-type')?.value || 'head';
 
-  if (!truckNumber && !confirmedOverride) {
+  if (!truckNumber && !opts.skipTruckCheck) {
     const modal = document.getElementById('confirm-modal');
     document.getElementById('confirm-message').innerHTML = `
       <span class="confirm-icon" style="color:var(--warning);">⚠️</span>
@@ -748,29 +787,31 @@ async function saveTransaction(confirmedOverride = false) {
     actionBtn.textContent = '💾 ยืนยันบันทึก (ไม่ระบุรถพ่วง)';
     actionBtn.onclick = () => {
       closeConfirmModal();
-      saveTransaction(true);
+      saveTransaction({ ...opts, skipTruckCheck: true });
     };
     modal.classList.add('show');
     return;
   }
 
+  isSavingTransaction = true;
+  try {
   const tripDetails = activeTrips.map((t, i) => {
-    const isDirectRubber = t.grossWeight <= cartWeight;
+    const isDirectRubber = cartWeight > 0 && t.grossWeight <= cartWeight;
     const appliedCart = isDirectRubber ? 0 : cartWeight;
-    const net = isDirectRubber ? t.grossWeight : Math.max(0, t.grossWeight - cartWeight);
+    const net = isDirectRubber ? t.grossWeight : Math.round(Math.max(0, t.grossWeight - cartWeight) * 100) / 100;
 
     return {
       trip: i + 1,
-      gross_weight: t.grossWeight,
-      cart_weight: appliedCart,
-      net_weight: net,
+      gross_weight: Math.round(t.grossWeight * 100) / 100,
+      cart_weight: Math.round(appliedCart * 100) / 100,
+      net_weight: Math.round(net * 100) / 100,
       is_direct_rubber: isDirectRubber
     };
   });
 
-  const totalGross = tripDetails.reduce((s, t) => s + t.gross_weight, 0);
-  const totalCart = tripDetails.reduce((s, t) => s + t.cart_weight, 0);
-  const totalNet = tripDetails.reduce((s, t) => s + t.net_weight, 0);
+  const totalGross = Math.round(tripDetails.reduce((s, t) => s + t.gross_weight, 0) * 100) / 100;
+  const totalCart = Math.round(tripDetails.reduce((s, t) => s + t.cart_weight, 0) * 100) / 100;
+  const totalNet = Math.round(tripDetails.reduce((s, t) => s + t.net_weight, 0) * 100) / 100;
   const deductionAmount = Math.round((totalNet * deductionPercent / 100) * 100) / 100;
   const finalWeight = Math.round(Math.max(0, totalNet - deductionAmount) * 100) / 100;
   const totalPrice = Math.round((finalWeight * netPricePerKg) * 100) / 100;
@@ -858,15 +899,36 @@ async function saveTransaction(confirmedOverride = false) {
 
         const isUUID = (s) => typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
         let targetCloudId = isUUID(originalEditingTx.supabase_id) ? originalEditingTx.supabase_id : (isUUID(originalEditingTx.id) ? originalEditingTx.id : '');
+        // Re-check latest supabase_id from SQLite in case background sync populated it while user was editing
+        if (!targetCloudId && originalEditingTx.id) {
+          try {
+            const freshRow = await window.desktopDB.query('SELECT supabase_id FROM transactions WHERE id = ? LIMIT 1', [originalEditingTx.id]);
+            if (freshRow && freshRow[0] && isUUID(freshRow[0].supabase_id)) {
+              targetCloudId = freshRow[0].supabase_id;
+            }
+          } catch (e) {}
+        }
         let cloudUpdated = false;
 
         if (sb && !isAppOffline()) {
           try {
             if (!targetCloudId && originalEditingTx.member_code && originalEditingTx.date) {
-              // Strictly match by original member_code + exact timestamp prefix (NEVER blindly pick candidates[0]!)
+              // Strictly match by original member_code + date range + latest created_at order (safe for members with >20 bills)
               const txDatePrefix = String(originalEditingTx.date).slice(0, 19);
-              const { data: matchTxs } = await sb.from('transactions').select('id, date').eq('member_code', originalEditingTx.member_code).limit(20);
-              const exactMatch = (matchTxs || []).find(t => t.date && String(t.date).slice(0, 19) === txDatePrefix);
+              const txTimeMs = new Date(originalEditingTx.date).getTime();
+              let q = sb.from('transactions').select('id, date').eq('member_code', originalEditingTx.member_code);
+              if (!isNaN(txTimeMs)) {
+                const winStart = new Date(txTimeMs - 86400000).toISOString();
+                const winEnd = new Date(txTimeMs + 86400000).toISOString();
+                q = q.gte('date', winStart).lte('date', winEnd);
+              }
+              const { data: matchTxs } = await q.order('created_at', { ascending: false }).limit(50);
+              const exactMatch = (matchTxs || []).find(t => {
+                if (!t.date) return false;
+                if (String(t.date).slice(0, 19) === txDatePrefix) return true;
+                const dMs = new Date(t.date).getTime();
+                return !isNaN(txTimeMs) && !isNaN(dMs) && Math.abs(dMs - txTimeMs) <= 2000;
+              });
               if (exactMatch && isUUID(exactMatch.id)) {
                 targetCloudId = exactMatch.id;
                 await window.desktopDB.update('transactions', { supabase_id: targetCloudId }, { id: originalEditingTx.id });
@@ -1107,17 +1169,61 @@ async function saveTransaction(confirmedOverride = false) {
           }
 
           if (cloudSaved && supabaseId) {
-            // Save to SQLite as synced
+            // Save to SQLite as synced — guard against Realtime racing ahead and inserting the same supabase_id first!
             const localPayload = { ...payload };
             delete localPayload.id;
-            const inserted = await window.desktopDB.insert('transactions', {
-              ...localPayload,
-              trips: typeof payload.trips === 'string' ? payload.trips : JSON.stringify(payload.trips || []),
-              trips_detail: typeof payload.trips_detail === 'string' ? payload.trips_detail : JSON.stringify(payload.trips_detail || []),
-              synced: 1,
-              supabase_id: supabaseId
-            });
-            data = { ...payload, id: inserted.id, supabase_id: supabaseId };
+            const normTripsStr = typeof payload.trips === 'string' ? payload.trips : JSON.stringify(payload.trips || []);
+            const normTripsDetailStr = typeof payload.trips_detail === 'string' ? payload.trips_detail : JSON.stringify(payload.trips_detail || []);
+
+            const existingByCloud = await window.desktopDB.query(
+              'SELECT id FROM transactions WHERE supabase_id = ? LIMIT 1',
+              [String(supabaseId)]
+            );
+            if (existingByCloud && existingByCloud.length > 0) {
+              const existId = existingByCloud[0].id;
+              await window.desktopDB.update('transactions', {
+                sequence_no: payload.sequence_no,
+                seq_no: payload.seq_no,
+                buyer_name: payload.buyer_name || '',
+                auction_buyer: payload.auction_buyer || '',
+                trips: normTripsStr,
+                trips_detail: normTripsDetailStr,
+                synced: 1
+              }, { id: existId });
+              data = { ...payload, id: existId, supabase_id: supabaseId };
+            } else {
+              try {
+                const inserted = await window.desktopDB.insert('transactions', {
+                  ...localPayload,
+                  trips: normTripsStr,
+                  trips_detail: normTripsDetailStr,
+                  synced: 1,
+                  supabase_id: String(supabaseId)
+                });
+                data = { ...payload, id: inserted.id, supabase_id: supabaseId };
+              } catch (insErr) {
+                // Re-check if Realtime inserted this exact supabase_id concurrently (Unique Constraint race)
+                const raced = await window.desktopDB.query(
+                  'SELECT id FROM transactions WHERE supabase_id = ? LIMIT 1',
+                  [String(supabaseId)]
+                );
+                if (raced && raced.length > 0) {
+                  const racedId = raced[0].id;
+                  await window.desktopDB.update('transactions', {
+                    sequence_no: payload.sequence_no,
+                    seq_no: payload.seq_no,
+                    buyer_name: payload.buyer_name || '',
+                    auction_buyer: payload.auction_buyer || '',
+                    trips: normTripsStr,
+                    trips_detail: normTripsDetailStr,
+                    synced: 1
+                  }, { id: racedId });
+                  data = { ...payload, id: racedId, supabase_id: supabaseId };
+                } else {
+                  throw insErr;
+                }
+              }
+            }
           } else {
             // Offline or network error during push -> save to SQLite & sync_queue (Failsafe guarantee!)
             data = await saveOfflineTransaction(payload);
@@ -1142,24 +1248,27 @@ async function saveTransaction(confirmedOverride = false) {
         }
       } else {
         try {
-          let res = await sb.from('transactions').insert(payload).select().single();
+          // Strip ONLY local-only Desktop columns (preserve trips, cart_weight, auction_price, yard_fee!)
+          const webCloudPayload = { ...payload };
+          delete webCloudPayload.id;
+          delete webCloudPayload.trips_detail;
+          delete webCloudPayload.sequence_no;
+          delete webCloudPayload.seq_no;
+          delete webCloudPayload.queue_no;
+          delete webCloudPayload.buyer_name;
+          delete webCloudPayload.auction_buyer;
+          if (typeof webCloudPayload.trips !== 'string') {
+            webCloudPayload.trips = JSON.stringify(webCloudPayload.trips || []);
+          }
 
-          if (res.error && res.error.message && res.error.message.includes('column')) {
-            delete payload.trips;
-            delete payload.cart_weight;
-            delete payload.auction_price;
-            delete payload.yard_fee;
-            delete payload.created_by_display_name;
-            delete payload.confirmed_by_display_name;
-            delete payload.buyer_name;
-            delete payload.auction_buyer;
-            delete payload.sequence_no;
-            delete payload.seq_no;
-            delete payload.queue_no;
-            res = await sb.from('transactions').insert(payload).select().single();
-            if (res.error && res.error.message && res.error.message.includes('column')) {
-              delete payload.trips_detail;
-              res = await sb.from('transactions').insert(payload).select().single();
+          let res = await sb.from('transactions').insert(webCloudPayload).select().single();
+          while (res && res.error && res.error.message && res.error.message.includes('column')) {
+            const match = res.error.message.match(/Could not find the '([^']+)' column/);
+            if (match && match[1] && webCloudPayload[match[1]] !== undefined) {
+              delete webCloudPayload[match[1]];
+              res = await sb.from('transactions').insert(webCloudPayload).select().single();
+            } else {
+              break;
             }
           }
           data = res.data;
@@ -1208,6 +1317,9 @@ async function saveTransaction(confirmedOverride = false) {
     showToast('บันทึกไม่สำเร็จ: ' + err.message, 'error');
   }
   hideLoading();
+  } finally {
+    isSavingTransaction = false;
+  }
 }
 
 // ========== PENDING TRANSACTIONS (DUAL STATION MODE) ==========
@@ -2065,12 +2177,8 @@ async function editTransactionOnPurchasePage(txId) {
       }
     } catch (e) {}
 
-    if (!tripsArr || tripsArr.length === 0) {
-      tripsArr = [{ gross_weight: tx.gross_weight || tx.net_weight, cart_weight: tx.cart_weight || 0 }];
-    }
-
-    // Calculate exact PER-TRIP cart weight, handling direct-rubber trips (cart_weight = 0) accurately!
-    const tripCount = Number(tx.trip_count) || (Array.isArray(tripsArr) && tripsArr.length > 0 ? tripsArr.length : 1);
+    // Calculate exact PER-TRIP cart weight & reconstruct full trip slots when JSON trips is missing!
+    const tripCount = Math.max(1, Number(tx.trip_count) || (Array.isArray(tripsArr) && tripsArr.length > 0 ? tripsArr.length : 1));
     let perTripCart = 0;
     const deductedTrips = hasDecodedTrips
       ? tripsArr.filter(t => !t.is_direct_rubber && Number(t.cart_weight || 0) > 0)
@@ -2083,6 +2191,34 @@ async function editTransactionOnPurchasePage(txId) {
       perTripCart = tripCount > 0 ? Math.round((Number(tx.cart_weight) / tripCount) * 100) / 100 : Number(tx.cart_weight);
     } else {
       perTripCart = cachedSettings?.default_cart_weight || 0;
+    }
+
+    if (!hasDecodedTrips) {
+      const totalCartVal = (tx.cart_weight !== undefined && tx.cart_weight !== null && !isNaN(Number(tx.cart_weight))) ? Number(tx.cart_weight) : 0;
+      const storedNet = Number(tx.net_weight || tx.final_weight || 0);
+      const storedGross = Number(tx.gross_weight || 0) > 0 ? Number(tx.gross_weight) : Math.round((storedNet + totalCartVal) * 100) / 100;
+
+      if (tripCount > 1 && totalCartVal > 0 && storedGross > totalCartVal) {
+        // Reconstruct all tripCount rows so perTripCart * tripCount === totalCartVal and total net === storedNet 100%
+        const netPerTrip = Math.floor((storedNet / tripCount) * 100) / 100;
+        const reconstructed = [];
+        let accNet = 0;
+        for (let i = 0; i < tripCount; i++) {
+          const thisNet = (i === tripCount - 1)
+            ? Math.round((storedNet - accNet) * 100) / 100
+            : netPerTrip;
+          accNet = Math.round((accNet + thisNet) * 100) / 100;
+          reconstructed.push({
+            gross_weight: Math.round((thisNet + perTripCart) * 100) / 100,
+            cart_weight: perTripCart
+          });
+        }
+        tripsArr = reconstructed;
+      } else {
+        // Single trip or no cart deduction: keep exact total cart weight on that single slot
+        perTripCart = totalCartVal;
+        tripsArr = [{ gross_weight: storedGross, cart_weight: totalCartVal }];
+      }
     }
     if (cartEl) cartEl.value = perTripCart;
 
@@ -2128,6 +2264,7 @@ async function editTransactionOnPurchasePage(txId) {
 
 function cancelEditTransaction() {
   editingTransaction = null;
+  window.returnToHistoryAfterEdit = false;
   const banner = document.getElementById('purchase-edit-banner');
   const saveBtn = document.getElementById('save-transaction-btn');
   if (banner) banner.style.display = 'none';

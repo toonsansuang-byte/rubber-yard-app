@@ -24,7 +24,6 @@ async function loadCurrentRound() {
         try {
           const res = await sb.from('purchase_rounds').select('*').eq('status', 'open').order('created_at', { ascending: false }).limit(1);
           if (res.data && res.data.length > 0) {
-            data = res.data;
             const r = res.data[0];
             const existing = await window.desktopDB.query('SELECT id FROM purchase_rounds WHERE supabase_id = ? OR title = ?', [String(r.id), r.title || '']);
             if (!existing || existing.length === 0) {
@@ -38,9 +37,16 @@ async function loadCurrentRound() {
               await window.desktopDB.update('purchase_rounds', {
                 status: 'open',
                 title: r.title || '',
-                start_date: r.start_date || new Date().toISOString()
+                start_date: r.start_date || new Date().toISOString(),
+                supabase_id: String(r.id)
               }, { id: existing[0].id });
             }
+            // Always load the local SQLite row so currentRound.id is the local integer ID and currentRound.supabase_id is the cloud UUID!
+            const localRoundRows = await window.desktopDB.query(
+              'SELECT * FROM purchase_rounds WHERE supabase_id = ? OR title = ? ORDER BY id DESC LIMIT 1',
+              [String(r.id), r.title || '']
+            );
+            data = (localRoundRows && localRoundRows.length > 0) ? localRoundRows : [{ ...r, supabase_id: String(r.id) }];
           } else {
             // FIX C7: Check if there are pending round syncs before force-closing
             const pendingRoundSync = await window.desktopDB.query(
@@ -141,17 +147,18 @@ async function saveStartNewRound() {
         closePayload.id = currentRound.id;
         await saveOfflineRound(closePayload, 'round_close');
       } else {
-        let { error: closeErr } = await sb.from('purchase_rounds').update(closePayload).eq('id', currentRound.id);
+        const cloudCloseId = currentRound.supabase_id || currentRound.id;
+        let { error: closeErr } = await sb.from('purchase_rounds').update(closePayload).eq('id', cloudCloseId);
         if (closeErr) {
           delete closePayload.closed_at;
           delete closePayload.closed_by_name;
-          await sb.from('purchase_rounds').update(closePayload).eq('id', currentRound.id);
+          await sb.from('purchase_rounds').update(closePayload).eq('id', cloudCloseId);
         }
         // FIX C6: Also close the round in local SQLite
         if (isDesktopApp()) {
           try {
             await window.desktopDB.run('UPDATE purchase_rounds SET status = "closed", end_date = ? WHERE id = ? OR supabase_id = ?', 
-              [closePayload.end_date, currentRound.id, String(currentRound.id)]);
+              [closePayload.end_date, currentRound.id, String(cloudCloseId)]);
           } catch (e) { console.warn('Close round in SQLite failed:', e); }
         }
       }
@@ -182,28 +189,31 @@ async function saveStartNewRound() {
       }
     } else {
       const cloudPayload = { ...payload };
-      delete cloudPayload.season_id;
-
       let res = await sb.from('purchase_rounds').insert(cloudPayload).select().single();
-      if (res && res.error && res.error.message && res.error.message.includes('column')) {
+      while (res && res.error && res.error.message && res.error.message.includes('column')) {
         const match = res.error.message.match(/Could not find the '([^']+)' column/);
         if (match && match[1] && cloudPayload[match[1]] !== undefined) {
           delete cloudPayload[match[1]];
           res = await sb.from('purchase_rounds').insert(cloudPayload).select().single();
+        } else {
+          break;
         }
       }
       data = res.data;
       error = res.error;
-      // FIX C6: Also insert the new round into local SQLite
+      // FIX C6: Also insert the new round into local SQLite and keep currentRound.id as local integer ID
       if (!error && data && isDesktopApp()) {
         try {
-          await window.desktopDB.insert('purchase_rounds', {
+          const insertedLocal = await window.desktopDB.insert('purchase_rounds', {
             title: data.title || title,
             status: 'open',
             start_date: data.start_date || payload.start_date,
             season_id: activeSeasonId,
             supabase_id: String(data.id)
           });
+          if (insertedLocal && insertedLocal.id) {
+            data = { ...data, id: insertedLocal.id, supabase_id: String(data.id) };
+          }
         } catch (e) { console.warn('Insert round into SQLite failed:', e); }
       }
     }
@@ -253,20 +263,29 @@ async function closeRound(roundId) {
         error = err;
       }
     } else {
-      let res = await sb.from('purchase_rounds').update(updatePayload).eq('id', roundId);
+      let cloudCloseId = roundId;
+      if (isDesktopApp()) {
+        try {
+          const rRows = await window.desktopDB.query('SELECT id, supabase_id FROM purchase_rounds WHERE id = ? OR supabase_id = ? LIMIT 1', [roundId, String(roundId)]);
+          if (rRows && rRows.length > 0 && rRows[0].supabase_id) {
+            cloudCloseId = rRows[0].supabase_id;
+          }
+        } catch (e) {}
+      }
+      let res = await sb.from('purchase_rounds').update(updatePayload).eq('id', cloudCloseId);
       error = res.error;
       if (error) {
         console.warn('closeRound update fallback executed:', error.message);
         delete updatePayload.closed_at;
         delete updatePayload.closed_by_name;
-        res = await sb.from('purchase_rounds').update(updatePayload).eq('id', roundId);
+        res = await sb.from('purchase_rounds').update(updatePayload).eq('id', cloudCloseId);
         error = res.error;
       }
       // FIX C6: Also update local SQLite when closing round online
       if (!error && isDesktopApp()) {
         try {
           await window.desktopDB.run('UPDATE purchase_rounds SET status = "closed", end_date = ? WHERE id = ? OR supabase_id = ?',
-            [updatePayload.end_date, roundId, String(roundId)]);
+            [updatePayload.end_date, roundId, String(cloudCloseId)]);
         } catch (e) { console.warn('Close round in SQLite failed:', e); }
       }
     }
