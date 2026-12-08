@@ -151,10 +151,6 @@
         <a class="sidebar-link" onclick="navigateTo('history')" id="nav-history">
           <span class="nav-icon">📋</span> ประวัติธุรกรรม
         </a>
-        <a class="sidebar-link" onclick="navigateTo('pending')" id="nav-pending">
-          <span class="nav-icon">⏳</span> รายการรอยืนยัน
-          <span id="pending-badge-count" class="badge badge-warning" style="display:none; margin-left:auto; font-size:0.75rem;">0</span>
-        </a>
         <a class="sidebar-link" onclick="navigateTo('members')" id="nav-members">
           <span class="nav-icon">👥</span> สมาชิก
         </a>
@@ -411,47 +407,12 @@
         </div>
       </div>
 
-      <!-- ===== PENDING TRANSACTIONS (DUAL STATION MODE) ===== -->
-      <div class="section" id="section-pending">
-        <div class="section-header">
-          <h2>⏳ รายการรอยืนยัน (สถานีออกใบเสร็จ)</h2>
-          <p>รายการที่ส่งมาจากสถานีชั่งน้ำหนัก (เครื่อง 1) ตรวจสอบข้อมูล ยืนยัน และพิมพ์ใบเสร็จ (เครื่อง 2)</p>
-        </div>
-
-        <div class="glass-card">
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>วันเวลา</th>
-                  <th>รหัสสมาชิก</th>
-                  <th>ชื่อสมาชิก</th>
-                  <th>สุทธิรวม</th>
-                  <th>ยอดเงินรวม</th>
-                  <th>ผู้ชั่ง (เครื่อง 1)</th>
-                  <th>สถานะ</th>
-                  <th>ดำเนินการ</th>
-                </tr>
-              </thead>
-              <tbody id="pending-table-body"></tbody>
-            </table>
-          </div>
-          <div class="empty-state" id="pending-empty" style="display:none; padding:30px 20px;">
-            <div class="empty-icon">⏳</div>
-            <p>ไม่มีรายการรอยืนยันในขณะนี้</p>
-          </div>
-        </div>
-      </div>
-
       <!-- ===== PURCHASE (MULTI-TRIP) ===== -->
       <div class="section" id="section-purchase">
         <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
             <h2>⚖️ รับซื้อยาง</h2>
             <p>คำนวณน้ำหนักหลายเที่ยวและราคา แล้วบันทึกธุรกรรมลงในรอบส่งมอบยางปัจจุบัน</p>
-          </div>
-          <div id="dual-mode-purchase-badge" class="dual-mode-badge inactive">
-            <span class="live-dot yellow"></span> โหมด 2 เครื่อง: ปิดอยู่ (บันทึกและพิมพ์ในเครื่องเดียว)
           </div>
         </div>
 
@@ -1054,16 +1015,6 @@
             <!-- Dual Station Mode -->
             <div class="glass-card">
               <div class="settings-section-title">⚡ โหมดการทำงานรับซื้อ</div>
-              <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.03); padding:14px 18px; border-radius:var(--radius-md); border:1px solid var(--border); margin-bottom:0;">
-                <div>
-                  <label class="form-label" style="margin:0; font-weight:600; font-size:0.95rem;">⚡ โหมดชั่ง 2 เครื่อง (สถานีชั่ง & สถานีออกใบเสร็จ)</label>
-                  <p style="font-size:0.8rem; color:var(--text-secondary); margin-top:3px;">เมื่อเปิด: เครื่อง 1 ส่งข้อมูลไปรอยืนยันที่เครื่อง 2 เพื่อตรวจสอบและพิมพ์ใบเสร็จ</p>
-                </div>
-                <label class="switch">
-                  <input type="checkbox" id="setting-dual-station-mode">
-                  <span class="slider round"></span>
-                </label>
-              </div>
             </div>
 
             <button class="btn btn-primary" onclick="saveSettings()" style="justify-self:start; padding:14px 40px; font-weight:600;">
@@ -1278,13 +1229,13 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">ระบบ / สถาปัตยกรรม:</span>
                   <span style="font-size:1.05rem; font-weight:700; color:var(--text-accent);">
-                    เวอร์ชัน: v1.3.18 (Dual-Mode ERP)
+                    เวอร์ชัน: v1.3.19 (Dual-Mode ERP)
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">แพ็กเกจโปรแกรม:</span>
                   <span style="font-weight:600; color:var(--text-primary);" id="app-current-version-text">
-                    เวอร์ชันปัจจุบัน: v1.3.18
+                    เวอร์ชันปัจจุบัน: v1.3.19
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -2223,65 +2174,6 @@
     </div>
   </div>
 
-  <!-- ===== IMPORT MEMBER MODAL ===== -->
-  <div class="modal-overlay" id="import-member-modal">
-    <div class="modal-content" style="max-width: 800px;">
-      <div class="modal-header">
-        <h3>📥 นำเข้าข้อมูลสมาชิกจากไฟล์ (Excel / CSV)</h3>
-        <button class="modal-close" onclick="closeImportMemberModal()">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="file-dropzone mb-3" id="file-dropzone" onclick="document.getElementById('member-file-input').click()">
-          <div class="dropzone-icon">📄</div>
-          <h4>คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวางที่นี่</h4>
-          <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 4px;">รองรับไฟล์ .xlsx, .xls และ .csv</p>
-          <input type="file" id="member-file-input" accept=".xlsx, .xls, .csv" style="display:none;" onchange="handleMemberFileSelect(event)">
-        </div>
-
-        <div style="background: rgba(16, 185, 129, 0.05); padding: 12px 16px; border-radius: var(--radius-md); border: 1px solid var(--border); font-size: 0.85rem; margin-bottom: 16px;">
-          <strong>ℹ️ คอลัมน์ที่รองรับในไฟล์:</strong>
-          <span style="color: var(--text-secondary); display: block; margin-top: 4px;">
-            1. <strong>รหัสสมาชิก</strong> (เช่น ก00001, ก00024 จะถูกแปลงเป็น 001, 024 อัตโนมัติ)<br>
-            2. <strong>ชื่อ-นามสกุล</strong> (จำเป็นต้องมี)<br>
-            3. <strong>เลขที่บัญชี</strong> (ไม่บังคับ)
-          </span>
-        </div>
-
-        <div id="import-preview-section" style="display: none;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <h4 style="font-size: 0.95rem; font-weight: 600;">🔍 ตัวอย่างข้อมูลที่จะนำเข้า (<span id="import-count-total">0</span> รายการ)</h4>
-            <div style="display: flex; gap: 8px; font-size: 0.8rem;">
-              <span class="badge badge-green" id="import-badge-valid">🟢 พร้อมนำเข้า: 0</span>
-              <span class="badge badge-danger" id="import-badge-invalid">🔴 มีปัญหา: 0</span>
-            </div>
-          </div>
-
-          <div class="table-container" style="max-height: 250px; overflow-y: auto;">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>สถานะ</th>
-                  <th>รหัสเดิมในไฟล์</th>
-                  <th>รหัสหลังแปลง (3 หลัก)</th>
-                  <th>ชื่อ-นามสกุล</th>
-                  <th>เลขที่บัญชี</th>
-                  <th>หมายเหตุ</th>
-                </tr>
-              </thead>
-              <tbody id="import-preview-table-body"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeImportMemberModal()">ยกเลิก</button>
-        <button class="btn btn-primary" id="confirm-import-btn" disabled onclick="confirmImportMembers()">
-          💾 ยืนยันนำเข้าข้อมูล
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- ===== WEIGHT & CALCULATION WARNING MODAL ===== -->
   <div class="modal-overlay" id="weight-warning-modal" style="z-index: 1100;">
     <div class="modal-content" style="max-width: 560px; border-left: 6px solid var(--warning);">
@@ -2309,18 +2201,6 @@
         <button class="btn btn-secondary" onclick="closeWeightWarningModal()">✕ กลับไปแก้ไขตัวเลข</button>
         <button class="btn btn-gold" id="weight-warning-confirm-btn">⚠️ ยืนยันว่าถูกต้องแล้ว</button>
       </div>
-    </div>
-  </div>
-
-  <!-- ===== PENDING DETAIL MODAL (STATION 2) ===== -->
-  <div class="modal-overlay" id="pending-detail-modal">
-    <div class="modal-content" style="max-width: 650px;">
-      <div class="modal-header">
-        <h3>🔍 รายละเอียดรายการรอยืนยัน</h3>
-        <button class="modal-close" onclick="closePendingDetailModal()">✕</button>
-      </div>
-      <div class="modal-body" id="pending-detail-body" style="max-height: 70vh; overflow-y: auto;"></div>
-      <div class="modal-footer" id="pending-detail-actions" style="justify-content: flex-end; gap: 8px; flex-wrap: wrap;"></div>
     </div>
   </div>
 

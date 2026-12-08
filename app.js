@@ -40,37 +40,7 @@ window.RUBBER_TYPES = window.RUBBER_TYPES || {
 };
 var RUBBER_TYPES = window.RUBBER_TYPES;
 
-// ========== LOADING ==========
-function showLoading() {
-  document.getElementById('loading-overlay').classList.add('show');
-}
-function hideLoading() {
-  document.getElementById('loading-overlay').classList.remove('show');
-}
-
-// ========== TOAST NOTIFICATIONS ==========
-function showToast(message, type = 'success') {
-  const container = document.getElementById('toast-container');
-  const toast = document.createElement('div');
-  toast.className = `toast ${type}`;
-  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
-  toast.innerHTML = `<span>${icons[type] || '✅'}</span> ${message}`;
-  container.appendChild(toast);
-  setTimeout(() => {
-    toast.classList.add('fade-out');
-    setTimeout(() => toast.remove(), 400);
-  }, 3500);
-}
-
-function escapeHTML(str) {
-  if (str === null || str === undefined) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
+// showLoading, hideLoading, showToast, escapeHTML are provided by js/utils.js
 
 // ========== CROSS-DEVICE FAILSAFE TRIP ENCODING HELPER (MOVED TO js/purchase.js) ==========
 // encodeTripsIntoTruckNumber and decodeTripsFromTruckNumber are now in js/purchase.js
@@ -1299,23 +1269,10 @@ function initRealtimeSubscriptions() {
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'pending_transactions' },
-      (payload) => {
-        renderPendingTransactions();
-        if (payload.eventType === 'INSERT') {
-          showToast(`📥 มีรายการส่งมาให้ตรวจสอบใหม่จาก ${payload.new.created_by_display_name || 'เครื่อง 1'}! (${payload.new.member_code} - ${payload.new.member_name})`, 'info');
-        } else if (payload.eventType === 'UPDATE' && payload.new.status === 'rejected') {
-          showToast(`⚠️ รายการของ ${payload.new.member_name} ถูกตีกลับ: ${payload.new.rejection_note || 'กรุณาตรวจสอบข้อมูล'}`, 'warning');
-        }
-      }
-    )
-    .on(
-      'postgres_changes',
       { event: '*', schema: 'public', table: 'settings' },
       async (payload) => {
         console.log('Realtime settings change detected:', payload);
         await loadSettings();
-        updatePurchaseDualModeUI();
         renderSettings();
         if (payload.eventType === 'UPDATE') {
           showToast('⚡ มีการอัปเดตตั้งค่าลานยาง/ชื่อผู้ประมูลจากเครื่องอื่นแล้ว!', 'info');
@@ -1562,10 +1519,6 @@ function applyThemeMode(theme) {
   }
 }
 
-function previewThemeMode(theme) {
-  applyThemeMode(theme);
-}
-
 async function loadSettings() {
   try {
     let data = null;
@@ -1602,7 +1555,6 @@ async function loadSettings() {
         yard_fee: rawYardFee,
         default_cart_weight: Number(data.default_cart_weight ?? 5),
         deduction_percent: Number(data.deduction_percent ?? 0),
-        dual_station_mode: Boolean(Number(data.dual_station_mode)),
         show_payer_name: (data.show_payer_name === undefined || data.show_payer_name === null) ? true : Number(data.show_payer_name) !== 0,
         theme_mode: data.theme_mode || localStorage.getItem('setting_theme_mode') || 'original'
       };
@@ -1612,7 +1564,6 @@ async function loadSettings() {
         localStorage.setItem('setting_auction_buyer', cachedSettings.auction_buyer);
         localStorage.setItem('setting_plantation_address', cachedSettings.plantation_address);
         localStorage.setItem('setting_yard_fee', String(cachedSettings.yard_fee));
-        localStorage.setItem('setting_dual_station_mode', String(cachedSettings.dual_station_mode));
         localStorage.setItem('setting_show_payer_name', String(cachedSettings.show_payer_name));
         localStorage.setItem('setting_theme_mode', cachedSettings.theme_mode);
         if (cachedSettings.price_overnight !== undefined && cachedSettings.price_overnight !== null && !isNaN(cachedSettings.price_overnight)) {
@@ -1626,7 +1577,6 @@ async function loadSettings() {
       } catch (e) {}
     } else {
       // Offline fallback: read from local backup
-      const localDualMode = localStorage.getItem('setting_dual_station_mode');
       const localShowPayer = localStorage.getItem('setting_show_payer_name');
       const localYardFee = localStorage.getItem('setting_yard_fee');
       const localAddr = localStorage.getItem('setting_plantation_address');
@@ -1641,7 +1591,6 @@ async function loadSettings() {
         plantation_logo: localLogo || '',
         price_cup: 35, price_overnight: Number(localStorage.getItem('setting_price_overnight') || 35), price_sheet: 45, price_latex: 50,
         default_cart_weight: 5, deduction_percent: 0,
-        dual_station_mode: localDualMode !== null ? localDualMode === 'true' : false,
         show_payer_name: localShowPayer !== null ? localShowPayer === 'true' : true,
         yard_fee: localYardFee !== null ? parseFloat(localYardFee) : 0.50,
         theme_mode: localTheme || 'original'
@@ -1650,7 +1599,6 @@ async function loadSettings() {
 
     applyThemeMode(cachedSettings.theme_mode);
     updatePlantationName();
-    updatePurchaseDualModeUI();
     return cachedSettings;
   } catch (err) {
     console.error('Failed to load settings:', err);
@@ -1722,12 +1670,10 @@ function updatePlantationName() {
   updatePlantationLogo();
 }
 
-// updatePurchaseDualModeUI has moved to js/purchase.js
-
 // ========== PURCHASE ROUNDS MANAGEMENT (MOVED TO js/rounds.js) ==========
 // loadCurrentRound, updateRoundBanner, openStartRoundModal, closeStartRoundModal,
 // saveStartNewRound, confirmCloseRound, closeRound, renderRounds, showRoundReport,
-// switchRoundReportView, onRoundReportFormatChange, renderRoundReportContent,
+// switchRoundReportView, renderRoundReportContent,
 // closeRoundReportModal, exportRoundToExcel, printRoundReport, confirmDeleteRound,
 // deleteRound are now in js/rounds.js
 
@@ -1761,7 +1707,6 @@ function navigateTo(section) {
     case 'store-inventory': if (typeof initStoreSection === 'function') { initStoreSection(); } else { renderStoreProducts(); } break;
     case 'announcements': renderAnnouncements(); break;
     case 'purchase': initPurchase(); break;
-    case 'pending': renderPendingTransactions(); break;
     case 'rounds': renderRounds(); break;
     case 'truck-weights': renderTruckWeights(); break;
     case 'history': renderHistory(); break;
@@ -1776,32 +1721,8 @@ function toggleSidebar() {
   document.getElementById('sidebar-overlay').classList.toggle('show');
 }
 
-// ========== FORMATTING HELPERS ==========
-function formatNumber(num) {
-  return Number(num || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return '-';
-  const d = new Date(dateStr);
-  return d.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-function formatTime(dateStr) {
-  if (!dateStr) return '-';
-  const d = new Date(dateStr);
-  return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-}
-
-function formatDateTime(dateStr) {
-  if (!dateStr) return '-';
-  return formatDate(dateStr) + ' ' + formatTime(dateStr);
-}
-
-function getRubberTypeBadge(type) {
-  const classes = { cup: 'badge-gold', overnight: 'badge-blue', sheet: 'badge-green', latex: 'badge-blue' };
-  return `<span class="badge ${classes[type] || 'badge-blue'}">${RUBBER_TYPES[type] || type}</span>`;
-}
+// ========== FORMATTING HELPERS (MOVED TO js/utils.js) ==========
+// formatNumber, formatDate, formatTime, formatDateTime, getRubberTypeBadge are provided by js/utils.js
 
 // ========== DASHBOARD & LEADERBOARD (MOVED TO js/dashboard.js) ==========
 // renderDashboard, switchDashboardView, populateDashboardScopeFilter,
@@ -2146,9 +2067,6 @@ async function renderSettings() {
   const deductPctEl = document.getElementById('setting-deduction-percent');
   if (deductPctEl) deductPctEl.value = s?.deduction_percent || '';
 
-  const dualModeEl = document.getElementById('setting-dual-station-mode');
-  if (dualModeEl) dualModeEl.checked = s?.dual_station_mode === true;
-
   const showPayerEl = document.getElementById('setting-show-payer-name');
   if (showPayerEl) showPayerEl.checked = s?.show_payer_name !== false;
 
@@ -2171,14 +2089,12 @@ async function saveSettings() {
   const yardFeeVal = (!isNaN(parsedYardFee) && parsedYardFee >= 0) ? Math.round(parsedYardFee * 100) / 100 : 0.50;
   const cartWeightVal = parseFloat(document.getElementById('setting-cart-weight')?.value) || 0;
   const deductionPercentVal = parseFloat(document.getElementById('setting-deduction-percent')?.value) || 0;
-  const dualStationMode = document.getElementById('setting-dual-station-mode')?.checked || false;
   const showPayerName = document.getElementById('setting-show-payer-name')?.checked !== false;
   const themeMode = document.querySelector('input[name="setting-theme-mode"]:checked')?.value || 'original';
 
   const logoVal = currentCustomLogoBase64 !== null ? currentCustomLogoBase64 : (cachedSettings?.plantation_logo || localStorage.getItem('setting_plantation_logo') || '');
 
   // 1. Update in-memory cache & local backup FIRST
-  localStorage.setItem('setting_dual_station_mode', String(dualStationMode));
   localStorage.setItem('setting_show_payer_name', String(showPayerName));
   localStorage.setItem('setting_yard_fee', String(yardFeeVal));
   localStorage.setItem('setting_plantation_address', plantationAddress);
@@ -2204,7 +2120,6 @@ async function saveSettings() {
     yard_fee: yardFeeVal,
     default_cart_weight: cartWeightVal,
     deduction_percent: deductionPercentVal,
-    dual_station_mode: dualStationMode,
     show_payer_name: showPayerName,
     theme_mode: themeMode
   };
@@ -2222,7 +2137,7 @@ async function saveSettings() {
     yard_fee: yardFeeVal,
     default_cart_weight: cartWeightVal,
     deduction_percent: deductionPercentVal,
-    dual_station_mode: dualStationMode,
+    dual_station_mode: false,
     show_payer_name: showPayerName,
     theme_mode: themeMode
   };
@@ -2280,25 +2195,16 @@ async function saveSettings() {
 
     updatePlantationName();
     updatePlantationLogo();
-    updatePurchaseDualModeUI();
     renderSettings();
   } catch (err) {
     console.error('saveSettings error:', err);
     showToast('บันทึกการตั้งค่าในเครื่องเรียบร้อย!');
     updatePlantationName();
     updatePlantationLogo();
-    updatePurchaseDualModeUI();
     renderSettings();
   }
   hideLoading();
 }
-
-// ========== MEMBER IMPORT (EXCEL / CSV) ==========
-let parsedImportData = [];
-
-// ========== EXCEL IMPORT (MOVED TO js/members.js) ==========
-// transformMemberCode, openImportMemberModal, closeImportMemberModal,
-// handleMemberFileSelect, renderImportPreview, confirmImportMembers are now in js/members.js
 
 // ========== KEYBOARD SHORTCUTS ==========
 document.addEventListener('keydown', (e) => {
@@ -2336,9 +2242,6 @@ document.addEventListener('keydown', (e) => {
 
     const userModal = document.getElementById('user-modal');
     if (userModal && userModal.classList.contains('show')) { closeUserModal(); return; }
-
-    const importMemberModal = document.getElementById('import-member-modal');
-    if (importMemberModal && importMemberModal.classList.contains('show')) { closeImportMemberModal(); return; }
   }
 });
 
@@ -2528,37 +2431,8 @@ async function seedInitialMembers() {
   }
 }
 
-async function forceSeedMembers() {
-  showLoading();
-  try {
-    if (isDesktopApp()) {
-      for (const m of SEED_MEMBERS) {
-        const exists = await window.desktopDB.select('members', ['id'], { code: m.code });
-        if (!exists || exists.length === 0) {
-          await window.desktopDB.insert('members', m);
-        }
-      }
-    }
-    if (sb && !isAppOffline()) {
-      await sb.from('members').upsert(SEED_MEMBERS, { onConflict: 'code' });
-    }
-    showToast('นำเข้าสมาชิกทั้ง 158 คนเรียบร้อยแล้ว!', 'success');
-    await renderMembers();
-  } catch (err) {
-    showToast('นำเข้าไม่สำเร็จ: ' + err.message, 'error');
-  }
-  hideLoading();
-}
-
 // ========== DESKTOP APP & CLOUD SYNC SYSTEM ==========
-
-function isDesktopApp() {
-  return Boolean(window.desktopDB && window.desktopDB.isDesktop);
-}
-
-function isAppOffline() {
-  return !navigator.onLine;
-}
+// isDesktopApp and isAppOffline are provided by js/db.js
 
 async function getOfflineMembers(query) {
   if (isDesktopApp()) {
@@ -2706,7 +2580,7 @@ async function initAutoUpdater() {
   if (typeof window.desktopUpdater === 'undefined') {
     const verEl = document.getElementById('app-current-version-text');
     if (verEl) {
-      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.18 (เว็บแอพ)';
+      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.19 (เว็บแอพ)';
     }
     return;
   }
@@ -2800,16 +2674,7 @@ function dismissUpdaterBanner() {
 }
 
 // ========== INITIALIZATION ==========
-// Safe credential loader helper
-function loadRememberedCredentials() {
-  try {
-    const savedUser = localStorage.getItem('rb_remember_user');
-    if (savedUser) {
-      const userEl = document.getElementById('login-username');
-      if (userEl) userEl.value = savedUser;
-    }
-  } catch (e) {}
-}
+// loadRememberedCredentials is provided by js/auth.js
 
 async function init() {
   updatePlantationLogo();
