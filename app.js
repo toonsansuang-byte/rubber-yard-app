@@ -1098,23 +1098,84 @@ function initRealtimeSubscriptions() {
           let isNewLocally = true;
           if (isDesktopApp()) {
             try {
+              // Resolve mapped local round_id first so matching & inserting both use accurate round scope
+              let mappedRoundId = t.round_id;
+              if (t.round_id) {
+                const r = await window.desktopDB.query(
+                  'SELECT id FROM purchase_rounds WHERE supabase_id = ? OR id = ? LIMIT 1',
+                  [String(t.round_id), String(t.round_id)]
+                );
+                if (r && r.length > 0) mappedRoundId = r[0].id;
+              }
+
               // 1. Check if transaction with this supabase_id already exists in SQLite
               let existing = await window.desktopDB.query(
                 'SELECT id, synced, supabase_id FROM transactions WHERE supabase_id = ? LIMIT 1',
                 [String(t.id)]
               );
 
-              // 2. If not found by supabase_id, check if there's an unsynced local transaction matching member and weight
+              // 2. If not found by supabase_id, match unsynced local transaction by member_code + round_id + timestamp (or sync_queue orig_date)
+              //    so edited-weight bills NEVER fail to match and re-insert as a duplicate!
               if (!existing || existing.length === 0) {
-                existing = await window.desktopDB.query(
-                  'SELECT id, synced, supabase_id FROM transactions WHERE (supabase_id IS NULL OR supabase_id = "") AND member_code = ? AND ABS(final_weight - ?) < 0.01 LIMIT 1',
-                  [t.member_code, t.final_weight || t.net_weight || 0]
-                );
-                if (existing && existing.length > 0) {
-                  // Link the existing local transaction to this supabase_id rather than creating a duplicate!
+                const txDatePrefix = t.date ? String(t.date).slice(0, 19) : '';
+                const txTimeMs = t.date ? new Date(t.date).getTime() : NaN;
+                const localUnsynced = await window.desktopDB.query(
+                  'SELECT id, synced, supabase_id, date, final_weight FROM transactions WHERE (supabase_id IS NULL OR supabase_id = "") AND member_code = ? AND (round_id = ? OR round_id = ?)',
+                  [t.member_code, mappedRoundId, String(t.round_id || '')]
+                ) || [];
+
+                let matchedLocal = null;
+                if (txDatePrefix && localUnsynced.length > 0) {
+                  matchedLocal = localUnsynced.find(row => {
+                    if (!row.date) return false;
+                    if (String(row.date).slice(0, 19) === txDatePrefix) return true;
+                    const rMs = new Date(row.date).getTime();
+                    return !isNaN(txTimeMs) && !isNaN(rMs) && Math.abs(rMs - txTimeMs) <= 10000;
+                  });
+                }
+
+                // Check sync_queue orig_date in case local date/weight was edited while waiting to sync
+                if (!matchedLocal && txDatePrefix && localUnsynced.length > 0) {
+                  try {
+                    const qRows = await window.desktopDB.query(
+                      "SELECT local_id, row_data FROM sync_queue WHERE table_name = 'transactions' AND action IN ('INSERT', 'UPDATE')"
+                    ) || [];
+                    for (const qr of qRows) {
+                      try {
+                        const rd = JSON.parse(qr.row_data || '{}');
+                        const qDate = String(rd.orig_date || rd.date || '').slice(0, 19);
+                        const qCode = rd.orig_member_code || rd.member_code;
+                        if (qDate === txDatePrefix && String(qCode) === String(t.member_code)) {
+                          const found = localUnsynced.find(row => String(row.id) === String(qr.local_id));
+                          if (found) { matchedLocal = found; break; }
+                        }
+                      } catch (pe) {}
+                    }
+                  } catch (qe) {}
+                }
+
+                // Final fallback within same round: exact weight match (for legacy rows without matching timestamp)
+                if (!matchedLocal && localUnsynced.length > 0) {
+                  const targetWt = Number(t.final_weight || t.net_weight || 0);
+                  matchedLocal = localUnsynced.find(row => Math.abs(Number(row.final_weight || 0) - targetWt) < 0.01);
+                }
+
+                if (matchedLocal) {
+                  existing = [matchedLocal];
+                  // Check if there is a pending local UPDATE waiting to upload; preserve synced=0 if so
+                  const pendingUpd = await window.desktopDB.query(
+                    "SELECT id FROM sync_queue WHERE table_name = 'transactions' AND action = 'UPDATE' AND local_id = ? LIMIT 1",
+                    [matchedLocal.id]
+                  );
+                  const hasPendingUpdate = pendingUpd && pendingUpd.length > 0;
                   await window.desktopDB.run(
-                    'UPDATE transactions SET supabase_id = ?, synced = 1 WHERE id = ?',
-                    [String(t.id), existing[0].id]
+                    'UPDATE transactions SET supabase_id = ?, synced = ? WHERE id = ?',
+                    [String(t.id), hasPendingUpdate ? 0 : 1, matchedLocal.id]
+                  );
+                  // Clear any pending INSERT queue entry for this local_id so SyncEngine never re-inserts a duplicate!
+                  await window.desktopDB.run(
+                    "DELETE FROM sync_queue WHERE table_name = 'transactions' AND action = 'INSERT' AND local_id = ?",
+                    [matchedLocal.id]
                   );
                   isNewLocally = false;
                 }
@@ -1123,16 +1184,6 @@ function initRealtimeSubscriptions() {
               }
 
               if (!existing || existing.length === 0) {
-                // Map round_id from UUID to local integer ID if possible
-                let mappedRoundId = t.round_id;
-                if (t.round_id) {
-                  const r = await window.desktopDB.query(
-                    'SELECT id FROM purchase_rounds WHERE supabase_id = ? OR id = ? LIMIT 1',
-                    [String(t.round_id), String(t.round_id)]
-                  );
-                  if (r && r.length > 0) mappedRoundId = r[0].id;
-                }
-
                 const localTx = {
                   ...t,
                   round_id: mappedRoundId,
@@ -1530,20 +1581,29 @@ async function loadSettings() {
 
     if (data) {
       // Database values are the SINGLE SOURCE OF TRUTH when online
+      const rawOvernight = (data.price_overnight !== undefined && data.price_overnight !== null && !isNaN(Number(data.price_overnight)))
+        ? Number(data.price_overnight)
+        : (localStorage.getItem('setting_price_overnight') !== null && !isNaN(Number(localStorage.getItem('setting_price_overnight')))
+            ? Number(localStorage.getItem('setting_price_overnight'))
+            : Number(data.price_cup ?? 35));
+      const rawYardFee = (data.yard_fee !== undefined && data.yard_fee !== null && !isNaN(Number(data.yard_fee)) && Number(data.yard_fee) >= 0)
+        ? Number(data.yard_fee)
+        : 0.50;
+
       cachedSettings = {
         plantation_name: data.plantation_name || 'กลุ่มเกษตรกรชาวสวนยาง กยท.ท่าสะแก',
         plantation_address: data.plantation_address || 'เลขที่ 127 หมู่7 ต.ท่าสะแก อ.ชาติตระการ จ.พิษณุโลก',
         auction_buyer: data.auction_buyer || 'เฮียต้อม ยางพารา',
         plantation_logo: data.plantation_logo || '',
         price_cup: Number(data.price_cup ?? 35),
-        price_overnight: Number(data.price_overnight ?? (localStorage.getItem('setting_price_overnight') || (data.price_cup ?? 35))),
+        price_overnight: rawOvernight,
         price_sheet: Number(data.price_sheet ?? 45),
         price_latex: Number(data.price_latex ?? 50),
-        yard_fee: Number(data.yard_fee ?? 0.50),
+        yard_fee: rawYardFee,
         default_cart_weight: Number(data.default_cart_weight ?? 5),
         deduction_percent: Number(data.deduction_percent ?? 0),
-        dual_station_mode: data.dual_station_mode === true,
-        show_payer_name: data.show_payer_name !== false,
+        dual_station_mode: Boolean(Number(data.dual_station_mode)),
+        show_payer_name: (data.show_payer_name === undefined || data.show_payer_name === null) ? true : Number(data.show_payer_name) !== 0,
         theme_mode: data.theme_mode || localStorage.getItem('setting_theme_mode') || 'original'
       };
 
@@ -1555,7 +1615,7 @@ async function loadSettings() {
         localStorage.setItem('setting_dual_station_mode', String(cachedSettings.dual_station_mode));
         localStorage.setItem('setting_show_payer_name', String(cachedSettings.show_payer_name));
         localStorage.setItem('setting_theme_mode', cachedSettings.theme_mode);
-        if (cachedSettings.price_overnight) {
+        if (cachedSettings.price_overnight !== undefined && cachedSettings.price_overnight !== null && !isNaN(cachedSettings.price_overnight)) {
           localStorage.setItem('setting_price_overnight', String(cachedSettings.price_overnight));
         }
         if (cachedSettings.plantation_logo) {
@@ -2067,13 +2127,18 @@ async function renderSettings() {
   if (buyerEl) buyerEl.value = s?.auction_buyer || localStorage.getItem('setting_auction_buyer') || 'เฮียต้อม ยางพารา';
 
   const priceCupEl = document.getElementById('setting-price-cup');
-  if (priceCupEl) priceCupEl.value = s?.price_cup || '';
+  if (priceCupEl) priceCupEl.value = (s?.price_cup !== undefined && s?.price_cup !== null) ? s.price_cup : '';
 
   const priceOvernightEl = document.getElementById('setting-price-overnight');
-  if (priceOvernightEl) priceOvernightEl.value = s?.price_overnight || localStorage.getItem('setting_price_overnight') || '';
+  if (priceOvernightEl) {
+    const savedOvernight = (s?.price_overnight !== undefined && s?.price_overnight !== null && !isNaN(Number(s.price_overnight)))
+      ? s.price_overnight
+      : (localStorage.getItem('setting_price_overnight') ?? '');
+    priceOvernightEl.value = savedOvernight;
+  }
 
   const yardFeeEl = document.getElementById('setting-yard-fee');
-  if (yardFeeEl) yardFeeEl.value = s?.yard_fee !== undefined ? s.yard_fee : '0.50';
+  if (yardFeeEl) yardFeeEl.value = (s?.yard_fee !== undefined && s?.yard_fee !== null && !isNaN(Number(s.yard_fee))) ? s.yard_fee : '0.50';
 
   const cartWeightEl = document.getElementById('setting-cart-weight');
   if (cartWeightEl) cartWeightEl.value = s?.default_cart_weight || '';
@@ -2102,7 +2167,8 @@ async function saveSettings() {
 
   const priceCup = parseFloat(document.getElementById('setting-price-cup')?.value) || 0;
   const priceOvernight = parseFloat(document.getElementById('setting-price-overnight')?.value) || 0;
-  const yardFeeVal = parseFloat(document.getElementById('setting-yard-fee')?.value) ?? 0.50;
+  const parsedYardFee = parseFloat(document.getElementById('setting-yard-fee')?.value);
+  const yardFeeVal = (!isNaN(parsedYardFee) && parsedYardFee >= 0) ? Math.round(parsedYardFee * 100) / 100 : 0.50;
   const cartWeightVal = parseFloat(document.getElementById('setting-cart-weight')?.value) || 0;
   const deductionPercentVal = parseFloat(document.getElementById('setting-deduction-percent')?.value) || 0;
   const dualStationMode = document.getElementById('setting-dual-station-mode')?.checked || false;
@@ -2163,40 +2229,49 @@ async function saveSettings() {
 
   applyThemeMode(themeMode);
 
+  const upsertSettingsCloudWithRetry = async (payloadObj) => {
+    const cleanPayload = { ...payloadObj, id: 1 };
+    let res = await sb.from('settings').upsert(cleanPayload).select();
+    while (res && res.error && res.error.message && res.error.message.includes('column')) {
+      const match = res.error.message.match(/Could not find the '([^']+)' column/);
+      if (match && match[1] && cleanPayload[match[1]] !== undefined) {
+        delete cleanPayload[match[1]];
+        res = await sb.from('settings').upsert(cleanPayload).select();
+      } else {
+        break;
+      }
+    }
+    return res;
+  };
+
   showLoading();
   try {
     if (isDesktopApp()) {
       await window.desktopDB.update('settings', updateData, { id: 1 });
-      await window.desktopDB.insert('sync_queue', {
-        table_name: 'settings',
-        action: 'UPDATE',
-        row_data: JSON.stringify(updateData),
-        local_id: 1
-      });
+      await window.desktopDB.run("DELETE FROM sync_queue WHERE table_name = 'settings'");
+      let cloudSynced = false;
       if (sb && !isAppOffline()) {
         try {
-          await sb.from('settings').upsert(updateData);
+          const res = await upsertSettingsCloudWithRetry(updateData);
+          if (!res.error) cloudSynced = true;
+          else console.warn('Direct cloud update settings error:', res.error);
         } catch (cloudErr) {
           console.warn('Direct cloud update settings error:', cloudErr);
         }
       }
+      if (!cloudSynced) {
+        await window.desktopDB.insert('sync_queue', {
+          table_name: 'settings',
+          action: 'UPDATE',
+          row_data: JSON.stringify(updateData),
+          local_id: 1
+        });
+      }
       showToast('💾 บันทึกการตั้งค่าลานยางสำเร็จ!');
     } else if (sb && navigator.onLine) {
-      // Use upsert to handle both row creation (if row 1 missing) and update (if row 1 exists)
-      const { data, error } = await sb.from('settings').upsert(updateData).select();
-      if (error) {
-        console.warn('Supabase settings upsert warning:', error.message);
-        // Fallback upsert for basic columns if table schema lacks optional columns
-        const basicData = {
-          id: 1,
-          plantation_name: plantationName,
-          price_cup: priceCup,
-          price_sheet: priceCup,
-          price_latex: priceCup,
-          default_cart_weight: cartWeightVal,
-          deduction_percent: deductionPercentVal
-        };
-        await sb.from('settings').upsert(basicData);
+      const res = await upsertSettingsCloudWithRetry(updateData);
+      if (res.error) {
+        console.warn('Supabase settings upsert warning:', res.error.message);
       }
       showToast('💾 บันทึกการตั้งค่าลานยางลงเซิร์ฟเวอร์เรียบร้อย!');
     } else {
@@ -2528,16 +2603,16 @@ async function saveOfflineTransaction(payload) {
   return payload;
 }
 
-let isSyncingData = false;
+window.isSyncingData = window.isSyncingData || false;
 
 async function syncOfflineData() {
-  if (isSyncingData) return;
+  if (window.isSyncingData) return;
   if (isAppOffline()) {
     showToast('📴 ไม่สามารถซิงค์ได้เนื่องจากไม่มีอินเทอร์เน็ต', 'warning');
     return;
   }
 
-  isSyncingData = true;
+  window.isSyncingData = true;
   showToast('🔄 กำลังซิงค์ข้อมูลกับคลาวด์...', 'info');
 
   try {
@@ -2579,7 +2654,7 @@ async function syncOfflineData() {
     console.error('syncOfflineData error:', err);
     showToast('⚠️ ไม่สามารถเชื่อมต่อคลาวด์ได้ในขณะนี้ (ข้อมูลในเครื่องปลอดภัย 100%)', 'warning');
   } finally {
-    isSyncingData = false;
+    window.isSyncingData = false;
   }
 }
 
@@ -2631,7 +2706,7 @@ async function initAutoUpdater() {
   if (typeof window.desktopUpdater === 'undefined') {
     const verEl = document.getElementById('app-current-version-text');
     if (verEl) {
-      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.16 (เว็บแอพ)';
+      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.18 (เว็บแอพ)';
     }
     return;
   }
@@ -3281,7 +3356,8 @@ async function loadAndRenderSeasonSummary() {
     transactions.forEach(t => {
       const w = Number(t.final_weight || t.net_weight || 0);
       const a = Number(t.total_price || 0);
-      const feeRate = Number(t.yard_fee || cachedSettings?.yard_fee || 0.50);
+      const defaultFee = (cachedSettings && cachedSettings.yard_fee !== undefined && cachedSettings.yard_fee !== null && !isNaN(Number(cachedSettings.yard_fee))) ? Number(cachedSettings.yard_fee) : 0.50;
+      const feeRate = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : defaultFee;
 
       totalWeight += w;
       totalAmount += a;
