@@ -286,7 +286,7 @@ function renderMemberPortalTable() {
         <td>${formatNumber(t.price_per_kg)}</td>
         <td style="font-weight:600; color:var(--gold);">${formatNumber(t.total_price)} ฿</td>
         <td>
-          <button class="btn btn-secondary btn-sm btn-icon" onclick="showReceiptFromMemberPortal('${t.id}')" title="ดูใบเสร็จ">🧾</button>
+          <button class="btn btn-secondary btn-sm btn-icon" onclick="showReceiptFromMemberPortal('${t.id}')" title="ดูใบเสร็จ">${window.uiIcon('receipt', 'lucide-sm')}</button>
         </td>
       </tr>
       `;
@@ -351,7 +351,7 @@ async function saveMemberPhone() {
     if (phoneNoEl) phoneNoEl.textContent = newPhone;
 
     closeMemberEditPhoneModal();
-    showToast('📱 อัปเดตเบอร์โทรศัพท์เรียบร้อยแล้ว!');
+    showToast('อัปเดตเบอร์โทรศัพท์เรียบร้อยแล้ว!');
   } catch (err) {
     showToast('อัปเดตเบอร์โทรไม่สำเร็จ: ' + err.message, 'error');
   }
@@ -413,7 +413,7 @@ async function submitBankChangeRequest() {
     }
 
     closeMemberRequestBankModal();
-    showToast('📤 ส่งคำขอแก้ไขเลขที่บัญชีแล้ว! แอดมินจะทำการตรวจสอบและอนุมัติในระบบ');
+    showToast('ส่งคำขอแก้ไขเลขที่บัญชีแล้ว! แอดมินจะทำการตรวจสอบและอนุมัติในระบบ');
     await fetchMemberBankRequestStatus();
   } catch (err) {
     showToast('ส่งคำขอไม่สำเร็จ: ' + err.message, 'error');
@@ -453,7 +453,7 @@ async function fetchMemberBankRequestStatus() {
       if (latestReq.status === 'pending') {
         statusBox.innerHTML = `
           <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); padding: 8px 12px; border-radius: var(--radius-md); font-size: 0.82rem; color: #f59e0b; display: flex; align-items: center; gap: 8px;">
-            <span>🟡</span>
+            <span><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#F59E0B" stroke="none"/></svg></span>
             <div>
               <strong>อยู่ระหว่างรอแอดมินตรวจสอบคำขอเปลี่ยนเลขบัญชี:</strong><br>
               ${escapeHTML(latestReq.bank_name)} เลขบัญชี: <span style="font-family:monospace; font-weight:bold;">${escapeHTML(latestReq.new_account_no)}</span>
@@ -463,14 +463,14 @@ async function fetchMemberBankRequestStatus() {
       } else if (latestReq.status === 'approved') {
         statusBox.innerHTML = `
           <div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.4); padding: 8px 12px; border-radius: var(--radius-md); font-size: 0.82rem; color: #10b981; display: flex; align-items: center; gap: 8px;">
-            <span>✅</span>
+            <span><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
             <div><strong>อนุมัติการเปลี่ยนเลขบัญชีเรียบร้อยแล้ว</strong></div>
           </div>
         `;
       } else if (latestReq.status === 'rejected') {
         statusBox.innerHTML = `
           <div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.4); padding: 8px 12px; border-radius: var(--radius-md); font-size: 0.82rem; color: #ef4444; display: flex; align-items: center; gap: 8px;">
-            <span>❌</span>
+            <span><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></span>
             <div>
               <strong>คำขอเปลี่ยนเลขบัญชีถูกปฏิเสธ:</strong> ${escapeHTML(latestReq.rejection_note || 'ข้อมูลไม่ถูกต้อง')}
             </div>
@@ -573,14 +573,14 @@ async function renderAdminBankRequests() {
           <td style="font-family:monospace; color:var(--text-muted);">${escapeHTML(r.old_account_no || '-')}</td>
           <td style="font-family:monospace; font-weight:bold; color:var(--gold);">${escapeHTML(r.new_account_no)}</td>
           <td>
-            ${r.status === 'pending' ? '<span class="badge badge-warning">🟡 รออนุมัติ</span>' :
-              r.status === 'approved' ? '<span class="badge badge-green">✅ อนุมัติแล้ว</span>' :
-              '<span class="badge badge-danger">❌ ปฏิเสธแล้ว</span>'}
+            ${r.status === 'pending' ? '<span class="badge badge-warning"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#F59E0B" stroke="none"/></svg> รออนุมัติ</span>' :
+              r.status === 'approved' ? '<span class="badge badge-green"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> อนุมัติแล้ว</span>' :
+              '<span class="badge badge-danger"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg> ปฏิเสธแล้ว</span>'}
           </td>
           <td>
             ${r.status === 'pending' ? `
-              <button class="btn btn-primary btn-sm" onclick="approveBankChangeRequest('${r.id}')">✅ อนุมัติ</button>
-              <button class="btn btn-danger btn-sm" onclick="rejectBankChangeRequest('${r.id}')" style="margin-left:4px;">❌ ปฏิเสธ</button>
+              <button class="btn btn-primary btn-sm" onclick="approveBankChangeRequest('${r.id}')"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> อนุมัติ</button>
+              <button class="btn btn-danger btn-sm" onclick="rejectBankChangeRequest('${r.id}')" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg> ปฏิเสธ</button>
             ` : `
               <small style="color:var(--text-muted);">${r.reviewed_by_name ? 'โดย ' + escapeHTML(r.reviewed_by_name) : '-'}</small>
             `}
@@ -648,7 +648,7 @@ async function approveBankChangeRequest(reqId) {
       }
     }
 
-    showToast(`✅ อนุมัติการเปลี่ยนเลขบัญชีของ ${targetReq.member_name} (${newAccNo}) เรียบร้อยแล้ว!`);
+    showToast(`อนุมัติการเปลี่ยนเลขบัญชีของ ${targetReq.member_name} (${newAccNo}) เรียบร้อยแล้ว!`);
     await renderAdminBankRequests();
     await fetchAdminPendingBankRequestsCount();
     if (typeof renderMembers === 'function') await renderMembers();
@@ -687,7 +687,7 @@ async function rejectBankChangeRequest(reqId) {
       }
     }
 
-    showToast('❌ ปฏิเสธคำขอเปลี่ยนเลขบัญชีเรียบร้อยแล้ว');
+    showToast('ปฏิเสธคำขอเปลี่ยนเลขบัญชีเรียบร้อยแล้ว');
     await renderAdminBankRequests();
     await fetchAdminPendingBankRequestsCount();
   } catch (err) {
@@ -848,7 +848,7 @@ function initRealtimeSubscriptions() {
           if (!window.isSyncingData && isNewLocally) {
             const weightStr = formatNumber(t.final_weight || t.net_weight);
             const amountStr = formatNumber(t.total_price);
-            showToast(`⚡ มีรายการใหม่! รหัส ${t.member_code} (${t.member_name}) — ${weightStr} กก. [${amountStr} ฿]`, 'info');
+            showToast(`มีรายการใหม่! รหัส ${t.member_code} (${t.member_name}) — ${weightStr} กก. [${amountStr} ฿]`, 'info');
           }
         } else if (payload.eventType === 'UPDATE' && payload.new) {
           const t = payload.new;
@@ -911,7 +911,7 @@ function initRealtimeSubscriptions() {
             } catch (e) {}
           }
           if (!window.isSyncingData) {
-            showToast('ℹ️ มีการลบรายการรับซื้อในระบบ', 'info');
+            showToast('มีการลบรายการรับซื้อในระบบ', 'info');
           }
         }
 
@@ -951,7 +951,7 @@ function initRealtimeSubscriptions() {
         await loadSettings();
         renderSettings();
         if (payload.eventType === 'UPDATE') {
-          showToast('⚡ มีการอัปเดตตั้งค่าลานยาง/ชื่อผู้ประมูลจากเครื่องอื่นแล้ว!', 'info');
+          showToast('มีการอัปเดตตั้งค่าลานยาง/ชื่อผู้ประมูลจากเครื่องอื่นแล้ว!', 'info');
         }
       }
     )
@@ -992,7 +992,7 @@ function initRealtimeSubscriptions() {
           }
           if (typeof renderStoreProducts === 'function') await renderStoreProducts();
           if (typeof renderPosProducts === 'function') renderPosProducts();
-          showToast(`📦 มีสินค้าใหม่เพิ่มจากเครื่องอื่น: ${p.name}!`, 'info');
+          showToast(`มีสินค้าใหม่เพิ่มจากเครื่องอื่น: ${p.name}!`, 'info');
         } else if (payload.eventType === 'UPDATE' && p) {
           if (isDesktopApp()) {
             try {
@@ -1054,7 +1054,7 @@ function initRealtimeSubscriptions() {
             }
           }
           if (typeof renderStoreSalesHistory === 'function') await renderStoreSalesHistory();
-          showToast(`🧾 มีบิลขายสินค้าใหม่จากเครื่องอื่น: ${st.receipt_no || ''} (${formatNumber(st.total_amount)} ฿)`, 'info');
+          showToast(`มีบิลขายสินค้าใหม่จากเครื่องอื่น: ${st.receipt_no || ''} (${formatNumber(st.total_amount)} ฿)`, 'info');
         } else if (payload.eventType === 'DELETE') {
           const oldSt = payload.old;
           if (isDesktopApp() && oldSt && oldSt.id) {
@@ -1096,7 +1096,7 @@ function handleNetworkOffline() {
 }
 
 async function handleNetworkReconnect() {
-  showToast('🔄 เชื่อมต่ออินเทอร์เน็ตอีกครั้ง กำลังซิงค์ข้อมูลล่าสุด...', 'info');
+  showToast('เชื่อมต่ออินเทอร์เน็ตอีกครั้ง กำลังซิงค์ข้อมูลล่าสุด...', 'info');
   if (currentSection === 'dashboard') await renderDashboard(false);
 
   if (realtimeChannel) {
@@ -1130,20 +1130,15 @@ function updateUserSidebarUI() {
 }
 
 function applyThemeMode(theme) {
-  let targetTheme = theme;
-  if (!targetTheme || targetTheme === 'dark' || targetTheme === 'original') {
-    targetTheme = 'original';
-  } else if (targetTheme === 'light') {
-    targetTheme = 'minimal-pos';
-  }
+  // Normalize legacy themes strictly into 2 clean modes: 'light' (Clean Light Ledger) or 'industrial-dark' (Matte Dark)
+  const targetTheme = (theme === 'industrial-dark' || theme === 'dark') ? 'industrial-dark' : 'light';
 
-  // Set or remove data-theme on body and documentElement
-  if (targetTheme === 'original') {
+  if (targetTheme === 'industrial-dark') {
+    document.body.setAttribute('data-theme', 'industrial-dark');
+    document.documentElement.setAttribute('data-theme', 'industrial-dark');
+  } else {
     document.body.removeAttribute('data-theme');
     document.documentElement.removeAttribute('data-theme');
-  } else {
-    document.body.setAttribute('data-theme', targetTheme);
-    document.documentElement.setAttribute('data-theme', targetTheme);
   }
 
   try {
@@ -1156,13 +1151,7 @@ function applyThemeMode(theme) {
     metaThemeColor.name = 'theme-color';
     document.head.appendChild(metaThemeColor);
   }
-  const themeColors = {
-    'original': '#060f0a',
-    'minimal-pos': '#F4F4F0',
-    'agro-fintech': '#F1F5F9',
-    'industrial-dark': '#121316'
-  };
-  metaThemeColor.content = themeColors[targetTheme] || '#060f0a';
+  metaThemeColor.content = targetTheme === 'industrial-dark' ? '#121316' : '#F3F4F6';
 
   // Sync radio buttons
   const radioEls = document.querySelectorAll('input[name="setting-theme-mode"]');
@@ -1185,13 +1174,10 @@ function applyThemeMode(theme) {
   // Update theme badge
   const badge = document.getElementById('current-theme-badge');
   if (badge) {
-    const names = {
-      'original': '🎨 ดั้งเดิม',
-      'minimal-pos': '☀️ Minimal POS',
-      'agro-fintech': '🌿 Agro FinTech',
-      'industrial-dark': '🌙 Matte Dark'
-    };
-    badge.textContent = names[targetTheme] || '🎨 ดั้งเดิม';
+    const iconHtml = typeof window.uiIcon === 'function'
+      ? window.uiIcon(targetTheme === 'industrial-dark' ? 'moon' : 'sun', 'lucide-sm')
+      : '';
+    badge.innerHTML = `${iconHtml} ${targetTheme === 'industrial-dark' ? 'โหมดมืด' : 'โหมดสว่าง'}`;
   }
 }
 
@@ -1297,9 +1283,10 @@ function updatePlantationLogo() {
     if (sidebarLogoEl) sidebarLogoEl.innerHTML = imgHtml;
     if (previewLogoEl) previewLogoEl.innerHTML = imgHtml;
   } else {
-    if (loginLogoEl) loginLogoEl.textContent = '🌿';
-    if (sidebarLogoEl) sidebarLogoEl.textContent = '🌿';
-    if (previewLogoEl) previewLogoEl.textContent = '🌿';
+    const leafSvg = '<svg class="lucide lucide-lg" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>';
+    if (loginLogoEl) loginLogoEl.innerHTML = leafSvg;
+    if (sidebarLogoEl) sidebarLogoEl.innerHTML = leafSvg;
+    if (previewLogoEl) previewLogoEl.innerHTML = leafSvg;
   }
 }
 
@@ -1316,7 +1303,7 @@ function handleLogoFileSelect(event) {
   reader.onload = function(e) {
     currentCustomLogoBase64 = e.target.result;
     updatePlantationLogo();
-    showToast('อัปโหลดรูปโลโก้เรียบร้อยแล้ว! (อย่าลืมกดปุ่ม "💾 บันทึกการตั้งค่า" ด้านล่าง)', 'info');
+    showToast('อัปโหลดรูปโลโก้เรียบร้อยแล้ว! (อย่าลืมกดปุ่ม "บันทึกการตั้งค่า" ด้านล่าง)', 'info');
   };
   reader.readAsDataURL(file);
 }
@@ -1336,7 +1323,7 @@ async function removeCustomLogo() {
     } catch (e) {}
   }
   updatePlantationLogo();
-  showToast('คืนค่าโลโก้เป็นแบบเริ่มต้น (🌿) เรียบร้อยแล้ว!');
+  showToast('คืนค่าโลโก้เป็นแบบเริ่มต้น () เรียบร้อยแล้ว!');
 }
 
 function updatePlantationName() {
@@ -1508,9 +1495,9 @@ async function updateSyncQueueCounts(showToastFeedback = false) {
   if (showToastFeedback && typeof showToast === 'function') {
     const totalPending = txQueueCount + memberQueueCount + storeQueueCount;
     if (totalPending === 0) {
-      showToast('🔄 คิวว่างเปล่า: ไม่มีข้อมูลค้างรอซิงค์ ข้อมูลตรงกับเซิร์ฟเวอร์เรียบร้อย', 'success');
+      showToast('คิวว่างเปล่า: ไม่มีข้อมูลค้างรอซิงค์ ข้อมูลตรงกับเซิร์ฟเวอร์เรียบร้อย', 'success');
     } else {
-      showToast(`🔄 อัปเดตสถานะคิวแล้ว: มียาง ${txQueueCount} รายการ, บิลขาย ${storeQueueCount} บิล, สมาชิก ${memberQueueCount} รายการ รอซิงค์`, 'info');
+      showToast(`อัปเดตสถานะคิวแล้ว: มียาง ${txQueueCount} รายการ, บิลขาย ${storeQueueCount} บิล, สมาชิก ${memberQueueCount} รายการ รอซิงค์`, 'info');
     }
   }
 }
@@ -1593,7 +1580,7 @@ function finishSyncProgressModal(successCount, total, isError = false, errorMsg 
   if (spinner) spinner.style.display = 'none';
   if (successIcon) {
     successIcon.style.display = 'inline-flex';
-    successIcon.innerText = isError ? '⚠️' : '✅';
+    successIcon.innerHTML = window.uiIcon(isError ? 'alert' : 'check', 'lucide-lg');
     successIcon.style.borderColor = isError ? 'rgba(245,158,11,0.5)' : 'rgba(16,185,129,0.5)';
     successIcon.style.color = isError ? '#f59e0b' : '#10b981';
     successIcon.style.background = isError ? 'rgba(245,158,11,0.15)' : 'rgba(16,185,129,0.15)';
@@ -1610,7 +1597,7 @@ function finishSyncProgressModal(successCount, total, isError = false, errorMsg 
     if (progressBar) progressBar.style.width = '100%';
     if (percentEl) percentEl.innerText = '100%';
     if (countsEl) countsEl.innerHTML = `ซิงค์สำเร็จครบถ้วน: <strong style="color:#10b981;">${successCount || total}</strong> รายการ`;
-    if (currentItemEl) currentItemEl.innerText = '✨ ข้อมูลบนคลาวด์ตรงกับในเครื่อง 100% เรียบร้อยแล้ว';
+    if (currentItemEl) currentItemEl.innerText = 'ข้อมูลบนคลาวด์ตรงกับในเครื่อง 100% เรียบร้อยแล้ว';
   }
 
   if (closeBtn) {
@@ -1640,7 +1627,7 @@ async function forceSyncData() {
   const originalText = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '⏳ กำลังซิงค์ข้อมูลขึ้นเซิร์ฟเวอร์...';
+    btn.innerHTML = `${window.uiIcon('clock', 'lucide-sm')} กำลังซิงค์ข้อมูลขึ้นเซิร์ฟเวอร์...`;
   }
 
   window.isSyncingData = true;
@@ -1857,15 +1844,15 @@ async function saveSettings() {
           local_id: 1
         });
       }
-      showToast('💾 บันทึกการตั้งค่าลานยางสำเร็จ!');
+      showToast('บันทึกการตั้งค่าลานยางสำเร็จ!');
     } else if (sb && navigator.onLine) {
       const res = await upsertSettingsCloudWithRetry(updateData);
       if (res.error) {
         console.warn('Supabase settings upsert warning:', res.error.message);
       }
-      showToast('💾 บันทึกการตั้งค่าลานยางลงเซิร์ฟเวอร์เรียบร้อย!');
+      showToast('บันทึกการตั้งค่าลานยางลงเซิร์ฟเวอร์เรียบร้อย!');
     } else {
-      showToast('💾 บันทึกการตั้งค่าในเครื่องเรียบร้อย!');
+      showToast('บันทึกการตั้งค่าในเครื่องเรียบร้อย!');
     }
 
     updatePlantationName();
@@ -2157,34 +2144,34 @@ window.isSyncingData = window.isSyncingData || false;
 async function syncOfflineData() {
   if (window.isSyncingData) return;
   if (isAppOffline()) {
-    showToast('📴 ไม่สามารถซิงค์ได้เนื่องจากไม่มีอินเทอร์เน็ต', 'warning');
+    showToast('ไม่สามารถซิงค์ได้เนื่องจากไม่มีอินเทอร์เน็ต', 'warning');
     return;
   }
 
   window.isSyncingData = true;
-  showToast('🔄 กำลังซิงค์ข้อมูลกับคลาวด์...', 'info');
+  showToast('กำลังซิงค์ข้อมูลกับคลาวด์...', 'info');
 
   try {
     if (isDesktopApp()) {
       if (typeof window.desktopDB.syncAll === 'function') {
         const syncRes = await window.desktopDB.syncAll();
         if (syncRes && syncRes.success) {
-          showToast('✅ ซิงค์ข้อมูลกับคลาวด์สมบูรณ์แล้ว (' + (syncRes.uploadedCount || 0) + ' รายการ)', 'success');
+          showToast('ซิงค์ข้อมูลกับคลาวด์สมบูรณ์แล้ว (' + (syncRes.uploadedCount || 0) + ' รายการ)', 'success');
         } else {
-          showToast(syncRes?.error || '⚠️ การซิงค์บางส่วนติดขัด (ข้อมูลในเครื่องปลอดภัย 100%)', 'warning');
+          showToast(syncRes?.error || 'การซิงค์บางส่วนติดขัด (ข้อมูลในเครื่องปลอดภัย 100%)', 'warning');
         }
       } else {
         const uploadRes = await window.desktopDB.syncUpload();
         const pending = await window.desktopDB.syncStatus();
         if (uploadRes && uploadRes.success && (!pending || pending === 0)) {
-          showToast('✅ ซิงค์ข้อมูลขึ้นคลาวด์สำเร็จ ' + (uploadRes.count || 0) + ' รายการ!', 'success');
+          showToast('ซิงค์ข้อมูลขึ้นคลาวด์สำเร็จ ' + (uploadRes.count || 0) + ' รายการ!', 'success');
           try {
             await window.desktopDB.syncDownload();
           } catch (e) {}
         } else if (uploadRes && !uploadRes.success) {
-          showToast(uploadRes.error || '⚠️ ยังไม่สามารถเชื่อมต่อเซิร์ฟเวอร์คลาวด์ได้', 'warning');
+          showToast(uploadRes.error || 'ยังไม่สามารถเชื่อมต่อเซิร์ฟเวอร์คลาวด์ได้', 'warning');
         } else if (pending > 0) {
-          showToast('⚠️ ยังมีข้อมูลค้างส่ง ' + pending + ' รายการ — ระงับการดาวน์โหลดทับเพื่อความปลอดภัย', 'warning');
+          showToast('ยังมีข้อมูลค้างส่ง ' + pending + ' รายการ — ระงับการดาวน์โหลดทับเพื่อความปลอดภัย', 'warning');
         }
       }
 
@@ -2197,11 +2184,11 @@ async function syncOfflineData() {
       if (currentSection === 'dashboard' && typeof renderDashboard === 'function') await renderDashboard();
       if (currentSection === 'history' && typeof renderHistory === 'function') await renderHistory();
       if (currentSection === 'rounds' && typeof renderRounds === 'function') await renderRounds();
-      showToast('✅ ข้อมูลบนเว็บเชื่อมต่อกับเซิร์ฟเวอร์คลาวด์เรียบร้อยแล้ว', 'success');
+      showToast('ข้อมูลบนเว็บเชื่อมต่อกับเซิร์ฟเวอร์คลาวด์เรียบร้อยแล้ว', 'success');
     }
   } catch (err) {
     console.error('syncOfflineData error:', err);
-    showToast('⚠️ ไม่สามารถเชื่อมต่อคลาวด์ได้ในขณะนี้ (ข้อมูลในเครื่องปลอดภัย 100%)', 'warning');
+    showToast('ไม่สามารถเชื่อมต่อคลาวด์ได้ในขณะนี้ (ข้อมูลในเครื่องปลอดภัย 100%)', 'warning');
   } finally {
     window.isSyncingData = false;
   }
@@ -2255,7 +2242,7 @@ async function initAutoUpdater() {
   if (typeof window.desktopUpdater === 'undefined') {
     const verEl = document.getElementById('app-current-version-text');
     if (verEl) {
-      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.20 (เว็บแอพ)';
+      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.22 (เว็บแอพ)';
     }
     return;
   }
@@ -2304,7 +2291,7 @@ async function initAutoUpdater() {
       if (progressContainer) progressContainer.style.display = 'none';
       if (restartBtn) restartBtn.style.display = 'inline-flex';
       if (statusDetail) statusDetail.textContent = `ดาวน์โหลด v${data.version} เรียบร้อยแล้ว พร้อมติดตั้ง`;
-      showToast(`✨ ดาวน์โหลดอัปเดต v${data.version} เสร็จแล้ว! คลิกแถบแจ้งเตือนเพื่อติดตั้ง`);
+      showToast(`ดาวน์โหลดอัปเดต v${data.version} เสร็จแล้ว! คลิกแถบแจ้งเตือนเพื่อติดตั้ง`);
     } else if (data.status === 'not-available') {
       if (statusDetail) statusDetail.textContent = `โปรแกรมเป็นเวอร์ชันล่าสุดแล้ว (v${data.version || ''})`;
       if (isManualUpdateCheck) {
@@ -2327,7 +2314,7 @@ async function manualCheckForUpdate() {
     return;
   }
   isManualUpdateCheck = true;
-  showToast('🔍 กำลังตรวจสอบการอัปเดตจาก GitHub Releases...', 'info');
+  showToast('กำลังตรวจสอบการอัปเดตจาก GitHub Releases...', 'info');
   try {
     await window.desktopUpdater.check();
   } catch (err) {
@@ -2337,7 +2324,7 @@ async function manualCheckForUpdate() {
 
 function applyAppUpdate() {
   if (typeof window.desktopUpdater === 'undefined') return;
-  showToast('🔄 กำลังรีสตาร์ทโปรแกรมเพื่อติดตั้งอัปเดต...', 'info');
+  showToast('กำลังรีสตาร์ทโปรแกรมเพื่อติดตั้งอัปเดต...', 'info');
   setTimeout(() => {
     window.desktopUpdater.install();
   }, 1000);
@@ -3122,7 +3109,7 @@ function printSeasonSummary() {
  */
 async function confirmCloseSeason() {
   const seasonName = currentActiveSeason ? currentActiveSeason.name : 'ฤดูกาล 2569';
-  if (!confirm('⚠️ คุณแน่ใจหรือไม่ว่าต้องการปิด ' + seasonName + ' (สิ้นสุดหน้ายาง)?\n\nเมื่อปิดแล้ว ข้อมูลประวัติทั้งฤดูกาลจะถูกเก็บไว้อย่างปลอดภัย และสามารถเปิดฤดูกาลใหม่ได้')) {
+  if (!confirm('คุณแน่ใจหรือไม่ว่าต้องการปิด ' + seasonName + ' (สิ้นสุดหน้ายาง)?\n\nเมื่อปิดแล้ว ข้อมูลประวัติทั้งฤดูกาลจะถูกเก็บไว้อย่างปลอดภัย และสามารถเปิดฤดูกาลใหม่ได้')) {
     return;
   }
 

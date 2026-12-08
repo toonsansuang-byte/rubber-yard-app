@@ -40,7 +40,7 @@
     <div class="login-container">
       <div class="login-card">
         <div class="login-logo">
-          <div class="logo-icon" id="login-logo-icon">🌿</div>
+          <div class="logo-icon" id="login-logo-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></div>
           <h1 id="login-plantation-name">ลานยางพาราชุมชน</h1>
           <p>ระบบจัดการรับซื้อยางพารา</p>
         </div>
@@ -48,10 +48,10 @@
         <!-- Role Switcher Tabs -->
         <div class="login-role-tabs mb-3" style="display: flex; gap: 6px; background: rgba(0,0,0,0.25); padding: 4px; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 20px;">
           <button type="button" class="btn btn-sm login-role-btn active" id="role-btn-staff" onclick="switchLoginRole('staff')" style="flex: 1; padding: 10px 8px; font-weight: 600; font-size: 0.85rem;">
-            🔑 เจ้าหน้าที่ / แอดมิน
+            <svg class="lucide" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg> เจ้าหน้าที่ / แอดมิน
           </button>
           <button type="button" class="btn btn-sm login-role-btn" id="role-btn-member" onclick="switchLoginRole('member')" style="flex: 1; padding: 10px 8px; font-weight: 600; font-size: 0.85rem;">
-            🍃 สมาชิกสวนยาง
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> สมาชิกสวนยาง
           </button>
         </div>
 
@@ -82,7 +82,7 @@
             </div>
           </div>
           <button type="submit" class="btn btn-primary btn-block" id="login-btn" onclick="handleLogin()">
-            🔐 เข้าสู่ระบบพนักงาน
+            <svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> เข้าสู่ระบบพนักงาน
           </button>
         </form>
 
@@ -97,18 +97,18 @@
             <div style="position: relative;">
               <input type="password" id="member-login-password" class="form-input" placeholder="รหัสผ่านเริ่มต้นคือรหัสสมาชิก (เช่น 089)" required style="padding-right: 48px;">
               <button type="button" onclick="toggleMemberPasswordVisibility()" title="แสดง/ซ่อน รหัสผ่าน" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 6px; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.7);">
-                👁️
+                <svg class="lucide" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
             </div>
             <small style="color:var(--text-muted); font-size:0.78rem; display:block; margin-top:4px;">
-              💡 รหัสผ่านเริ่มต้นคือ <strong>รหัสสมาชิกของคุณเอง</strong> (เช่น สมาชิก 089 ใช้รหัสผ่าน 089)
+              <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> รหัสผ่านเริ่มต้นคือ <strong>รหัสสมาชิกของคุณเอง</strong> (เช่น สมาชิก 089 ใช้รหัสผ่าน 089)
             </small>
           </div>
           <button type="submit" class="btn btn-gold btn-block" id="member-login-btn" onclick="handleMemberLogin()">
-            🍃 เข้าสู่ระบบสมาชิก
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> เข้าสู่ระบบสมาชิก
           </button>
           <small style="color:var(--text-muted); font-size:0.78rem; display:block; margin-top:10px; text-align:center;">
-            ❓ ลืมรหัสผ่าน? กรุณาติดต่อเจ้าหน้าที่ลานยางพาราเพื่อขอรีเซ็ตรหัสผ่านใหม่
+            <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg> ลืมรหัสผ่าน? กรุณาติดต่อเจ้าหน้าที่ลานยางพาราเพื่อขอรีเซ็ตรหัสผ่านใหม่
           </small>
         </form>
       </div>
@@ -119,14 +119,18 @@
   <div id="app">
 
     <!-- Sidebar Toggle (Mobile) -->
-    <button id="sidebar-toggle" onclick="toggleSidebar()">☰</button>
+    <button id="sidebar-toggle" onclick="toggleSidebar()" aria-label="เปิดเมนู">
+      <svg class="lucide lucide-lg" viewBox="0 0 24 24"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+    </button>
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
 
     <!-- Sidebar -->
     <nav id="sidebar">
       <div class="sidebar-header">
         <div class="sidebar-brand">
-          <div class="brand-icon" id="sidebar-logo-icon">🌿</div>
+          <div class="brand-icon" id="sidebar-logo-icon">
+            <svg class="lucide lucide-lg" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+          </div>
           <div>
             <h2 id="sidebar-plantation-name">ลานยางพาราชุมชน</h2>
             <span class="brand-subtitle">ระบบจัดการรับซื้อยาง</span>
@@ -137,36 +141,36 @@
       <div class="sidebar-nav">
         <div class="nav-label">เมนูหลัก</div>
         <a class="sidebar-link active" onclick="navigateTo('dashboard')" id="nav-dashboard">
-          <span class="nav-icon">📊</span> แดชบอร์ด
+          <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span> แดชบอร์ด
         </a>
         <a class="sidebar-link" onclick="navigateTo('purchase')" id="nav-purchase">
-          <span class="nav-icon">⚖️</span> รับซื้อยาง
+          <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg></span> รับซื้อยาง
         </a>
         <a class="sidebar-link" onclick="navigateTo('rounds')" id="nav-rounds">
-          <span class="nav-icon">🔄</span> รอบส่งมอบยาง
+          <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></span> รอบส่งมอบยาง
         </a>
         <a class="sidebar-link" onclick="navigateTo('truck-weights')" id="nav-truck-weights">
-          <span class="nav-icon">🚚</span> ข้อมูลน้ำหนักรถพ่วง
+          <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></span> ข้อมูลน้ำหนักรถพ่วง
         </a>
         <a class="sidebar-link" onclick="navigateTo('history')" id="nav-history">
-          <span class="nav-icon">📋</span> ประวัติธุรกรรม
+          <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span> ประวัติธุรกรรม
         </a>
         <a class="sidebar-link" onclick="navigateTo('members')" id="nav-members">
-          <span class="nav-icon">👥</span> สมาชิก
+          <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span> สมาชิก
         </a>
         <a class="sidebar-link" onclick="navigateTo('store-inventory')" id="nav-store-inventory">
-          <span class="nav-icon">🛒</span> ร้านค้า/เคมีภัณฑ์
+          <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg></span> ร้านค้า/เคมีภัณฑ์
         </a>
 
-                <div class="nav-label" style="margin-top: 12px;">บัญชี & ระบบ</div>
+        <div class="nav-label" style="margin-top: 12px;">บัญชี &amp; ระบบ</div>
         <a class="sidebar-link" onclick="navigateTo('profile')" id="nav-profile">
-          <span class="nav-icon">🔑</span> โปรไฟล์ส่วนตัว
+          <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span> โปรไฟล์ส่วนตัว
         </a>
         <a class="sidebar-link" onclick="navigateTo('users')" id="nav-users" style="display: none;">
-          <span class="nav-icon">🛡️</span> จัดการผู้ใช้งาน
+          <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg></span> จัดการผู้ใช้งาน
         </a>
         <a class="sidebar-link" onclick="navigateTo('settings')" id="nav-settings">
-          <span class="nav-icon">⚙️</span> ตั้งค่าลานยาง
+          <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span> ตั้งค่าลานยาง
         </a>
       </div>
 
@@ -179,7 +183,7 @@
           </div>
         </div>
         <a class="sidebar-link logout" onclick="handleLogout()" id="logout-btn">
-          <span class="nav-icon">🚪</span> ออกจากระบบ
+          <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg></span> ออกจากระบบ
         </a>
       </div>
     </nav>
@@ -191,13 +195,16 @@
       <div class="active-round-banner glass-card" id="active-round-banner">
         <div class="banner-info">
           <span class="pulse-dot"></span>
-          <div>
+          <div class="banner-text-group">
             <span class="banner-title">รอบส่งมอบยางปัจจุบัน:</span>
             <strong id="banner-round-title">กำลังตรวจสอบ...</strong>
           </div>
         </div>
         <div class="banner-actions" id="banner-round-actions">
-          <button class="btn btn-secondary btn-sm" onclick="openStartRoundModal()">▶️ เริ่มรอบใหม่</button>
+          <button class="btn btn-secondary btn-sm" onclick="openStartRoundModal()">
+            <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            เริ่มรอบใหม่
+          </button>
         </div>
       </div>
 
@@ -205,7 +212,7 @@
       <div class="section active" id="section-dashboard">
         <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
-            <h2>📊 แดชบอร์ด</h2>
+            <h2><svg class="lucide" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg> แดชบอร์ด</h2>
             <p id="dashboard-subtitle">สรุปภาพรวมสะสมทุกรอบการรับซื้อ</p>
           </div>
           <div id="realtime-status-badge" class="realtime-status-badge" title="ระบบเชื่อมต่อ Realtime เรียบร้อยแล้ว ข้อมูลจะอัปเดตอัตโนมัติ">
@@ -215,27 +222,27 @@
 
         <div class="stats-grid">
           <div class="glass-card stat-card">
-            <div class="stat-icon">📦</div>
+            <div class="stat-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></div>
             <div class="card-title">ธุรกรรมรวมทุกรอบ</div>
             <div class="card-value" id="stat-round-count">0 <span class="unit">รายการ</span></div>
           </div>
           <div class="glass-card stat-card">
-            <div class="stat-icon">⚖️</div>
+            <div class="stat-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/></svg></div>
             <div class="card-title">น้ำหนักรวมทุกรอบ</div>
             <div class="card-value" id="stat-round-weight">0 <span class="unit">กก.</span></div>
           </div>
           <div class="glass-card stat-card">
-            <div class="stat-icon">💰</div>
+            <div class="stat-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></div>
             <div class="card-title">ยอดเงินพ่อค้ารวมทุกรอบ <span style="font-size:0.75rem; color:var(--text-muted); font-weight:normal;">(ก่อนหักค่าจัดการ)</span></div>
             <div class="card-value" id="stat-round-amount">0 <span class="unit">บาท</span></div>
           </div>
           <div class="glass-card stat-card">
-            <div class="stat-icon">💵</div>
+            <div class="stat-icon"><svg class="lucide" viewBox="0 0 24 24"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
             <div class="card-title">ยอดจ่ายสมาชิกรวมทุกรอบ <span style="font-size:0.75rem; color:var(--text-muted); font-weight:normal;">(หักค่าจัดการแล้ว)</span></div>
             <div class="card-value" id="stat-month-amount">0 <span class="unit">บาท</span></div>
           </div>
           <div class="glass-card stat-card">
-            <div class="stat-icon">👥</div>
+            <div class="stat-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
             <div class="card-title">สมาชิกทั้งหมด</div>
             <div class="card-value" id="stat-total-members">0 <span class="unit">คน</span></div>
           </div>
@@ -247,19 +254,19 @@
             <!-- Left: Tabs -->
             <div style="display:flex; gap:8px;">
               <button class="btn btn-primary btn-sm" id="dashboard-tab-leaderboard" onclick="switchDashboardView('leaderboard')" style="font-weight:700; padding:8px 16px;">
-                🏆 ลีดเดอร์บอร์ด (อันดับส่งยางสูงสุด)
+                <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg> ลีดเดอร์บอร์ด (อันดับส่งยางสูงสุด)
               </button>
               <button class="btn btn-secondary btn-sm" id="dashboard-tab-recent" onclick="switchDashboardView('recent')" style="font-weight:600; padding:8px 16px;">
-                📋 ธุรกรรมล่าสุด
+                <svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> ธุรกรรมล่าสุด
               </button>
             </div>
 
             <!-- Right: Filter Dropdown -->
             <div style="display:flex; align-items:center; gap:8px;">
-              <span style="font-size:0.85rem; color:var(--text-secondary); font-weight:600;">📅 ช่วงเวลา / รอบ:</span>
+              <span style="font-size:0.85rem; color:var(--text-secondary); font-weight:600;"><svg class="lucide" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg> ช่วงเวลา / รอบ:</span>
               <select id="dashboard-scope-filter" class="form-input" style="padding:6px 12px; font-size:0.85rem; width:auto; min-width:220px; background:var(--bg-input); border-color:var(--border);" onchange="renderDashboardLeaderboard()">
-                <option value="current">⚡ รอบส่งมอบปัจจุบัน</option>
-                <option value="season">🏆 รวมตลอดทั้งปี / ปิดหน้ายาง</option>
+                <option value="current">รอบส่งมอบปัจจุบัน</option>
+                <option value="season">รวมตลอดทั้งปี / ปิดหน้ายาง</option>
               </select>
             </div>
           </div>
@@ -279,16 +286,16 @@
                     <th style="width:75px; text-align:center;">อันดับ</th>
                     <th style="width:105px;">รหัสสมาชิก</th>
                     <th>ชื่อสมาชิก</th>
-                    <th style="text-align:right;">⚖️ น้ำหนักยางรวม</th>
-                    <th style="text-align:right;">💰 ยอดเงินรวม</th>
-                    <th style="text-align:center;">🚛 จำนวนเที่ยว</th>
+                    <th style="text-align:right;"><svg class="lucide" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/></svg> น้ำหนักยางรวม</th>
+                    <th style="text-align:right;"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> ยอดเงินรวม</th>
+                    <th style="text-align:center;"><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> จำนวนเที่ยว</th>
                   </tr>
                 </thead>
                 <tbody id="dashboard-leaderboard-body"></tbody>
               </table>
             </div>
             <div class="empty-state" id="dashboard-leaderboard-empty" style="display:none; padding:40px 20px;">
-              <div class="empty-icon">🏆</div>
+              <div class="empty-icon"><svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg></div>
               <p>ยังไม่มีข้อมูลการส่งยางในช่วงเวลานี้</p>
             </div>
           </div>
@@ -313,7 +320,7 @@
               </table>
             </div>
             <div class="empty-state" id="recent-empty" style="display:none; padding:40px 20px;">
-              <div class="empty-icon">📭</div>
+              <div class="empty-icon"><svg class="lucide" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div>
               <p>ยังไม่มีธุรกรรมในรอบปัจจุบัน</p>
             </div>
           </div>
@@ -323,7 +330,7 @@
       <!-- ===== MEMBERS ===== -->
       <div class="section" id="section-members">
         <div class="section-header">
-          <h2>👥 จัดการสมาชิก</h2>
+          <h2><svg class="lucide" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> จัดการสมาชิก</h2>
           <p>เพิ่ม แก้ไข ลบ และค้นหาสมาชิกลานยาง</p>
         </div>
 
@@ -332,14 +339,14 @@
             <input type="text" id="member-search" placeholder="ค้นหาจากรหัสหรือชื่อ..." oninput="searchMembers(this.value)">
           </div>
           <div class="member-count-badge" id="member-total-badge" style="display:inline-flex; align-items:center; gap:8px; padding:7px 14px; background:rgba(34, 197, 94, 0.12); border:1px solid rgba(34, 197, 94, 0.25); border-radius:10px; color:#4ade80; font-weight:600; font-size:0.88rem; white-space:nowrap;">
-            <span>👥 สมาชิกทั้งหมด:</span>
+            <span><svg class="lucide" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> สมาชิกทั้งหมด:</span>
             <span id="member-total-count" style="background:#22c55e; color:#0f172a; padding:2px 8px; border-radius:10px; font-weight:800; font-size:0.85rem;">0 คน</span>
           </div>
           <button class="btn btn-warning" onclick="openAdminBankRequestsModal()" id="btn-admin-bank-requests">
-            💳 คำขอเปลี่ยนเลขบัญชี (<span id="admin-pending-bank-count">0</span>)
+            <svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> คำขอเปลี่ยนเลขบัญชี (<span id="admin-pending-bank-count">0</span>)
           </button>
           <button class="btn btn-primary" onclick="openMemberModal()">
-            ➕ เพิ่มสมาชิก
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg> เพิ่มสมาชิก
           </button>
         </div>
 
@@ -361,7 +368,7 @@
             </table>
           </div>
           <div class="empty-state" id="members-empty" style="display:none;">
-            <div class="empty-icon">👤</div>
+            <div class="empty-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
             <p>ยังไม่มีสมาชิก กดปุ่ม "เพิ่มสมาชิก" เพื่อเริ่มต้น</p>
           </div>
         </div>
@@ -369,24 +376,30 @@
 
       <!-- ===== PURCHASE (MULTI-TRIP) ===== -->
       <div class="section" id="section-purchase">
-        <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div class="section-header purchase-page-header">
           <div>
-            <h2>⚖️ รับซื้อยาง</h2>
+            <h2>
+              <svg class="lucide lucide-lg heading-icon" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
+              รับซื้อยาง
+            </h2>
             <p>คำนวณน้ำหนักหลายเที่ยวและราคา แล้วบันทึกธุรกรรมลงในรอบส่งมอบยางปัจจุบัน</p>
           </div>
         </div>
 
         <!-- Edit Transaction Mode Banner -->
-        <div id="purchase-edit-banner" style="display:none; background:linear-gradient(135deg, rgba(234, 179, 8, 0.15) 0%, rgba(245, 158, 11, 0.15) 100%); border:1px solid rgba(245, 158, 11, 0.4); border-radius:var(--radius-md); padding:12px 18px; margin-bottom:16px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <span style="font-size:1.4rem;">✏️</span>
+        <div id="purchase-edit-banner" class="purchase-edit-banner" style="display:none;">
+          <div class="purchase-edit-banner-info">
+            <span class="edit-banner-icon">
+              <svg class="lucide" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+            </span>
             <div>
-              <strong style="color:#fbbf24; font-size:1rem;">กำลังอยู่ในโหมดแก้ไขรายการธุรกรรม</strong>
-              <div style="font-size:0.85rem; color:var(--text-secondary);" id="purchase-edit-banner-desc">-</div>
+              <strong class="edit-banner-title">กำลังอยู่ในโหมดแก้ไขรายการธุรกรรม</strong>
+              <div class="edit-banner-desc" id="purchase-edit-banner-desc">-</div>
             </div>
           </div>
-          <button class="btn btn-secondary btn-sm" onclick="cancelEditTransaction()" style="border-color:rgba(245,158,11,0.5); color:#fbbf24; padding:6px 14px; font-weight:600;">
-            ✕ ยกเลิกการแก้ไข
+          <button class="btn btn-secondary btn-sm edit-cancel-btn" onclick="cancelEditTransaction()">
+            <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            ยกเลิกการแก้ไข
           </button>
         </div>
 
@@ -395,9 +408,12 @@
           <!-- Left Column: Form Inputs in Original Stacked Order -->
           <div class="purchase-left-col">
             <!-- 1. Member Selection -->
-            <div class="glass-card">
-              <h3 style="margin-bottom: 12px; font-size: 1rem;">👤 เลือกสมาชิก</h3>
-              <div class="search-box" style="margin-bottom: 8px;">
+            <div class="glass-card purchase-card">
+              <h3 class="purchase-card-title">
+                <svg class="lucide card-icon" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                เลือกสมาชิก
+              </h3>
+              <div class="search-box" style="margin-bottom: 10px;">
                 <input type="text" id="purchase-member-search" placeholder="พิมพ์รหัสหรือชื่อสมาชิก (กด Enter เพื่อเลือก)..." oninput="searchPurchaseMember(this.value)">
               </div>
               <div class="member-search-results" id="purchase-member-list"></div>
@@ -405,85 +421,107 @@
                 <div class="member-avatar" id="selected-member-avatar">?</div>
                 <div class="member-info">
                   <h4 id="selected-member-name">-</h4>
-                  <p id="selected-member-code">รหัส: -</p>
+                  <p id="selected-member-code" class="tnum">รหัส: -</p>
                 </div>
-                <span class="remove-member" onclick="clearSelectedMember()" title="ยกเลิกเลือก">✕</span>
+                <span class="remove-member" onclick="clearSelectedMember()" title="ยกเลิกเลือก" aria-label="ยกเลิกเลือก">
+                  <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </span>
               </div>
             </div>
 
             <!-- 2. Rubber Type & Settings -->
-            <div class="glass-card">
-              <h3 style="margin-bottom: 16px; font-size: 1rem;">⚖️ ข้อมูลยาง</h3>
+            <div class="glass-card purchase-card">
+              <div class="purchase-card-head">
+                <h3 class="purchase-card-title">
+                  <svg class="lucide card-icon" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/></svg>
+                  ข้อมูลยางและราคา
+                </h3>
+                <span id="rubber-type-badge-indicator" class="badge badge-neutral">ยางก้อนถ้วย</span>
+              </div>
               <div class="form-group">
-                <label class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
-                  <span>ประเภทยาง</span>
-                  <span id="rubber-type-badge-indicator" class="badge badge-gold" style="font-size:0.8rem; padding:2px 8px;">ยางก้อนถ้วย</span>
-                </label>
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-                  <button type="button" id="btn-type-cup" class="btn btn-primary" onclick="selectRubberType('cup')" style="font-weight:700; font-size:0.95rem; padding:10px 14px; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 0 10px rgba(245,158,11,0.25);">
-                    <span>🍃</span> ยางก้อนถ้วย
+                <label class="form-label">ประเภทยาง</label>
+                <div class="rubber-type-grid">
+                  <button type="button" id="btn-type-cup" class="btn btn-primary rubber-type-btn" onclick="selectRubberType('cup')">
+                    <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                    <span>ยางก้อนถ้วย</span>
                   </button>
-                  <button type="button" id="btn-type-overnight" class="btn btn-secondary" onclick="selectRubberType('overnight')" style="font-weight:700; font-size:0.95rem; padding:10px 14px; display:flex; align-items:center; justify-content:center; gap:6px;">
-                    <span>🌙</span> ยางพักคืน
+                  <button type="button" id="btn-type-overnight" class="btn btn-secondary rubber-type-btn" onclick="selectRubberType('overnight')">
+                    <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                    <span>ยางพักคืน</span>
                   </button>
                 </div>
                 <input type="hidden" id="rubber-type" value="cup">
               </div>
-              <div class="form-group">
-                <label class="form-label" for="cart-weight">น้ำหนักรถเข็น (กก.) — หักทุกเที่ยว</label>
-                <input type="number" id="cart-weight" class="form-input" placeholder="0.00" step="0.01" min="0" oninput="renderTrips(); calculatePrice();">
-              </div>
-              <div class="form-group mb-0">
-                <label class="form-label" for="price-per-kg">ราคาประมูล ต่อ กก. (บาท)</label>
-                <input type="number" id="price-per-kg" class="form-input" placeholder="0.00" step="0.01" min="0" style="font-weight:bold;" oninput="calculatePrice()">
-                <div id="net-price-hint" style="font-size: 0.85rem; color: var(--gold); margin-top: 6px; font-weight: 500;">
-                  ราคาหลังหักค่าบริหารจัดการ: 0.00 บาท/กก. (หัก -0.50 บาท)
+              <div class="purchase-two-inputs">
+                <div class="form-group mb-0">
+                  <label class="form-label" for="cart-weight">น้ำหนักรถเข็น (กก.) — หักทุกเที่ยว</label>
+                  <input type="number" id="cart-weight" class="form-input num-input" placeholder="0.00" step="0.01" min="0" oninput="renderTrips(); calculatePrice();">
                 </div>
+                <div class="form-group mb-0">
+                  <label class="form-label" for="price-per-kg">ราคาประมูลต่อ กก. (บาท)</label>
+                  <input type="number" id="price-per-kg" class="form-input num-input price-highlight-input" placeholder="0.00" step="0.01" min="0" oninput="calculatePrice()">
+                </div>
+              </div>
+              <div id="net-price-hint" class="net-price-hint tnum">
+                ราคาหลังหักค่าบริหารจัดการ: 0.00 บาท/กก. (หัก -0.50 บาท)
               </div>
             </div>
 
             <!-- 3. Truck Auto-Tagging -->
-            <div class="glass-card" style="border-left: 4px solid var(--gold);">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-                <h3 style="font-size: 1rem; margin:0; color:var(--gold);">🚚 จัดขึ้นรถพ่วงประจำรอบ (คำนวณอัตโนมัติ)</h3>
+            <div class="glass-card purchase-card">
+              <div class="purchase-card-head">
+                <h3 class="purchase-card-title">
+                  <svg class="lucide card-icon" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+                  จัดขึ้นรถพ่วงประจำรอบ (คำนวณอัตโนมัติ)
+                </h3>
                 <div id="purchase-truck-indicator">
-                  <span class="badge badge-warning" style="font-size:0.8rem; padding:4px 10px;">⚠️ ยังไม่ได้เลือกรถ</span>
+                  <span class="badge badge-warning">
+                    <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                    ยังไม่ได้เลือกรถ
+                  </span>
                 </div>
               </div>
-              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+              <div class="purchase-two-inputs">
                 <div class="form-group mb-0">
-                  <label class="form-label" style="font-size:0.85rem;" for="purchase-truck-number">รถคันที่ / ทะเบียน</label>
-                  <select id="purchase-truck-number" class="form-input" style="font-size:0.9rem;" onchange="onPurchaseTruckSelect(this.value); updatePurchaseTruckIndicator();">
+                  <label class="form-label" for="purchase-truck-number">รถคันที่ / ทะเบียน</label>
+                  <select id="purchase-truck-number" class="form-input" onchange="onPurchaseTruckSelect(this.value); updatePurchaseTruckIndicator();">
                     <option value="">-- ไม่ระบุ --</option>
                     <option value="คันที่ 1">คันที่ 1</option>
                     <option value="คันที่ 2">คันที่ 2</option>
                     <option value="คันที่ 3">คันที่ 3</option>
                     <option value="คันที่ 4">คันที่ 4</option>
                     <option value="คันที่ 5">คันที่ 5</option>
-                    <option value="NEW">➕ เพิ่มรถคันใหม่...</option>
+                    <option value="NEW">+ เพิ่มรถคันใหม่...</option>
                   </select>
                 </div>
                 <div class="form-group mb-0">
-                  <label class="form-label" style="font-size:0.85rem;" for="purchase-trailer-type">ลักษณะพ่วง</label>
-                  <select id="purchase-trailer-type" class="form-input" style="font-size:0.9rem;" onchange="updatePurchaseTruckIndicator();">
-                    <option value="head">🚛 ตัวแม่</option>
-                    <option value="trailer">🚚 ตัวลูก</option>
+                  <label class="form-label" for="purchase-trailer-type">ลักษณะพ่วง</label>
+                  <select id="purchase-trailer-type" class="form-input" onchange="updatePurchaseTruckIndicator();">
+                    <option value="head">ตัวแม่</option>
+                    <option value="trailer">ตัวลูก</option>
                   </select>
                 </div>
               </div>
-              <div style="font-size:0.78rem; color:var(--gold); margin-top:8px;">
-                📌 ระบบจะจำค่ารถคันนี้สำหรับสมาชิกรายถัดไปให้อัตโนมัติ (เปลี่ยนเฉพาะเมื่อย้ายรถ)
+              <div class="truck-helper-note">
+                <svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                <span>ระบบจะจำค่ารถคันนี้สำหรับสมาชิกรายถัดไปให้อัตโนมัติ (เปลี่ยนเฉพาะเมื่อย้ายรถ)</span>
               </div>
             </div>
 
             <!-- 4. Multi-Trip Weighing -->
-            <div class="glass-card mb-0">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <div class="glass-card purchase-card mb-0">
+              <div class="purchase-card-head">
                 <div>
-                  <h3 style="font-size: 1.05rem; margin:0;">🚛 รายการเที่ยวชั่ง</h3>
-                  <small style="color:var(--text-muted); font-size:0.78rem;">💡 กรอกน้ำหนักแล้วกด <strong>Enter</strong> เพื่อเพิ่มเที่ยวใหม่อัตโนมัติ</small>
+                  <h3 class="purchase-card-title">
+                    <svg class="lucide card-icon" viewBox="0 0 24 24"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
+                    รายการเที่ยวชั่ง
+                  </h3>
+                  <small class="trips-subtitle">กรอกน้ำหนักแล้วกด <strong>Enter</strong> เพื่อเพิ่มเที่ยวใหม่อัตโนมัติ</small>
                 </div>
-                <button class="btn btn-primary btn-sm" onclick="addTrip()">➕ เพิ่มเที่ยว</button>
+                <button class="btn btn-secondary btn-sm add-trip-btn" onclick="addTrip()">
+                  <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                  เพิ่มเที่ยว
+                </button>
               </div>
               <div id="trips-container">
                 <!-- Dynamic trip inputs rendered by JS -->
@@ -491,41 +529,48 @@
             </div>
           </div>
 
-          <!-- Right Column: Calculation Result (Positioned at Bottom beside Trips Box) -->
+          <!-- Right Column: Calculation Result (Sticky Summary Panel) -->
           <div class="purchase-right-col">
             <div class="calc-result-wrapper">
               <div class="calc-result">
-                <h3>🧮 ผลลัพธ์การคำนวณ</h3>
+                <h3 class="calc-result-title">
+                  <svg class="lucide card-icon" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
+                  ผลลัพธ์การคำนวณ
+                </h3>
 
-                <div id="calc-trips-detail">
+                <div id="calc-trips-detail" class="calc-trips-detail tnum">
                   <!-- Dynamic trip calculation details -->
                 </div>
 
-                <div class="calc-row" style="border-top: 2px solid var(--accent-light); padding-top: 12px; margin-top: 8px;">
+                <div class="calc-row calc-row-divider">
                   <span class="label" style="font-weight:600;">น้ำหนักสุทธิรวม</span>
-                  <span class="value" style="color: var(--text-accent);" id="calc-total-net">0.00 กก.</span>
+                  <span class="value tnum" id="calc-total-net">0.00 กก.</span>
                 </div>
                 <div class="calc-row" id="calc-deduction-row">
-                  <span class="label">หักเปอร์เซ็นต์ (<span id="calc-deduction-pct">0</span>%)</span>
-                  <span class="value" style="color: var(--danger);" id="calc-deduction-amount">- 0.00 กก.</span>
+                  <span class="label">หักเปอร์เซ็นต์ (<span id="calc-deduction-pct" class="tnum">0</span>%)</span>
+                  <span class="value tnum calc-deduction-val" id="calc-deduction-amount">- 0.00 กก.</span>
                 </div>
                 <div class="calc-row">
                   <span class="label">น้ำหนักหลังหัก</span>
-                  <span class="value" style="color: var(--text-accent); font-weight:700;" id="calc-final-weight">0.00 กก.</span>
+                  <span class="value tnum calc-final-val" id="calc-final-weight">0.00 กก.</span>
                 </div>
                 <div class="calc-row">
-                  <span class="label">ราคาต่อ กก.</span>
-                  <span class="value" id="calc-price-per-kg">0.00 บาท</span>
+                  <span class="label">ราคาสุทธิต่อ กก.</span>
+                  <span class="value tnum" id="calc-price-per-kg">0.00 บาท</span>
                 </div>
 
                 <div class="calc-total">
-                  <span class="label">💰 ราคารวม</span>
-                  <span class="value" id="calc-total-price">0.00 บาท</span>
+                  <div class="calc-total-head">
+                    <span class="label">ราคารวมสุทธิ</span>
+                    <span class="calc-total-sub">ยอดจ่ายสมาชิก</span>
+                  </div>
+                  <span class="value tnum" id="calc-total-price">0.00 บาท</span>
                 </div>
               </div>
 
-              <button class="btn btn-gold btn-block" style="margin-top: 16px; padding: 16px; font-size: 1.15rem; font-weight: 700; box-shadow: 0 4px 16px rgba(212,168,67,0.3);" onclick="saveTransaction()" id="save-transaction-btn">
-                💾 บันทึกธุรกรรม (Ctrl+Enter)
+              <button class="btn btn-primary btn-block save-transaction-cta" onclick="saveTransaction()" id="save-transaction-btn">
+                <svg class="lucide lucide-lg" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
+                <span>บันทึกธุรกรรม (Ctrl+Enter)</span>
               </button>
             </div>
           </div>
@@ -536,23 +581,23 @@
       <div class="section" id="section-rounds">
         <div class="section-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
           <div>
-            <h2>🔄 รอบส่งมอบยาง</h2>
+            <h2><svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> รอบส่งมอบยาง</h2>
             <p>จัดการรอบส่งมอบ ปิดรอบส่งมอบยาง และพิมพ์เอกสารสรุปรอบย้อนหลัง</p>
           </div>
           <button class="btn btn-primary" onclick="openStartRoundModal()">
-            ▶️ เริ่มรอบใหม่
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg> เริ่มรอบใหม่
           </button>
         </div>
 
         <div class="glass-card" style="margin-bottom: 24px;">
-          <h3 style="margin-bottom: 16px; font-size: 1rem; color: var(--gold);">⚡ รอบที่กำลังเปิดใช้งานอยู่ (Active Round)</h3>
+          <h3 style="margin-bottom: 16px; font-size: 1rem; color: var(--gold);"><svg class="lucide" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg> รอบที่กำลังเปิดใช้งานอยู่ (Active Round)</h3>
           <div id="active-round-detail">
             <!-- Rendered dynamically -->
           </div>
         </div>
 
         <div class="glass-card">
-          <h3 style="margin-bottom: 16px; font-size: 1rem;">📜 ประวัติรอบส่งมอบยางทั้งหมด</h3>
+          <h3 style="margin-bottom: 16px; font-size: 1rem;"><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> ประวัติรอบส่งมอบยางทั้งหมด</h3>
           <div class="table-container">
             <table class="data-table">
               <thead>
@@ -570,7 +615,7 @@
             </table>
           </div>
           <div class="empty-state" id="rounds-empty" style="display:none;">
-            <div class="empty-icon">📂</div>
+            <div class="empty-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></div>
             <p>ยังไม่มีประวัติรอบส่งมอบยาง กดปุ่ม "เริ่มรอบใหม่" เพื่อเริ่มต้น</p>
           </div>
         </div>
@@ -580,25 +625,25 @@
       <div class="section" id="section-truck-weights">
         <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
-            <h2>🚚 ข้อมูลน้ำหนักรถพ่วง</h2>
+            <h2><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> ข้อมูลน้ำหนักรถพ่วง</h2>
             <p>บันทึกและจัดการน้ำหนักจัดส่งมอบยางขึ้นรถพ่วงแยกรายคัน (ตัวแม่ / ตัวลูก) ประจำรอบ</p>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:6px;">
-              <span style="font-size:0.85rem; font-weight:600; color:var(--text-secondary);">📅 เลือกรอบ:</span>
+              <span style="font-size:0.85rem; font-weight:600; color:var(--text-secondary);"><svg class="lucide" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg> เลือกรอบ:</span>
               <select id="tw-round-filter" class="form-input" style="padding:6px 12px; font-size:0.85rem; width:auto; border-color:var(--gold);" onchange="renderTruckWeights(this.value)">
                 <!-- Rendered dynamically -->
               </select>
             </div>
-            <button class="btn btn-gold btn-sm" onclick="printTruckWeightsReport()">🖨️ พิมพ์เอกสารสรุปน้ำหนักรถพ่วง</button>
-            <button class="btn btn-secondary btn-sm" onclick="navigateTo('rounds')">🔄 ดูรอบส่งมอบยาง</button>
+            <button class="btn btn-gold btn-sm" onclick="printTruckWeightsReport()"><svg class="lucide" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect width="12" height="8" x="6" y="14"/></svg> พิมพ์เอกสารสรุปน้ำหนักรถพ่วง</button>
+            <button class="btn btn-secondary btn-sm" onclick="navigateTo('rounds')"><svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> ดูรอบส่งมอบยาง</button>
           </div>
         </div>
 
         <!-- Reconciliation Bar / Round Summary -->
         <div class="glass-card mb-4" id="tw-summary-card">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-            <h3 style="font-size:1.1rem; margin:0; color:var(--text-accent);" id="tw-round-title">⚡ ข้อมูลน้ำหนักรถพ่วงประจำรอบปัจจุบัน</h3>
+            <h3 style="font-size:1.1rem; margin:0; color:var(--text-accent);" id="tw-round-title"><svg class="lucide" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg> ข้อมูลน้ำหนักรถพ่วงประจำรอบปัจจุบัน</h3>
             <div id="tw-discrepancy-badge"></div>
           </div>
           <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:14px;" id="tw-discrepancy-text">
@@ -607,17 +652,17 @@
 
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
             <div style="background:rgba(255,255,255,0.02); padding:14px; border-radius:var(--radius-md); border:1px solid var(--border);">
-              <span style="color:var(--text-muted); display:block; font-size:0.8rem;">📦 ยอดรับซื้อรวมจากสมาชิก</span>
+              <span style="color:var(--text-muted); display:block; font-size:0.8rem;"><svg class="lucide" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> ยอดรับซื้อรวมจากสมาชิก</span>
               <strong style="font-size:1.3rem; color:var(--text-primary);" id="tw-total-purchased">0.00 กก.</strong>
               <div style="font-size:0.8rem; color:var(--gold);" id="tw-total-amount">0.00 บาท</div>
             </div>
             <div style="background:rgba(16,185,129,0.05); border:1px solid rgba(16,185,129,0.2); padding:14px; border-radius:var(--radius-md);">
-              <span style="color:var(--green); display:block; font-size:0.8rem;">🚚 ยอดน้ำหนักขึ้นรถพ่วงรวมทุกคัน</span>
+              <span style="color:var(--green); display:block; font-size:0.8rem;"><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> ยอดน้ำหนักขึ้นรถพ่วงรวมทุกคัน</span>
               <strong style="font-size:1.3rem; color:var(--green);" id="tw-total-trucks">0.00 กก.</strong>
               <div style="font-size:0.8rem; color:var(--text-muted);" id="tw-truck-breakdown">ตัวแม่: 0.00 | ตัวลูก: 0.00</div>
             </div>
             <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); padding:14px; border-radius:var(--radius-md);" id="tw-discrepancy-card">
-              <span style="color:var(--warning); display:block; font-size:0.8rem;">⚖️ ผลต่าง (ยางคงเหลือ/ขาด/เกิน)</span>
+              <span style="color:var(--warning); display:block; font-size:0.8rem;"><svg class="lucide" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/></svg> ผลต่าง (ยางคงเหลือ/ขาด/เกิน)</span>
               <strong style="font-size:1.3rem; color:var(--warning);" id="tw-discrepancy-weight">0.00 กก.</strong>
               <div style="font-size:0.8rem; color:var(--text-muted);" id="tw-discrepancy-subtext">ยางยังเหลืออยู่ในลาน</div>
             </div>
@@ -628,10 +673,10 @@
         <div class="glass-card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
             <div>
-              <h3 style="font-size: 1.05rem; margin:0; color:var(--text-accent);">📜 ตารางสรุปข้อมูลน้ำหนักรถพ่วงในรอบนี้</h3>
+              <h3 style="font-size: 1.05rem; margin:0; color:var(--text-accent);"><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> ตารางสรุปข้อมูลน้ำหนักรถพ่วงในรอบนี้</h3>
               <span style="font-size:0.8rem; color:var(--text-muted);">คำนวณสะสมอัตโนมัติจากใบเสร็จรับซื้อของสมาชิกที่ติดป้ายรถ</span>
             </div>
-            <button class="btn btn-secondary btn-sm" onclick="renderTruckWeights()">🔄 รีเฟรชข้อมูล</button>
+            <button class="btn btn-secondary btn-sm" onclick="renderTruckWeights()"><svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> รีเฟรชข้อมูล</button>
           </div>
 
           <div class="table-container">
@@ -639,10 +684,10 @@
               <thead>
                 <tr>
                   <th>รถคันที่ / ทะเบียน</th>
-                  <th>🚛 น้ำหนักพ่วงตัวแม่ (กก.)</th>
-                  <th>🚚 น้ำหนักพ่วงตัวลูก (กก.)</th>
-                  <th>📊 รวมน้ำหนักทั้งคัน (กก.)</th>
-                  <th>👥 จำนวนสมาชิก/รายการ</th>
+                  <th><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> น้ำหนักพ่วงตัวแม่ (กก.)</th>
+                  <th><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> น้ำหนักพ่วงตัวลูก (กก.)</th>
+                  <th><svg class="lucide" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg> รวมน้ำหนักทั้งคัน (กก.)</th>
+                  <th><svg class="lucide" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> จำนวนสมาชิก/รายการ</th>
                   <th>รายละเอียดรายการในรถ</th>
                 </tr>
               </thead>
@@ -650,7 +695,7 @@
             </table>
           </div>
           <div class="empty-state" id="tw-empty-state" style="display:none; padding:30px 20px;">
-            <div class="empty-icon">🚛</div>
+            <div class="empty-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></div>
             <p>ยังไม่มีการบันทึกข้อมูลน้ำหนักรถพ่วงในรอบนี้</p>
           </div>
         </div>
@@ -659,7 +704,7 @@
       <!-- ===== HISTORY ===== -->
       <div class="section" id="section-history">
         <div class="section-header">
-          <h2>📋 ประวัติธุรกรรม</h2>
+          <h2><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> ประวัติธุรกรรม</h2>
           <p>ดูรายการธุรกรรมทั้งหมดและกรองข้อมูลตามรอบหรือวันที่</p>
         </div>
 
@@ -688,15 +733,15 @@
             <label class="form-label">ประเภทยาง</label>
             <select id="history-rubber-type-filter" class="form-input" onchange="filterHistory()">
               <option value="">ประเภทยางทั้งหมด</option>
-              <option value="cup">🍃 ยางก้อนถ้วย</option>
-              <option value="overnight">🌙 ยางพักคืน</option>
+              <option value="cup">ยางก้อนถ้วย</option>
+              <option value="overnight">ยางพักคืน</option>
             </select>
           </div>
           <button type="button" class="btn btn-secondary" id="history-unassigned-truck-btn" onclick="toggleHistoryOnlyUnassignedTruck()" style="align-self: flex-end; display:inline-flex; align-items:center; gap:6px;">
-            <span>⚠️</span> เฉพาะยังไม่ระบุรถ (<span id="history-unassigned-truck-count">0</span>)
+            <span><svg class="lucide" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span> เฉพาะยังไม่ระบุรถ (<span id="history-unassigned-truck-count">0</span>)
           </button>
           <button class="btn btn-secondary" onclick="clearHistoryFilter()" style="align-self: flex-end;">
-            🔄 ล้างตัวกรอง
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> ล้างตัวกรอง
           </button>
         </div>
 
@@ -718,11 +763,11 @@
         <!-- History Bulk Action Bar -->
         <div id="history-batch-action-bar" style="display:none; background:rgba(239, 68, 68, 0.1); border:1px solid rgba(239, 68, 68, 0.3); padding:10px 16px; border-radius:var(--radius-md); margin-bottom:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
           <div style="font-size:0.9rem; color:var(--danger);">
-            <strong>☑️ เลือกอยู่ <span id="history-selected-count">0</span> รายการ</strong>
+            <strong><svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></svg> เลือกอยู่ <span id="history-selected-count">0</span> รายการ</strong>
           </div>
           <div style="display:flex; gap:8px;">
             <button class="btn btn-danger btn-sm" onclick="confirmDeleteSelectedHistory()">
-              🗑️ ลบรายการที่เลือก (<span id="history-btn-count">0</span>)
+              <svg class="lucide" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> ลบรายการที่เลือก (<span id="history-btn-count">0</span>)
             </button>
             <button class="btn btn-secondary btn-sm" onclick="deselectAllHistory()">
               ✕ ยกเลิกการเลือก
@@ -732,9 +777,9 @@
 
         <div class="glass-card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
-            <div style="font-weight:600; font-size:0.95rem; color:var(--text-accent);">📜 รายการประวัติธุรกรรม</div>
+            <div style="font-weight:600; font-size:0.95rem; color:var(--text-accent);"><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> รายการประวัติธุรกรรม</div>
             <button class="btn btn-danger btn-sm" id="history-delete-all-btn" onclick="confirmDeleteAllFilteredHistory()" style="display:none;">
-              🗑️ ลบประวัติทั้งหมดในตัวกรองนี้ (<span id="history-total-count-badge">0</span> รายการ)
+              <svg class="lucide" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> ลบประวัติทั้งหมดในตัวกรองนี้ (<span id="history-total-count-badge">0</span> รายการ)
             </button>
           </div>
 
@@ -763,7 +808,7 @@
             </table>
           </div>
           <div class="empty-state" id="history-empty" style="display:none;">
-            <div class="empty-icon">📭</div>
+            <div class="empty-icon"><svg class="lucide" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div>
             <p>ไม่พบข้อมูลธุรกรรม</p>
           </div>
         </div>
@@ -772,14 +817,14 @@
       <!-- ===== PROFILE ===== -->
       <div class="section" id="section-profile">
         <div class="section-header">
-          <h2>🔑 โปรไฟล์ส่วนตัว</h2>
+          <h2><svg class="lucide" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg> โปรไฟล์ส่วนตัว</h2>
           <p>จัดการข้อมูลส่วนตัวและเปลี่ยนรหัสผ่านของคุณ</p>
         </div>
 
         <div class="settings-grid">
           <!-- Profile Display Name -->
           <div class="glass-card">
-            <div class="settings-section-title">👤 ข้อมูลผู้ใช้</div>
+            <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ข้อมูลผู้ใช้</div>
             <div class="form-group">
               <label class="form-label">ชื่อผู้ใช้ (Username)</label>
               <input type="text" id="profile-username" class="form-input" disabled style="opacity: 0.7;">
@@ -794,13 +839,13 @@
               <small style="color: var(--text-muted); display: block; margin-top: 4px;">ชื่อนี้จะปรากฏเป็น "ผู้จัดทำ" ในใบเสร็จรับเงินเมื่อคุณบันทึกธุรกรรม</small>
             </div>
             <button class="btn btn-primary" onclick="saveProfileName()" style="margin-top: 8px;">
-              💾 บันทึกชื่อที่แสดง
+              <svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกชื่อที่แสดง
             </button>
           </div>
 
           <!-- Password Change -->
           <div class="glass-card">
-            <div class="settings-section-title">🔐 เปลี่ยนรหัสผ่านส่วนตัว</div>
+            <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> เปลี่ยนรหัสผ่านส่วนตัว</div>
             <div class="form-group">
               <label class="form-label" for="profile-old-password">รหัสผ่านเดิม</label>
               <input type="password" id="profile-old-password" class="form-input" placeholder="กรอกรหัสผ่านเดิม">
@@ -814,7 +859,7 @@
               <input type="password" id="profile-confirm-password" class="form-input" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง">
             </div>
             <button class="btn btn-gold" onclick="changeMyPassword()" style="margin-top: 8px;">
-              🔑 เปลี่ยนรหัสผ่าน
+              <svg class="lucide" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg> เปลี่ยนรหัสผ่าน
             </button>
           </div>
         </div>
@@ -823,13 +868,13 @@
       <!-- ===== USER MANAGEMENT (ADMIN ONLY) ===== -->
       <div class="section" id="section-users">
         <div class="section-header">
-          <h2>🛡️ จัดการผู้ใช้งานระบบ</h2>
+          <h2><svg class="lucide" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg> จัดการผู้ใช้งานระบบ</h2>
           <p>เพิ่ม แก้ไข กำหนดรหัสผ่าน และสิทธิ์การใช้งานของแอดมินและพนักงาน (เฉพาะแอดมินเท่านั้น)</p>
         </div>
 
         <div class="toolbar">
           <button class="btn btn-primary" onclick="openUserModal()">
-            ➕ เพิ่มผู้ใช้งานใหม่
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg> เพิ่มผู้ใช้งานใหม่
           </button>
         </div>
 
@@ -850,7 +895,7 @@
             </table>
           </div>
           <div class="empty-state" id="users-empty" style="display:none;">
-            <div class="empty-icon">🛡️</div>
+            <div class="empty-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg></div>
             <p>ไม่พบข้อมูลผู้ใช้งาน</p>
           </div>
         </div>
@@ -860,23 +905,23 @@
       <!-- ===== SETTINGS ===== -->
       <div class="section" id="section-settings">
         <div class="section-header">
-          <h2>⚙️ ตั้งค่าระบบ (Settings)</h2>
+          <h2><svg class="lucide" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg> ตั้งค่าระบบ (Settings)</h2>
           <p>จัดการการตั้งค่ารับซื้อ จอแสดงผล ระบบซิงค์ข้อมูล และข้อมูลระบบ</p>
         </div>
 
         <!-- Settings Tab Navigation -->
         <div class="settings-tabs" style="display:flex; gap:8px; margin-bottom:24px; border-bottom:1px solid var(--border); padding-bottom:12px; flex-wrap:wrap;">
           <button type="button" class="btn btn-secondary settings-tab-btn active" id="tab-btn-purchase" onclick="switchSettingsTab('purchase')" style="display:flex; align-items:center; gap:8px; padding:10px 18px; font-weight:600; border-radius:var(--radius-md);">
-            🛒 ตั้งค่ารับซื้อ
+            <svg class="lucide" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg> ตั้งค่ารับซื้อ
           </button>
           <button type="button" class="btn btn-secondary settings-tab-btn" id="tab-btn-display" onclick="switchSettingsTab('display')" style="display:flex; align-items:center; gap:8px; padding:10px 18px; font-weight:600; border-radius:var(--radius-md);">
-            🖥️ จอแสดงผล
+            <svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg> จอแสดงผล
           </button>
           <button type="button" class="btn btn-secondary settings-tab-btn" id="tab-btn-sync" onclick="switchSettingsTab('sync')" style="display:flex; align-items:center; gap:8px; padding:10px 18px; font-weight:600; border-radius:var(--radius-md);">
-            🔄 ซิงค์ข้อมูล
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> ซิงค์ข้อมูล
           </button>
           <button type="button" class="btn btn-secondary settings-tab-btn" id="tab-btn-system" onclick="switchSettingsTab('system')" style="display:flex; align-items:center; gap:8px; padding:10px 18px; font-weight:600; border-radius:var(--radius-md);">
-            ℹ️ ข้อมูลระบบ
+            <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> ข้อมูลระบบ
           </button>
         </div>
 
@@ -886,7 +931,7 @@
             <!-- Season Management -->
             <div class="glass-card mb-4" id="season-settings-card">
               <div class="settings-section-title" style="display: flex; align-items: center; justify-content: space-between;">
-                <span>🌱 จัดการฤดูกาล (Season Management)</span>
+                <span><svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> จัดการฤดูกาล (Season Management)</span>
                 <span style="font-size: 0.8rem; font-weight: normal; color: var(--text-secondary);">แยกข้อมูลการรับซื้อรายปี</span>
               </div>
               
@@ -898,16 +943,16 @@
                     <span id="active-season-badge" class="badge badge-green" style="font-size: 0.95rem; padding: 4px 12px;">ฤดูกาล 2569</span>
                   </div>
                   <p style="font-size: 0.8rem; color: var(--text-muted); margin: 6px 0 0 0;">
-                    💡 เมื่อเปิดฤดูกาลใหม่ ระบบจะปิดฤดูกาลเดิม และรอบรับซื้อใหม่ทั้งหมดจะถูกผูกกับฤดูกาลใหม่โดยอัตโนมัติ
+                    <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> เมื่อเปิดฤดูกาลใหม่ ระบบจะปิดฤดูกาลเดิม และรอบรับซื้อใหม่ทั้งหมดจะถูกผูกกับฤดูกาลใหม่โดยอัตโนมัติ
                   </p>
                 </div>
                 
                 <div>
                   <button type="button" class="btn btn-secondary" onclick="openSeasonSummaryModal()" style="display: flex; align-items: center; gap: 8px; font-weight: 600; padding: 10px 16px;">
-                    <span>📊</span> สรุปข้อมูลฤดูกาล
+                    <span><svg class="lucide" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg></span> สรุปข้อมูลฤดูกาล
                   </button>
                   <button type="button" class="btn btn-primary" onclick="openCreateSeasonModal()" style="display: flex; align-items: center; gap: 8px; font-weight: 600; padding: 10px 18px;">
-                    <span>➕</span> เปิดฤดูกาลใหม่
+                    <span><svg class="lucide" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span> เปิดฤดูกาลใหม่
                   </button>
                 </div>
               </div>
@@ -916,7 +961,7 @@
 
             <!-- Yard Info & Auction Buyer -->
             <div class="glass-card">
-              <div class="settings-section-title">🏠 ข้อมูลลานยาง & ผู้ประมูล</div>
+              <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> ข้อมูลลานยาง & ผู้ประมูล</div>
               <div class="form-group mb-3">
                 <label class="form-label" for="setting-plantation-name">ชื่อกลุ่ม / ลานยาง</label>
                 <input type="text" id="setting-plantation-name" class="form-input" placeholder="กลุ่มเกษตรกรชาวสวนยาง กยท.ท่าสะแก">
@@ -933,18 +978,18 @@
 
             <!-- Prices & Deduction -->
             <div class="glass-card">
-              <div class="settings-section-title">💰 ราคาตั้งต้น, ค่าธรรมเนียม & หัก %</div>
+              <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> ราคาตั้งต้น, ค่าธรรมเนียม & หัก %</div>
               <!-- แถวที่ 1: ราคาประมูลเริ่มต้น 2 ประเภทยาง (คู่กัน 50% / 50%) -->
               <div class="settings-row" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
                 <div class="form-group" style="margin-bottom: 12px;">
                   <label class="form-label" for="setting-price-cup" style="min-height: 2.6rem; display: flex; align-items: flex-end; margin-bottom: 6px; font-weight: 600;">
-                    🍃 ราคาประมูลเริ่มต้น - ยางก้อนถ้วย (บาท/กก.)
+                    <svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> ราคาประมูลเริ่มต้น - ยางก้อนถ้วย (บาท/กก.)
                   </label>
                   <input type="number" id="setting-price-cup" class="form-input" step="0.01" min="0" placeholder="0.00">
                 </div>
                 <div class="form-group" style="margin-bottom: 12px;">
                   <label class="form-label" for="setting-price-overnight" style="min-height: 2.6rem; display: flex; align-items: flex-end; margin-bottom: 6px; font-weight: 600;">
-                    🌙 ราคาประมูลเริ่มต้น - ยางพักคืน (บาท/กก.)
+                    <svg class="lucide" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg> ราคาประมูลเริ่มต้น - ยางพักคืน (บาท/กก.)
                   </label>
                   <input type="number" id="setting-price-overnight" class="form-input" step="0.01" min="0" placeholder="0.00">
                 </div>
@@ -953,19 +998,19 @@
               <div class="settings-row mt-3" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
                 <div class="form-group" style="margin-bottom: 0;">
                   <label class="form-label" for="setting-yard-fee" style="min-height: 2.6rem; display: flex; align-items: flex-end; margin-bottom: 6px; font-weight: 600;">
-                    🏢 ค่าบริหารจัดการลาน (บาท/กก.)
+                     ค่าบริหารจัดการลาน (บาท/กก.)
                   </label>
                   <input type="number" id="setting-yard-fee" class="form-input" step="0.01" min="0" placeholder="0.50">
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
                   <label class="form-label" for="setting-cart-weight" style="min-height: 2.6rem; display: flex; align-items: flex-end; margin-bottom: 6px; font-weight: 600;">
-                    🛒 น้ำหนักรถเข็นเริ่มต้น (กก.)
+                    <svg class="lucide" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg> น้ำหนักรถเข็นเริ่มต้น (กก.)
                   </label>
                   <input type="number" id="setting-cart-weight" class="form-input" step="0.01" min="0" placeholder="0.00">
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
                   <label class="form-label" for="setting-deduction-percent" style="min-height: 2.6rem; display: flex; align-items: flex-end; margin-bottom: 6px; font-weight: 600;">
-                    💧 หักสิ่งเจือปนเริ่มต้น (%)
+                     หักสิ่งเจือปนเริ่มต้น (%)
                   </label>
                   <input type="number" id="setting-deduction-percent" class="form-input" step="0.1" min="0" max="100" placeholder="0.0">
                 </div>
@@ -974,11 +1019,11 @@
 
             <!-- Dual Station Mode -->
             <div class="glass-card">
-              <div class="settings-section-title">⚡ โหมดการทำงานรับซื้อ</div>
+              <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg> โหมดการทำงานรับซื้อ</div>
             </div>
 
             <button class="btn btn-primary" onclick="saveSettings()" style="justify-self:start; padding:14px 40px; font-weight:600;">
-              💾 บันทึกการตั้งค่ารับซื้อ
+              <svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกการตั้งค่ารับซื้อ
             </button>
           </div>
         </div>
@@ -988,18 +1033,18 @@
           <div class="settings-grid">
             <!-- Logo Settings -->
             <div class="glass-card">
-              <div class="settings-section-title">🖼️ โลโก้ลานยาง</div>
+              <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg> โลโก้ลานยาง</div>
               <div class="form-group mb-0">
                 <label class="form-label">รูปภาพโลโก้ (แสดงที่หน้าจอหลัก, เมนูแถบข้าง และหน้าเข้าสู่ระบบ)</label>
                 <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; background:rgba(255,255,255,0.02); padding:16px; border-radius:var(--radius-md); border:1px solid var(--border); margin-top:6px;">
                   <div id="setting-logo-preview" style="width:64px; height:64px; border-radius:var(--radius-md); background:var(--primary-glow); display:flex; align-items:center; justify-content:center; font-size:2rem; overflow:hidden; border:1px solid var(--border); flex-shrink:0;">
-                    🌿
+                    <svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
                   </div>
                   <div style="flex:1; min-width:220px;">
                     <input type="file" id="setting-logo-file" accept="image/*" style="display:none;" onchange="handleLogoFileSelect(event)">
                     <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-                      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('setting-logo-file').click()">📁 เลือกรูปภาพจากเครื่อง...</button>
-                      <button type="button" class="btn btn-danger btn-sm" onclick="removeCustomLogo()">🗑️ คืนค่าโลโก้เริ่มต้น (🌿)</button>
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('setting-logo-file').click()"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg> เลือกรูปภาพจากเครื่อง...</button>
+                      <button type="button" class="btn btn-danger btn-sm" onclick="removeCustomLogo()"><svg class="lucide" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> คืนค่าโลโก้เริ่มต้น (<svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>)</button>
                     </div>
                     <span style="font-size:0.8rem; color:var(--text-secondary);">รองรับรูปภาพ JPG, PNG, WebP (แนะนำรูปสี่เหลี่ยมจัตุรัสเพื่อความสวยงาม)</span>
                   </div>
@@ -1007,99 +1052,67 @@
               </div>
             </div>
 
-            <!-- Theme Mode & Visual Options -->
+            <!-- Display Mode (Light / Dark Only) -->
             <div class="glass-card">
-              <div class="settings-section-title">🎨 ธีมและหน้าจอแสดงผล (Theme Customization)</div>
+              <div class="settings-section-title">
+                <svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+                โหมดหน้าจอแสดงผล (Display Mode)
+              </div>
               <div class="form-group" style="margin-bottom:20px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                  <label class="form-label" style="font-weight:600; margin:0;">เลือกสไตล์ธีมที่เหมาะกับสภาพแสงหน้างาน:</label>
-                  <span id="current-theme-badge" style="font-size:0.82rem; font-weight:600; padding:4px 10px; border-radius:var(--radius-sm); background:var(--accent-light); color:var(--text-accent);">🎨 ดั้งเดิม</span>
+                  <label class="form-label" style="font-weight:600; margin:0;">เลือกโหมดหน้าจอที่เหมาะกับสภาพแสงหน้างาน:</label>
+                  <span id="current-theme-badge" class="badge badge-green">โหมดสว่าง</span>
                 </div>
                 
-                <div class="theme-picker-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-top:10px;">
+                <div class="theme-picker-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:14px; margin-top:10px;">
                   
-                  <!-- Option 1: Original -->
-                  <div class="theme-card-option" id="theme-card-original" onclick="applyThemeMode('original')" style="display:flex; flex-direction:column; gap:10px; padding:16px; border-radius:var(--radius-md); border:2px solid var(--border); cursor:pointer; background:var(--bg-input); transition:var(--transition-fast);">
+                  <!-- Option 1: Light Mode (Clean Light Ledger) -->
+                  <div class="theme-card-option" id="theme-card-light" onclick="applyThemeMode('light')" style="display:flex; flex-direction:column; gap:10px; padding:16px; border-radius:var(--radius-md); border:1.5px solid var(--border); cursor:pointer; background:var(--bg-input); transition:var(--transition-fast);">
                     <div style="display:flex; align-items:center; justify-content:space-between;">
                       <div style="display:flex; align-items:center; gap:8px;">
-                        <input type="radio" name="setting-theme-mode" value="original" checked onchange="applyThemeMode('original')" style="accent-color:var(--accent); cursor:pointer;">
-                        <strong style="font-size:0.95rem; color:var(--text-primary);">🎨 ดั้งเดิม</strong>
+                        <input type="radio" name="setting-theme-mode" value="light" checked onchange="applyThemeMode('light')" style="accent-color:#059669; cursor:pointer;">
+                        <svg class="lucide" viewBox="0 0 24 24" style="color:#B45309;"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                        <strong style="font-size:0.95rem; color:var(--text-primary);">โหมดสว่าง (Light Mode)</strong>
                       </div>
-                      <span style="font-size:0.75rem; color:var(--gold); font-weight:600;">Original</span>
+                      <span style="font-size:0.74rem; color:#047857; font-weight:600;">ค่าเริ่มต้น</span>
                     </div>
-                    <!-- Color Swatches Preview -->
-                    <div style="display:flex; gap:6px; height:22px; border-radius:4px; overflow:hidden; border:1px solid rgba(255,255,255,0.12);">
-                      <div style="flex:2; background:#060f0a;" title="พื้นหลัง"></div>
-                      <div style="flex:2; background:#0f2a1a;" title="การ์ด"></div>
-                      <div style="flex:1; background:#10b981;" title="ปุ่มหลัก"></div>
-                      <div style="flex:1; background:#d4a843;" title="สีทอง"></div>
+                    <div style="display:flex; height:20px; border-radius:4px; overflow:hidden; border:1px solid #CBD5E1;">
+                      <div style="flex:2; background:#F3F4F6;" title="พื้นหลังเทาอ่อน"></div>
+                      <div style="flex:2; background:#FFFFFF;" title="การ์ดสีขาว"></div>
+                      <div style="flex:1; background:#059669;" title="เขียวมรกต"></div>
+                      <div style="flex:1; background:#0F172A;" title="ตัวอักษรเข้ม"></div>
                     </div>
-                    <span style="font-size:0.78rem; color:var(--text-secondary); line-height:1.35;">Dark Green + Gold Glassmorphism เอกลักษณ์ดั้งเดิม</span>
+                    <span style="font-size:0.78rem; color:var(--text-secondary); line-height:1.35;">พื้นหลังเทาอ่อน การ์ดขาวขอบคม อ่านชัดสู้แสงหน้าลานยาง</span>
                   </div>
 
-                  <!-- Option 2: Minimal POS -->
-                  <div class="theme-card-option" id="theme-card-minimal-pos" onclick="applyThemeMode('minimal-pos')" style="display:flex; flex-direction:column; gap:10px; padding:16px; border-radius:var(--radius-md); border:2px solid var(--border); cursor:pointer; background:var(--bg-input); transition:var(--transition-fast);">
+                  <!-- Option 2: Dark Mode (Matte Dark) -->
+                  <div class="theme-card-option" id="theme-card-industrial-dark" onclick="applyThemeMode('industrial-dark')" style="display:flex; flex-direction:column; gap:10px; padding:16px; border-radius:var(--radius-md); border:1.5px solid var(--border); cursor:pointer; background:var(--bg-input); transition:var(--transition-fast);">
                     <div style="display:flex; align-items:center; justify-content:space-between;">
                       <div style="display:flex; align-items:center; gap:8px;">
-                        <input type="radio" name="setting-theme-mode" value="minimal-pos" onchange="applyThemeMode('minimal-pos')" style="accent-color:#18181B; cursor:pointer;">
-                        <strong style="font-size:0.95rem; color:var(--text-primary);">☀️ Minimal POS</strong>
+                        <input type="radio" name="setting-theme-mode" value="industrial-dark" onchange="applyThemeMode('industrial-dark')" style="accent-color:#10B981; cursor:pointer;">
+                        <svg class="lucide" viewBox="0 0 24 24" style="color:#64748B;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                        <strong style="font-size:0.95rem; color:var(--text-primary);">โหมดมืด (Dark Mode)</strong>
                       </div>
-                      <span style="font-size:0.75rem; color:#71717A; font-weight:600;">Square POS</span>
+                      <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">Matte Dark</span>
                     </div>
-                    <!-- Color Swatches Preview -->
-                    <div style="display:flex; gap:6px; height:22px; border-radius:4px; overflow:hidden; border:1px solid #D4D4D8;">
-                      <div style="flex:2; background:#F4F4F0;" title="ขาวกระดาษ"></div>
-                      <div style="flex:2; background:#FFFFFF;" title="การ์ดขาว"></div>
-                      <div style="flex:1; background:#18181B;" title="ดำชาร์โคล"></div>
-                      <div style="flex:1; background:#52525B;" title="เทาเข้ม"></div>
-                    </div>
-                    <span style="font-size:0.78rem; color:var(--text-secondary); line-height:1.35;">ขาวกระดาษ-ดำชาร์โคล คมชัดสู้แดดหน้าร้าน</span>
-                  </div>
-
-                  <!-- Option 3: Agro FinTech -->
-                  <div class="theme-card-option" id="theme-card-agro-fintech" onclick="applyThemeMode('agro-fintech')" style="display:flex; flex-direction:column; gap:10px; padding:16px; border-radius:var(--radius-md); border:2px solid var(--border); cursor:pointer; background:var(--bg-input); transition:var(--transition-fast);">
-                    <div style="display:flex; align-items:center; justify-content:space-between;">
-                      <div style="display:flex; align-items:center; gap:8px;">
-                        <input type="radio" name="setting-theme-mode" value="agro-fintech" onchange="applyThemeMode('agro-fintech')" style="accent-color:#047857; cursor:pointer;">
-                        <strong style="font-size:0.95rem; color:var(--text-primary);">🌿 Agro FinTech</strong>
-                      </div>
-                      <span style="font-size:0.75rem; color:#047857; font-weight:600;">Bank App</span>
-                    </div>
-                    <!-- Color Swatches Preview -->
-                    <div style="display:flex; gap:6px; height:22px; border-radius:4px; overflow:hidden; border:1px solid #CBD5E1;">
-                      <div style="flex:2; background:#F1F5F9;" title="เทาอมฟ้าอ่อน"></div>
-                      <div style="flex:2; background:#FFFFFF;" title="การ์ดขาวทึบ"></div>
-                      <div style="flex:1; background:#047857;" title="เขียวมรกต"></div>
-                      <div style="flex:1; background:#D97706;" title="ส้มอำพัน"></div>
-                    </div>
-                    <span style="font-size:0.78rem; color:var(--text-secondary); line-height:1.35;">ขาวคลีน-เขียวมรกต สไตล์แอปธนาคารเกษตร</span>
-                  </div>
-
-                  <!-- Option 4: Industrial Dark -->
-                  <div class="theme-card-option" id="theme-card-industrial-dark" onclick="applyThemeMode('industrial-dark')" style="display:flex; flex-direction:column; gap:10px; padding:16px; border-radius:var(--radius-md); border:2px solid var(--border); cursor:pointer; background:var(--bg-input); transition:var(--transition-fast);">
-                    <div style="display:flex; align-items:center; justify-content:space-between;">
-                      <div style="display:flex; align-items:center; gap:8px;">
-                        <input type="radio" name="setting-theme-mode" value="industrial-dark" onchange="applyThemeMode('industrial-dark')" style="accent-color:#2563EB; cursor:pointer;">
-                        <strong style="font-size:0.95rem; color:var(--text-primary);">🌙 Matte Dark</strong>
-                      </div>
-                      <span style="font-size:0.75rem; color:#38BDF8; font-weight:600;">Engineering</span>
-                    </div>
-                    <!-- Color Swatches Preview -->
-                    <div style="display:flex; gap:6px; height:22px; border-radius:4px; overflow:hidden; border:1px solid #2E323B;">
-                      <div style="flex:2; background:#121316;" title="เทาดำด้าน"></div>
+                    <div style="display:flex; height:20px; border-radius:4px; overflow:hidden; border:1px solid #2E323B;">
+                      <div style="flex:2; background:#121316;" title="พื้นหลังเทาดำด้าน"></div>
                       <div style="flex:2; background:#1E2024;" title="การ์ดเทาเข้ม"></div>
-                      <div style="flex:1; background:#2563EB;" title="น้ำเงินครามด้าน"></div>
-                      <div style="flex:1; background:#38BDF8;" title="ฟ้าสว่าง"></div>
+                      <div style="flex:1; background:#10B981;" title="เขียวมรกต"></div>
+                      <div style="flex:1; background:#F1F5F9;" title="ตัวอักษรขาวนวล"></div>
                     </div>
-                    <span style="font-size:0.78rem; color:var(--text-secondary); line-height:1.35;">โหมดมืดแบบด้าน ไร้แสงสะท้อน สบายตากลางคืน</span>
+                    <span style="font-size:0.78rem; color:var(--text-secondary); line-height:1.35;">โหมดมืดแบบด้าน ไร้แสงสะท้อน สบายตาเวลาทำบัญชีตอนกลางคืน</span>
                   </div>
 
                 </div>
               </div>
 
-              <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.03); padding:14px 18px; border-radius:var(--radius-md); border:1px solid var(--border); margin-bottom:0;">
+              <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-tertiary); padding:14px 18px; border-radius:var(--radius-md); border:1px solid var(--border); margin-bottom:0;">
                 <div>
-                  <label class="form-label" style="margin:0; font-weight:600; font-size:0.95rem;">💳 แสดงชื่อผู้จ่ายเงินอัตโนมัติในใบเสร็จ</label>
+                  <label class="form-label" style="margin:0; font-weight:600; font-size:0.92rem; display:flex; align-items:center; gap:8px;">
+                    <svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                    แสดงชื่อผู้จ่ายเงินอัตโนมัติในใบเสร็จ
+                  </label>
                   <p style="font-size:0.8rem; color:var(--text-secondary); margin-top:3px;">เมื่อปิด: ช่องผู้จ่ายเงินจะเป็นช่องเซ็นเปล่า (สำหรับกรณีโอนตรงผ่านธนาคาร)</p>
                 </div>
                 <label class="switch">
@@ -1109,8 +1122,9 @@
               </div>
             </div>
 
-            <button class="btn btn-primary" onclick="saveSettings()" style="justify-self:start; padding:14px 40px; font-weight:600;">
-              💾 บันทึกการตั้งค่าจอแสดงผล
+            <button class="btn btn-primary" onclick="saveSettings()" style="justify-self:start; padding:12px 32px; font-weight:600;">
+              <svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
+              บันทึกการตั้งค่าจอแสดงผล
             </button>
           </div>
         </div>
@@ -1119,7 +1133,7 @@
         <div id="settings-tab-sync" class="settings-tab-content" style="display:none;">
           <div class="settings-grid">
             <div class="glass-card">
-              <div class="settings-section-title">🔄 สถานะการซิงค์ข้อมูล (Sync & Network)</div>
+              <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> สถานะการซิงค์ข้อมูล (Sync & Network)</div>
               <p style="font-size:0.88rem; color:var(--text-secondary); margin-bottom:18px;">
                 ตรวจสอบคิวข้อมูลที่รอการส่งขึ้น Cloud และบังคับซิงค์ข้อมูลระหว่างเครื่องท้องถิ่น (SQLite) กับเซิร์ฟเวอร์ (Supabase)
               </p>
@@ -1129,7 +1143,7 @@
                 <!-- Box 1: Transactions Queue -->
                 <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:var(--radius-md); padding:18px 20px; display:flex; align-items:center; gap:16px;">
                   <div style="width:48px; height:48px; border-radius:12px; background:rgba(16,185,129,0.12); color:#10b981; display:flex; align-items:center; justify-content:center; font-size:1.6rem; flex-shrink:0;">
-                    📝
+                    <svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
                   </div>
                   <div>
                     <div style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:2px;">รายการรับซื้อยางรอซิงค์</div>
@@ -1142,7 +1156,7 @@
                 <!-- Box 2: Store Sales Queue -->
                 <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:var(--radius-md); padding:18px 20px; display:flex; align-items:center; gap:16px;">
                   <div style="width:48px; height:48px; border-radius:12px; background:rgba(245,158,11,0.12); color:#f59e0b; display:flex; align-items:center; justify-content:center; font-size:1.6rem; flex-shrink:0;">
-                    🛒
+                    <svg class="lucide" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
                   </div>
                   <div>
                     <div style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:2px;">บิลขายร้านค้ารอซิงค์</div>
@@ -1155,7 +1169,7 @@
                 <!-- Box 3: Members Queue -->
                 <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:var(--radius-md); padding:18px 20px; display:flex; align-items:center; gap:16px;">
                   <div style="width:48px; height:48px; border-radius:12px; background:rgba(59,130,246,0.12); color:#3b82f6; display:flex; align-items:center; justify-content:center; font-size:1.6rem; flex-shrink:0;">
-                    👥
+                    <svg class="lucide" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                   </div>
                   <div>
                     <div style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:2px;">ข้อมูลสมาชิกรอซิงค์</div>
@@ -1169,10 +1183,10 @@
               <!-- Force Sync Button -->
               <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
                 <button type="button" class="btn btn-primary" id="btn-force-sync" onclick="forceSyncData()" style="padding:14px 28px; font-weight:600; display:inline-flex; align-items:center; gap:10px; font-size:0.95rem;">
-                  ⚡ บังคับซิงค์ข้อมูลเดี๋ยวนี้ (Force Sync)
+                  <svg class="lucide" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg> บังคับซิงค์ข้อมูลเดี๋ยวนี้ (Force Sync)
                 </button>
                 <button type="button" class="btn btn-secondary" onclick="updateSyncQueueCounts(true)" style="padding:14px 20px;">
-                  🔄 รีเฟรชสถานะคิว
+                  <svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> รีเฟรชสถานะคิว
                 </button>
               </div>
             </div>
@@ -1183,19 +1197,19 @@
         <div id="settings-tab-system" class="settings-tab-content" style="display:none;">
           <div class="settings-grid">
             <div class="glass-card">
-              <div class="settings-section-title">ℹ️ ข้อมูลระบบ (System Info)</div>
+              <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> ข้อมูลระบบ (System Info)</div>
               
               <div style="display:flex; flex-direction:column; gap:14px; background:rgba(255,255,255,0.02); padding:20px; border-radius:var(--radius-md); border:1px solid var(--border);">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">ระบบ / สถาปัตยกรรม:</span>
                   <span style="font-size:1.05rem; font-weight:700; color:var(--text-accent);">
-                    เวอร์ชัน: v1.3.20 (Dual-Mode ERP)
+                    เวอร์ชัน: v1.3.22 (Dual-Mode ERP)
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">แพ็กเกจโปรแกรม:</span>
                   <span style="font-weight:600; color:var(--text-primary);" id="app-current-version-text">
-                    เวอร์ชันปัจจุบัน: v1.3.20
+                    เวอร์ชันปัจจุบัน: v1.3.22
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -1206,7 +1220,7 @@
                     </div>
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-manual-check-update" onclick="manualCheckForUpdate()" style="padding:8px 16px;">
-                    🔍 ตรวจสอบการอัปเดต
+                    <svg class="lucide" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> ตรวจสอบการอัปเดต
                   </button>
                 </div>
               </div>
@@ -1223,7 +1237,7 @@
       <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
         <div>
           <h2 style="margin:0; font-size:1.4rem; display:flex; align-items:center; gap:8px;">
-            <span>🛒</span> ร้านค้าลานยาง & เคมีภัณฑ์
+            <span><svg class="lucide" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg></span> ร้านค้าลานยาง & เคมีภัณฑ์
           </h2>
           <p style="margin:4px 0 0 0; color:var(--text-muted); font-size:0.88rem;">
             ระบบขายสินค้าหน้าร้าน (POS), จัดการคลังปุ๋ย/เคมีภัณฑ์ และประวัติการซื้อของสมาชิก
@@ -1231,7 +1245,7 @@
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <button type="button" class="btn btn-secondary btn-sm" onclick="initStoreSection()" title="รีเฟรชข้อมูล">
-            🔄 รีเฟรช
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> รีเฟรช
           </button>
         </div>
       </div>
@@ -1239,13 +1253,13 @@
       <!-- Store Sub-Tabs Navigation -->
       <div class="store-tabs-nav" style="display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 10px; flex-wrap: wrap;">
         <button type="button" class="btn btn-primary store-tab-btn active" id="tab-btn-pos" onclick="switchStoreTab('pos')" style="display: flex; align-items: center; gap: 6px; font-weight: 600; padding: 9px 18px;">
-          <span>🏷️</span> ขายสินค้าหน้าร้าน (POS)
+          <span><svg class="lucide" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg></span> ขายสินค้าหน้าร้าน (POS)
         </button>
         <button type="button" class="btn btn-secondary store-tab-btn" id="tab-btn-inventory" onclick="switchStoreTab('inventory')" style="display: flex; align-items: center; gap: 6px; font-weight: 600; padding: 9px 18px;">
-          <span>📦</span> คลังสินค้า & ราคาขาย
+          <span><svg class="lucide" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span> คลังสินค้า & ราคาขาย
         </button>
         <button type="button" class="btn btn-secondary store-tab-btn" id="tab-btn-history" onclick="switchStoreTab('history')" style="display: flex; align-items: center; gap: 6px; font-weight: 600; padding: 9px 18px;">
-          <span>📜</span> ประวัติการขาย & สมาชิก
+          <span><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span> ประวัติการขาย & สมาชิก
         </button>
       </div>
 
@@ -1257,7 +1271,7 @@
             <div class="glass-card mb-3" style="padding: 14px 18px;">
               <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
                 <div style="flex: 1; min-width: 220px; position: relative;">
-                  <input type="text" id="pos-product-search" class="form-input" placeholder="🔍 ค้นหาสินค้า เช่น ปุ๋ย, น้ำกรด, อุปกรณ์..." oninput="filterPosProducts(this.value)">
+                  <input type="text" id="pos-product-search" class="form-input" placeholder="ค้นหาสินค้า เช่น ปุ๋ย, น้ำกรด, อุปกรณ์..." oninput="filterPosProducts(this.value)">
                 </div>
                 <div style="font-size: 0.85rem; color: var(--text-muted);" id="pos-products-count-badge">
                   ทั้งหมด 0 รายการ
@@ -1272,7 +1286,7 @@
 
             <!-- Empty Product Catalog State -->
             <div id="pos-products-empty" class="glass-card" style="display: none; text-align: center; padding: 40px 20px;">
-              <div style="font-size: 2.5rem; margin-bottom: 10px;">📦</div>
+              <div style="font-size: 2.5rem; margin-bottom: 10px;"><svg class="lucide" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></div>
               <h4 style="margin: 0 0 6px 0; color: var(--text-primary);">ไม่พบรายการสินค้า</h4>
               <p style="margin: 0; color: var(--text-muted); font-size: 0.85rem;">ลองเปลี่ยนคำค้นหา หรือเพิ่มสินค้าในแท็บ "คลังสินค้า & ราคาขาย"</p>
             </div>
@@ -1284,23 +1298,23 @@
               <!-- Cart Header -->
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);">
                 <h3 style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">
-                  <span>🛒</span> ตะกร้าสินค้า
+                  <span><svg class="lucide" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg></span> ตะกร้าสินค้า
                 </h3>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="clearPosCart()" style="font-size: 0.78rem; padding: 4px 8px; color: var(--text-muted);">
-                  🗑️ ล้างตะกร้า
+                  <svg class="lucide" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> ล้างตะกร้า
                 </button>
               </div>
 
               <!-- Member / Customer Selection Box -->
               <div class="form-group mb-3" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                  <label class="form-label" style="font-size: 0.85rem; font-weight: 600; margin: 0;">👤 ข้อมูลผู้ซื้อ / สมาชิก</label>
+                  <label class="form-label" style="font-size: 0.85rem; font-weight: 600; margin: 0;"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ข้อมูลผู้ซื้อ / สมาชิก</label>
                   <span id="pos-member-type-badge" class="badge badge-gray" style="font-size: 0.72rem;">ลูกค้าทั่วไป</span>
                 </div>
 
                 <!-- Member Search Container -->
                 <div id="pos-member-search-box" style="position: relative;">
-                  <input type="text" id="pos-member-search" class="form-input" style="font-size: 0.88rem;" placeholder="🔍 ค้นหารหัสหรือชื่อสมาชิก (เว้นว่าง = ลูกค้าทั่วไป)" oninput="searchPosMember(this.value)" onkeydown="handlePosMemberKeydown(event)" autocomplete="off">
+                  <input type="text" id="pos-member-search" class="form-input" style="font-size: 0.88rem;" placeholder="ค้นหารหัสหรือชื่อสมาชิก (เว้นว่าง = ลูกค้าทั่วไป)" oninput="searchPosMember(this.value)" onkeydown="handlePosMemberKeydown(event)" autocomplete="off">
                   <div id="pos-member-list" class="member-search-dropdown" style="display:none; position:absolute; top:100%; left:0; right:0; background:var(--bg-secondary); border:1px solid var(--border); border-radius:var(--radius-sm); max-height:220px; overflow-y:auto; z-index:100; box-shadow:var(--shadow-lg);"></div>
                 </div>
 
@@ -1328,7 +1342,7 @@
                   <!-- Dynamically rendered cart rows -->
                 </div>
                 <div id="pos-cart-empty-message" style="text-align: center; padding: 30px 10px; color: var(--text-muted); font-size: 0.88rem;">
-                  🛒 ยังไม่มีสินค้าในตะกร้า<br>
+                  <svg class="lucide" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg> ยังไม่มีสินค้าในตะกร้า<br>
                   <span style="font-size: 0.78rem;">(คลิกเลือกสินค้าจากการ์ดด้านซ้ายมือ)</span>
                 </div>
               </div>
@@ -1340,13 +1354,13 @@
                   <span class="value" id="pos-total-items-count" style="font-weight: 600; color: var(--text-primary);">0 ชิ้น</span>
                 </div>
                 <div class="calc-row" style="display:flex; justify-content:space-between; margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
-                  <span class="label" style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary);">💰 ยอดรวมทั้งสิ้น:</span>
+                  <span class="label" style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary);"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> ยอดรวมทั้งสิ้น:</span>
                   <span class="value" id="pos-total-amount" style="font-size: 1.25rem; font-weight: 800; color: var(--gold);">0.00 บาท</span>
                 </div>
 
                 <!-- Cash Received Input -->
                 <div class="form-group mb-2">
-                  <label class="form-label" for="pos-cash-received" style="font-size: 0.85rem; font-weight: 600;">💵 รับเงินสด (บาท):</label>
+                  <label class="form-label" for="pos-cash-received" style="font-size: 0.85rem; font-weight: 600;"><svg class="lucide" viewBox="0 0 24 24"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg> รับเงินสด (บาท):</label>
                   <input type="number" id="pos-cash-received" class="form-input" style="font-size: 1.15rem; font-weight: 700; text-align: right;" placeholder="0.00" min="0" step="any" oninput="calculatePosChange()">
                 </div>
 
@@ -1368,7 +1382,7 @@
 
               <!-- Submit Sale & Print Receipt Button -->
               <button type="button" class="btn btn-primary btn-block" id="btn-submit-pos-sale" onclick="submitPosSale()" style="padding: 14px; font-size: 1.05rem; font-weight: 700; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);">
-                💾 บันทึกการขาย & พิมพ์ใบเสร็จ (F9)
+                <svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกการขาย & พิมพ์ใบเสร็จ (F9)
               </button>
             </div>
           </div>
@@ -1379,10 +1393,10 @@
       <div id="store-tab-inventory" class="store-tab-content" style="display: none;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
           <div style="max-width: 360px; flex: 1;">
-            <input type="text" id="store-search-input" class="form-input" placeholder="🔍 ค้นหาชื่อสินค้า หรือหน่วยนับ..." oninput="filterStoreProducts(this.value)">
+            <input type="text" id="store-search-input" class="form-input" placeholder="ค้นหาชื่อสินค้า หรือหน่วยนับ..." oninput="filterStoreProducts(this.value)">
           </div>
           <button type="button" class="btn btn-primary" onclick="openProductModal()" style="display: flex; align-items: center; gap: 6px;">
-            <span>➕</span> เพิ่มสินค้าใหม่
+            <span><svg class="lucide" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span> เพิ่มสินค้าใหม่
           </button>
         </div>
 
@@ -1409,11 +1423,11 @@
 
         <!-- Empty State -->
         <div id="store-products-empty" class="glass-card" style="display: none; text-align: center; padding: 40px 20px;">
-          <div style="font-size: 2.5rem; margin-bottom: 10px;">📦</div>
+          <div style="font-size: 2.5rem; margin-bottom: 10px;"><svg class="lucide" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></div>
           <h3 style="margin: 0 0 6px 0; color: var(--text-primary);">ยังไม่มีรายการสินค้า</h3>
           <p style="margin: 0 0 16px 0; color: var(--text-muted); font-size: 0.9rem;">เริ่มต้นเพิ่มรายการปุ๋ย น้ำกรดยาง หรืออุปกรณ์ทำสวนยางได้เลย</p>
           <button type="button" class="btn btn-primary btn-sm" onclick="openProductModal()">
-            ➕ เพิ่มสินค้าชิ้นแรก
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg> เพิ่มสินค้าชิ้นแรก
           </button>
         </div>
       </div>
@@ -1425,19 +1439,19 @@
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px;">
             <!-- Filter by Member -->
             <div class="form-group mb-0">
-              <label class="form-label" style="font-size: 0.82rem;" for="store-history-member-filter">👤 กรองตามสมาชิก</label>
+              <label class="form-label" style="font-size: 0.82rem;" for="store-history-member-filter"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> กรองตามสมาชิก</label>
               <select id="store-history-member-filter" class="form-select" onchange="filterStoreSalesHistory()">
                 <option value="">-- ทั้งหมด (ทุกสมาชิก / ลูกค้าทั่วไป) --</option>
               </select>
             </div>
             <!-- Search Text -->
             <div class="form-group mb-0">
-              <label class="form-label" style="font-size: 0.82rem;" for="store-history-search">🔍 ค้นหาเลขที่บิล / ผู้ซื้อ</label>
+              <label class="form-label" style="font-size: 0.82rem;" for="store-history-search"><svg class="lucide" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> ค้นหาเลขที่บิล / ผู้ซื้อ</label>
               <input type="text" id="store-history-search" class="form-input" placeholder="พิมพ์เลขบิล หรือชื่อ..." oninput="filterStoreSalesHistory()">
             </div>
             <!-- Date Filter -->
             <div class="form-group mb-0">
-              <label class="form-label" style="font-size: 0.82rem;" for="store-history-date-filter">📅 กรองตามวันที่</label>
+              <label class="form-label" style="font-size: 0.82rem;" for="store-history-date-filter"><svg class="lucide" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg> กรองตามวันที่</label>
               <input type="date" id="store-history-date-filter" class="form-input" onchange="filterStoreSalesHistory()">
             </div>
           </div>
@@ -1445,15 +1459,15 @@
           <!-- KPI Cards -->
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; border-top: 1px solid var(--border); padding-top: 14px;">
             <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: var(--radius-sm); padding: 10px 14px;">
-              <div style="font-size: 0.78rem; color: var(--text-secondary);">💰 ยอดขายรวมตามตัวกรอง</div>
+              <div style="font-size: 0.78rem; color: var(--text-secondary);"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> ยอดขายรวมตามตัวกรอง</div>
               <div id="store-kpi-total-amount" style="font-size: 1.35rem; font-weight: 700; color: var(--gold); margin-top: 2px;">0.00 ฿</div>
             </div>
             <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px;">
-              <div style="font-size: 0.78rem; color: var(--text-secondary);">🧾 จำนวนบิลทั้งหมด</div>
+              <div style="font-size: 0.78rem; color: var(--text-secondary);"><svg class="lucide" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg> จำนวนบิลทั้งหมด</div>
               <div id="store-kpi-total-bills" style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin-top: 2px;">0 บิล</div>
             </div>
             <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px;">
-              <div style="font-size: 0.78rem; color: var(--text-secondary);">📦 จำนวนชิ้น/กระสอบที่ขาย</div>
+              <div style="font-size: 0.78rem; color: var(--text-secondary);"><svg class="lucide" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> จำนวนชิ้น/กระสอบที่ขาย</div>
               <div id="store-kpi-total-items" style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin-top: 2px;">0 ชิ้น</div>
             </div>
           </div>
@@ -1495,7 +1509,7 @@
 
         <!-- Empty History State -->
         <div id="store-history-empty" class="glass-card" style="display: none; text-align: center; padding: 40px 20px;">
-          <div style="font-size: 2.5rem; margin-bottom: 10px;">📜</div>
+          <div style="font-size: 2.5rem; margin-bottom: 10px;"><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></div>
           <h4 style="margin: 0 0 6px 0; color: var(--text-primary);">ไม่พบประวัติการขาย</h4>
           <p style="margin: 0; color: var(--text-muted); font-size: 0.88rem;">ยังไม่มีรายการขายตามเงื่อนไขที่เลือก</p>
         </div>
@@ -1509,10 +1523,10 @@
   <div id="member-portal-page" style="display:none; min-height: 100vh; background: var(--bg-primary);">
     <header class="member-header" style="background: rgba(15, 23, 42, 0.95); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; backdrop-filter: blur(10px);">
       <div style="display: flex; align-items: center; gap: 12px;">
-        <div style="font-size: 1.8rem; background: var(--gradient-green); width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(16,185,129,0.3);">🌿</div>
+        <div style="font-size: 1.8rem; background: var(--gradient-green); width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(16,185,129,0.3);"><svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></div>
         <div>
           <h2 id="mp-plantation-name" style="font-size: 1.1rem; font-weight: 700; margin: 0; color: #fff;">ลานยางพาราชุมชน</h2>
-          <span style="font-size: 0.78rem; color: var(--text-secondary);">🍃 ระบบตรวจสอบรายการขายสำหรับสมาชิกสวนยาง</span>
+          <span style="font-size: 0.78rem; color: var(--text-secondary);"><svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> ระบบตรวจสอบรายการขายสำหรับสมาชิกสวนยาง</span>
         </div>
       </div>
       <div style="display: flex; align-items: center; gap: 12px;">
@@ -1520,7 +1534,7 @@
           <div id="mp-header-name" style="font-size: 0.9rem; font-weight: 600; color: #fff;">-</div>
           <span class="badge badge-green" id="mp-header-code" style="font-size: 0.75rem;">ก00000</span>
         </div>
-        <button class="btn btn-secondary btn-sm" onclick="handleMemberLogout()" style="padding: 8px 14px;">🚪 ออกจากระบบ</button>
+        <button class="btn btn-secondary btn-sm" onclick="handleMemberLogout()" style="padding: 8px 14px;"><svg class="lucide" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg> ออกจากระบบ</button>
       </div>
     </header>
 
@@ -1532,20 +1546,20 @@
           <div style="flex: 1; min-width: 240px;">
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap;">
               <span class="badge badge-green" id="mp-code-badge" style="font-size: 0.85rem; padding: 4px 10px;">ก00089</span>
-              <span class="badge badge-gold" style="font-size: 0.8rem; padding: 3px 8px;">🌱 สมาชิกสวนยาง</span>
+              <span class="badge badge-gold" style="font-size: 0.8rem; padding: 3px 8px;"><svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> สมาชิกสวนยาง</span>
             </div>
             <h2 id="mp-full-name" style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin: 2px 0 8px 0;">-</h2>
 
             <!-- Contact & Bank Info Rows -->
             <div style="display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; color: var(--text-secondary);">
               <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span>📱 <strong>เบอร์โทรศัพท์:</strong> <span id="mp-phone-no" style="color: var(--text-primary); font-weight: 600;">ยังไม่ได้ระบุ</span></span>
-                <button class="btn btn-secondary btn-sm" onclick="openMemberEditPhoneModal()" style="padding: 2px 8px; font-size: 0.75rem;">✏️ แก้ไขเบอร์โทร</button>
-                <button class="btn btn-secondary btn-sm" onclick="openMemberChangePasswordModal()" style="padding: 2px 8px; font-size: 0.75rem; border-color: rgba(255,255,255,0.2);">🔐 เปลี่ยนรหัสผ่าน</button>
+                <span><svg class="lucide" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg> <strong>เบอร์โทรศัพท์:</strong> <span id="mp-phone-no" style="color: var(--text-primary); font-weight: 600;">ยังไม่ได้ระบุ</span></span>
+                <button class="btn btn-secondary btn-sm" onclick="openMemberEditPhoneModal()" style="padding: 2px 8px; font-size: 0.75rem;"><svg class="lucide" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg> แก้ไขเบอร์โทร</button>
+                <button class="btn btn-secondary btn-sm" onclick="openMemberChangePasswordModal()" style="padding: 2px 8px; font-size: 0.75rem; border-color: rgba(255,255,255,0.2);"><svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> เปลี่ยนรหัสผ่าน</button>
               </div>
               <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span>💳 <strong>เลขที่บัญชีธนาคาร:</strong> <span id="mp-account-no" style="font-family: monospace; font-weight: 600; color: var(--text-primary);">-</span></span>
-                <button class="btn btn-gold btn-sm" onclick="openMemberRequestBankModal()" style="padding: 2px 8px; font-size: 0.75rem;">💳 ขอแก้ไขเลขบัญชี</button>
+                <span><svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> <strong>เลขที่บัญชีธนาคาร:</strong> <span id="mp-account-no" style="font-family: monospace; font-weight: 600; color: var(--text-primary);">-</span></span>
+                <button class="btn btn-gold btn-sm" onclick="openMemberRequestBankModal()" style="padding: 2px 8px; font-size: 0.75rem;"><svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> ขอแก้ไขเลขบัญชี</button>
               </div>
               <!-- Status Badge Container for Bank Change Requests -->
               <div id="mp-bank-request-status-box" style="margin-top: 4px; display: none;"></div>
@@ -1557,15 +1571,15 @@
       <!-- Stats Summary Cards -->
       <div class="stats-grid mb-4" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px;">
         <div class="glass-card summary-card" style="padding: 18px 20px;">
-          <div class="card-title">⚖️ น้ำหนักสุทธิรวมทั้งหมด</div>
+          <div class="card-title"><svg class="lucide" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/></svg> น้ำหนักสุทธิรวมทั้งหมด</div>
           <div class="card-value" id="mp-total-weight" style="font-size: 1.6rem;">0 <span class="unit">กก.</span></div>
         </div>
         <div class="glass-card summary-card" style="padding: 18px 20px;">
-          <div class="card-title">💰 ยอดเงินขายยางรวมทั้งหมด</div>
+          <div class="card-title"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> ยอดเงินขายยางรวมทั้งหมด</div>
           <div class="card-value" id="mp-total-amount" style="font-size: 1.6rem; color: var(--gold);">0 <span class="unit">บาท</span></div>
         </div>
         <div class="glass-card summary-card" style="padding: 18px 20px;">
-          <div class="card-title">🚛 จำนวนครั้งที่ขายยาง</div>
+          <div class="card-title"><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> จำนวนครั้งที่ขายยาง</div>
           <div class="card-value" id="mp-total-trips" style="font-size: 1.6rem;">0 <span class="unit">ครั้ง</span></div>
         </div>
       </div>
@@ -1574,7 +1588,7 @@
       <div class="glass-card">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
           <div>
-            <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin: 0;">📜 ประวัติการขายยางของคุณ</h3>
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin: 0;"><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> ประวัติการขายยางของคุณ</h3>
             <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 2px 0 0 0;">รายการขายยางทั้งหมดของคุณ เรียงลำดับจากล่าสุดไปเก่าสุด</p>
           </div>
           <!-- Period Filter Buttons -->
@@ -1603,7 +1617,7 @@
           </table>
         </div>
         <div class="empty-state" id="mp-history-empty" style="display:none; padding: 40px 20px;">
-          <div class="empty-icon">📭</div>
+          <div class="empty-icon"><svg class="lucide" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div>
           <p>ยังไม่มีประวัติการขายยางในตัวกรองนี้</p>
         </div>
       </div>
@@ -1645,7 +1659,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeUserModal()">ยกเลิก</button>
-        <button class="btn btn-primary" onclick="saveUser()">💾 บันทึกผู้ใช้</button>
+        <button class="btn btn-primary" onclick="saveUser()"><svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกผู้ใช้</button>
       </div>
     </div>
   </div>
@@ -1654,7 +1668,7 @@
   <div class="modal-overlay" id="start-round-modal">
     <div class="modal-content">
       <div class="modal-header">
-        <h3>▶️ เริ่มรอบส่งมอบยางใหม่</h3>
+        <h3><svg class="lucide" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg> เริ่มรอบส่งมอบยางใหม่</h3>
         <button class="modal-close" onclick="closeStartRoundModal()">✕</button>
       </div>
       <div class="modal-body">
@@ -1668,7 +1682,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeStartRoundModal()">ยกเลิก</button>
-        <button class="btn btn-primary" onclick="saveStartNewRound()">▶️ เริ่มรอบใหม่</button>
+        <button class="btn btn-primary" onclick="saveStartNewRound()"><svg class="lucide" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg> เริ่มรอบใหม่</button>
       </div>
     </div>
   </div>
@@ -1702,13 +1716,13 @@
           <label class="form-label" for="member-password">รหัสผ่านสมาชิก (สำหรับล็อกอิน)</label>
           <input type="text" id="member-password" class="form-input" placeholder="ปล่อยว่างหากต้องการใช้รหัสสมาชิกเป็นรหัสผ่าน">
           <small style="color:var(--text-muted); font-size:0.78rem; display:block; margin-top:4px;">
-            💡 หากปล่อยว่าง ระบบจะใช้ <strong>รหัสสมาชิก</strong> เป็นรหัสผ่านเริ่มต้นโดยอัตโนมัติ
+            <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> หากปล่อยว่าง ระบบจะใช้ <strong>รหัสสมาชิก</strong> เป็นรหัสผ่านเริ่มต้นโดยอัตโนมัติ
           </small>
         </div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeMemberModal()">ยกเลิก</button>
-        <button class="btn btn-primary" onclick="saveMember()">💾 บันทึก</button>
+        <button class="btn btn-primary" onclick="saveMember()"><svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึก</button>
       </div>
     </div>
   </div>
@@ -1722,7 +1736,7 @@
       </div>
       <div class="modal-body">
         <div class="confirm-message" id="confirm-message">
-          <span class="confirm-icon">⚠️</span>
+          <span class="confirm-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
           คุณต้องการดำเนินการนี้ใช่หรือไม่?
         </div>
       </div>
@@ -1738,7 +1752,7 @@
     <div class="modal-content" style="max-width: 440px;">
       <div class="modal-header">
         <h3 style="font-size: 1.1rem; display:flex; align-items:center; gap:8px; margin:0; color:var(--text-main);">
-          <span>🚚</span> เพิ่มรถพ่วงคันใหม่
+          <span><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></span> เพิ่มรถพ่วงคันใหม่
         </h3>
         <button class="modal-close" onclick="closeAddTruckModal()">✕</button>
       </div>
@@ -1751,12 +1765,12 @@
           <input type="text" id="new-truck-input" class="form-input" placeholder="เช่น คันที่ 4 หรือ ทะเบียน 82-1234" onkeydown="if(event.key==='Enter') confirmAddTruck();">
         </div>
         <div style="font-size:0.8rem; color:var(--gold); background:rgba(234, 179, 8, 0.1); padding:8px 12px; border-radius:6px; border:1px solid rgba(234, 179, 8, 0.2); margin-top:10px;">
-          💡 ตัวอย่าง: <strong>คันที่ 4</strong>, <strong>คันที่ 5</strong> หรือ <strong>ทะเบียน 70-1234 กทม.</strong>
+          <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> ตัวอย่าง: <strong>คันที่ 4</strong>, <strong>คันที่ 5</strong> หรือ <strong>ทะเบียน 70-1234 กทม.</strong>
         </div>
       </div>
       <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
         <button type="button" class="btn btn-secondary" onclick="closeAddTruckModal()">ยกเลิก</button>
-        <button type="button" class="btn btn-primary" onclick="confirmAddTruck()">💾 ยืนยันเพิ่มรถ</button>
+        <button type="button" class="btn btn-primary" onclick="confirmAddTruck()"><svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> ยืนยันเพิ่มรถ</button>
       </div>
     </div>
   </div>
@@ -1766,7 +1780,7 @@
     <div class="modal-content" style="max-width: 460px;">
       <div class="modal-header">
         <h3 style="font-size: 1.15rem; display:flex; align-items:center; gap:8px; margin:0; color:var(--text-main);">
-          <span>🚚</span> ระบุรถพ่วงส่งมอบ
+          <span><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></span> ระบุรถพ่วงส่งมอบ
         </h3>
         <button class="modal-close" onclick="closeQuickAssignTruckModal()">✕</button>
       </div>
@@ -1791,14 +1805,14 @@
         <div class="form-group mb-2">
           <label class="form-label" style="font-size:0.85rem;" for="qat-trailer-type">ลักษณะพ่วง</label>
           <select id="qat-trailer-type" class="form-input" style="font-size:0.95rem;">
-            <option value="head">🚛 ตัวแม่</option>
-            <option value="trailer">🚚 ตัวลูก</option>
+            <option value="head">ตัวแม่</option>
+            <option value="trailer">ตัวลูก</option>
           </select>
         </div>
       </div>
       <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
         <button type="button" class="btn btn-secondary" onclick="closeQuickAssignTruckModal()">ยกเลิก</button>
-        <button type="button" class="btn btn-primary" onclick="confirmQuickAssignTruck()">💾 บันทึกระบุรถ</button>
+        <button type="button" class="btn btn-primary" onclick="confirmQuickAssignTruck()"><svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกระบุรถ</button>
       </div>
     </div>
   </div>
@@ -1807,7 +1821,7 @@
   <div class="modal-overlay" id="receipt-modal">
     <div class="modal-content" style="max-width: 540px;">
       <div class="modal-header">
-        <h3>🧾 ใบเสร็จรับเงิน</h3>
+        <h3><svg class="lucide" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg> ใบเสร็จรับเงิน</h3>
         <button class="modal-close" onclick="closeReceiptModal()">✕</button>
       </div>
       <div class="modal-body">
@@ -1815,11 +1829,11 @@
       </div>
       <div class="modal-footer" style="justify-content: space-between; align-items: center;">
         <div style="font-size:0.85rem; color:var(--text-secondary);">
-          📄 สั่งพิมพ์ 2 สำเนาแบ่งครึ่ง (สำหรับสมาชิก 1 ใบ / ลานยาง 1 ใบ ใน A4 แผ่นเดียว)
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> สั่งพิมพ์ 2 สำเนาแบ่งครึ่ง (สำหรับสมาชิก 1 ใบ / ลานยาง 1 ใบ ใน A4 แผ่นเดียว)
         </div>
         <div style="display:flex; gap:8px;">
           <button class="btn btn-secondary" onclick="closeReceiptModal()">ปิด</button>
-          <button class="btn btn-primary" onclick="printReceipt()">🖨️ พิมพ์ใบเสร็จ (A4 แผ่นเดียว)</button>
+          <button class="btn btn-primary" onclick="printReceipt()"><svg class="lucide" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect width="12" height="8" x="6" y="14"/></svg> พิมพ์ใบเสร็จ (A4 แผ่นเดียว)</button>
         </div>
       </div>
     </div>
@@ -1830,7 +1844,7 @@
     <div class="modal-content" style="max-width: 580px;">
       <div class="modal-header">
         <h3 style="margin:0; font-size:1.15rem; display:flex; align-items:center; gap:8px;">
-          🧾 ใบเสร็จรับเงินร้านค้า / เคมีภัณฑ์
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg> ใบเสร็จรับเงินร้านค้า / เคมีภัณฑ์
         </h3>
         <button class="modal-close" onclick="closeStoreReceiptModal()">✕</button>
       </div>
@@ -1839,11 +1853,11 @@
       </div>
       <div class="modal-footer" style="justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
         <div style="font-size:0.82rem; color:var(--text-secondary);">
-          📄 สั่งพิมพ์ 2 สำเนา (ลูกค้า 1 ใบ / ร้านค้า 1 ใบ ใน A4 แผ่นเดียว พร้อมรอยปรุตัด)
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> สั่งพิมพ์ 2 สำเนา (ลูกค้า 1 ใบ / ร้านค้า 1 ใบ ใน A4 แผ่นเดียว พร้อมรอยปรุตัด)
         </div>
         <div style="display:flex; gap:8px;">
           <button class="btn btn-secondary" onclick="closeStoreReceiptModal()">ปิด</button>
-          <button class="btn btn-primary" onclick="printStoreReceipt()">🖨️ พิมพ์ใบเสร็จ (A4 แผ่นเดียว)</button>
+          <button class="btn btn-primary" onclick="printStoreReceipt()"><svg class="lucide" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect width="12" height="8" x="6" y="14"/></svg> พิมพ์ใบเสร็จ (A4 แผ่นเดียว)</button>
         </div>
       </div>
     </div>
@@ -1853,7 +1867,7 @@
   <div class="modal-overlay" id="round-report-modal">
     <div class="modal-content" style="max-width: 1020px; width: 95%;">
       <div class="modal-header">
-        <h3>📊 เอกสารสรุปรอบส่งมอบยาง</h3>
+        <h3><svg class="lucide" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg> เอกสารสรุปรอบส่งมอบยาง</h3>
         <button class="modal-close" onclick="closeRoundReportModal()">✕</button>
       </div>
       <div class="modal-body">
@@ -1863,14 +1877,14 @@
       </div>
       <div class="modal-footer" style="justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div style="font-size:0.85rem; color:var(--text-secondary);">
-          📄 เอกสารสรุปผลการส่งมอบยางพาราประจำรอบ
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> เอกสารสรุปผลการส่งมอบยางพาราประจำรอบ
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-secondary" onclick="closeRoundReportModal()">ปิด</button>
-          <button class="btn btn-secondary" onclick="openMarketDeliveryModal()" title="รายงานแจ้งน้ำหนักส่งมอบยาง (ตลาดกลาง)">📋 แจ้งน้ำหนักส่งมอบยาง</button>
-          <button class="btn btn-secondary" onclick="openMemberWeightSheetModal()" title="ใบจดน้ำหนักสมาชิก แยกครั้งที่ 1-5 (ตลาดกลาง)">📝 ใบจดน้ำหนักสมาชิก</button>
-          <button class="btn btn-gold" onclick="exportRoundToExcel()">📊 ดาวน์โหลด Excel (.xlsx)</button>
-          <button class="btn btn-primary" onclick="printRoundReport()">🖨️ พิมพ์ / บันทึก PDF (A4)</button>
+          <button class="btn btn-secondary" onclick="openMarketDeliveryModal()" title="รายงานแจ้งน้ำหนักส่งมอบยาง (ตลาดกลาง)"><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> แจ้งน้ำหนักส่งมอบยาง</button>
+          <button class="btn btn-secondary" onclick="openMemberWeightSheetModal()" title="ใบจดน้ำหนักสมาชิก แยกครั้งที่ 1-5 (ตลาดกลาง)"><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> ใบจดน้ำหนักสมาชิก</button>
+          <button class="btn btn-gold" onclick="exportRoundToExcel()"><svg class="lucide" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg> ดาวน์โหลด Excel (.xlsx)</button>
+          <button class="btn btn-primary" onclick="printRoundReport()"><svg class="lucide" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect width="12" height="8" x="6" y="14"/></svg> พิมพ์ / บันทึก PDF (A4)</button>
         </div>
       </div>
     </div>
@@ -1880,12 +1894,12 @@
   <div class="modal-overlay" id="market-delivery-modal">
     <div class="modal-content" style="max-width: 880px; width: 95%;">
       <div class="modal-header">
-        <h3>📋 รายงานแจ้งน้ำหนักส่งมอบยาง (ตลาดกลาง)</h3>
+        <h3><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> รายงานแจ้งน้ำหนักส่งมอบยาง (ตลาดกลาง)</h3>
         <button class="modal-close" onclick="closeMarketDeliveryModal()">✕</button>
       </div>
       <div class="modal-body">
         <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 14px; font-size: 0.85rem; color: var(--text-secondary);">
-          ℹ️ ข้อมูลน้ำหนัก, ราคาประมูล, จำนวนเงิน (ก่อนหักค่าจัดการ) และจำนวนสมาชิก ดึงอัตโนมัติจากบิลขายจริงทุกรายการในรอบ <strong id="md-round-title" style="color: var(--text-accent);">-</strong>
+          <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> ข้อมูลน้ำหนัก, ราคาประมูล, จำนวนเงิน (ก่อนหักค่าจัดการ) และจำนวนสมาชิก ดึงอัตโนมัติจากบิลขายจริงทุกรายการในรอบ <strong id="md-round-title" style="color: var(--text-accent);">-</strong>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px;">
@@ -1983,8 +1997,8 @@
       </div>
       <div class="modal-footer" style="justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
         <button class="btn btn-secondary" onclick="closeMarketDeliveryModal()">ปิด</button>
-        <button class="btn btn-primary" onclick="printMarketDeliveryForm()">🖨️ พิมพ์ / บันทึก PDF (A4)</button>
-        <button class="btn btn-gold" onclick="exportMarketDeliveryExcel()">📥 ดาวน์โหลด Excel (.xlsx)</button>
+        <button class="btn btn-primary" onclick="printMarketDeliveryForm()"><svg class="lucide" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect width="12" height="8" x="6" y="14"/></svg> พิมพ์ / บันทึก PDF (A4)</button>
+        <button class="btn btn-gold" onclick="exportMarketDeliveryExcel()"><svg class="lucide" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg> ดาวน์โหลด Excel (.xlsx)</button>
       </div>
     </div>
   </div>
@@ -1993,12 +2007,12 @@
   <div class="modal-overlay" id="member-weight-sheet-modal">
     <div class="modal-content" style="max-width: 980px; width: 96%;">
       <div class="modal-header">
-        <h3>📝 ใบจดน้ำหนักสมาชิก (ตลาดกลาง)</h3>
+        <h3><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> ใบจดน้ำหนักสมาชิก (ตลาดกลาง)</h3>
         <button class="modal-close" onclick="closeMemberWeightSheetModal()">✕</button>
       </div>
       <div class="modal-body">
         <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 14px; font-size: 0.85rem; color: var(--text-secondary);">
-          ℹ️ ข้อมูลรายชื่อและน้ำหนักแยกช่อง <strong>ครั้งที่ 1 – 5+</strong> ดึงจากบิลขายจริงทุกรายการในรอบ <strong id="mws-round-title" style="color: var(--text-accent);">-</strong> (ถ้าเกิน 5 ครั้ง ระบบขยายคอลัมน์ให้อัตโนมัติ และยอดรวมตรงกับรายงานส่งมอบ 100%)
+          <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> ข้อมูลรายชื่อและน้ำหนักแยกช่อง <strong>ครั้งที่ 1 – 5+</strong> ดึงจากบิลขายจริงทุกรายการในรอบ <strong id="mws-round-title" style="color: var(--text-accent);">-</strong> (ถ้าเกิน 5 ครั้ง ระบบขยายคอลัมน์ให้อัตโนมัติ และยอดรวมตรงกับรายงานส่งมอบ 100%)
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px;">
@@ -2021,8 +2035,8 @@
           <div class="form-group mb-0">
             <label class="form-label" for="mws-split-mode">รูปแบบช่องชั่งน้ำหนัก (ครั้งที่ 1, 2, 3...)</label>
             <select id="mws-split-mode" class="form-input" onchange="onMemberSheetSplitModeChange()">
-              <option value="trip">⚖️ แยกตามเที่ยวชั่งจริงทุกเที่ยว (แนะนำ)</option>
-              <option value="bill">🧾 แยกตามบิลที่มาขาย</option>
+              <option value="trip">แยกตามเที่ยวชั่งจริงทุกเที่ยว (แนะนำ)</option>
+              <option value="bill">แยกตามบิลที่มาขาย</option>
             </select>
           </div>
         </div>
@@ -2050,8 +2064,8 @@
       </div>
       <div class="modal-footer" style="justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
         <button class="btn btn-secondary" onclick="closeMemberWeightSheetModal()">ปิด</button>
-        <button class="btn btn-primary" onclick="printMemberWeightSheet()">🖨️ พิมพ์ / บันทึก PDF (A4)</button>
-        <button class="btn btn-gold" onclick="exportMemberWeightSheetExcel()">📥 ดาวน์โหลด Excel (.xlsx)</button>
+        <button class="btn btn-primary" onclick="printMemberWeightSheet()"><svg class="lucide" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect width="12" height="8" x="6" y="14"/></svg> พิมพ์ / บันทึก PDF (A4)</button>
+        <button class="btn btn-gold" onclick="exportMemberWeightSheetExcel()"><svg class="lucide" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg> ดาวน์โหลด Excel (.xlsx)</button>
       </div>
     </div>
   </div>
@@ -2060,7 +2074,7 @@
   <div class="modal-overlay" id="member-sales-modal">
     <div class="modal-content" style="max-width: 800px;">
       <div class="modal-header">
-        <h3>📊 ประวัติการขายยางรายสมาชิก</h3>
+        <h3><svg class="lucide" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg> ประวัติการขายยางรายสมาชิก</h3>
         <button class="modal-close" onclick="closeMemberSalesModal()">✕</button>
       </div>
       <div class="modal-body">
@@ -2092,7 +2106,7 @@
           </div>
         </div>
 
-        <h4 style="font-size: 0.95rem; font-weight: 600; margin-bottom: 12px;">📜 ประวัติการขายยางทั้งหมด</h4>
+        <h4 style="font-size: 0.95rem; font-weight: 600; margin-bottom: 12px;"><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> ประวัติการขายยางทั้งหมด</h4>
         <div class="table-container" style="max-height: 300px; overflow-y: auto;">
           <table class="data-table">
             <thead>
@@ -2111,13 +2125,13 @@
           </table>
         </div>
         <div class="empty-state" id="m-history-empty" style="display:none; padding: 20px;">
-          <div class="empty-icon">📭</div>
+          <div class="empty-icon"><svg class="lucide" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div>
           <p>สมาชิกท่านนี้ยังไม่มีประวัติการขายยาง</p>
         </div>
       </div>
       <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;">
         <div style="display:flex; align-items:center; gap:8px;">
-          <span style="font-size:0.85rem; font-weight:600; color:var(--text-secondary);">📄 รูปแบบพิมพ์:</span>
+          <span style="font-size:0.85rem; font-weight:600; color:var(--text-secondary);"><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> รูปแบบพิมพ์:</span>
           <select id="member-summary-print-format" class="form-input" style="padding:6px 12px; font-size:0.85rem; width:auto;" onchange="onMemberSummaryFormatChange(this.value)">
             <option value="1">1 สำเนาต่อแผ่น (เต็มแผ่น A4)</option>
             <option value="2">2 สำเนาต่อแผ่น (A4 แบ่งครึ่ง)</option>
@@ -2125,7 +2139,7 @@
         </div>
         <div style="display:flex; gap:8px;">
           <button class="btn btn-secondary" onclick="closeMemberSalesModal()">ปิด</button>
-          <button class="btn btn-primary" onclick="printMemberSalesSummary()">🖨️ พิมพ์เอกสารสรุปรายการขาย</button>
+          <button class="btn btn-primary" onclick="printMemberSalesSummary()"><svg class="lucide" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect width="12" height="8" x="6" y="14"/></svg> พิมพ์เอกสารสรุปรายการขาย</button>
         </div>
       </div>
     </div>
@@ -2136,7 +2150,7 @@
     <div class="modal-content" style="max-width: 560px; border-left: 6px solid var(--warning);">
       <div class="modal-header">
         <h3 style="color: var(--warning); display: flex; align-items: center; gap: 8px;">
-          <span>⚠️</span> ตรวจพบข้อสงสัยการคำนวณน้ำหนัก / ราคา
+          <span><svg class="lucide" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span> ตรวจพบข้อสงสัยการคำนวณน้ำหนัก / ราคา
         </h3>
         <button class="modal-close" onclick="closeWeightWarningModal()">✕</button>
       </div>
@@ -2150,13 +2164,13 @@
         </div>
 
         <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.4;">
-          💡 หากกรอกตัวเลขผิด (เช่น ลืมใส่เลข 0 หรือใส่น้ำหนักชั่งรวมผิด) ให้กด <strong>"กลับไปแก้ไขตัวเลข"</strong><br>
+          <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> หากกรอกตัวเลขผิด (เช่น ลืมใส่เลข 0 หรือใส่น้ำหนักชั่งรวมผิด) ให้กด <strong>"กลับไปแก้ไขตัวเลข"</strong><br>
           หากเป็นกรณีพิเศษและต้องการบันทึกตามตัวเลขนี้จริง ให้กด <strong>"ยืนยันว่าถูกต้องแล้ว"</strong>
         </p>
       </div>
       <div class="modal-footer" style="gap: 10px; flex-wrap: wrap;">
         <button class="btn btn-secondary" onclick="closeWeightWarningModal()">✕ กลับไปแก้ไขตัวเลข</button>
-        <button class="btn btn-gold" id="weight-warning-confirm-btn">⚠️ ยืนยันว่าถูกต้องแล้ว</button>
+        <button class="btn btn-gold" id="weight-warning-confirm-btn"><svg class="lucide" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> ยืนยันว่าถูกต้องแล้ว</button>
       </div>
     </div>
   </div>
@@ -2165,30 +2179,30 @@
   <div class="modal-overlay" id="edit-truck-delivery-modal">
     <div class="modal-content" style="max-width: 500px;">
       <div class="modal-header">
-        <h3>🚚 แก้ไขข้อมูลจัดขึ้นรถพ่วง</h3>
+        <h3><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> แก้ไขข้อมูลจัดขึ้นรถพ่วง</h3>
         <button class="modal-close" onclick="closeEditTruckDeliveryModal()">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-group mb-3">
-          <label class="form-label" for="edit-td-number">🚚 รถคันที่ / ทะเบียน</label>
+          <label class="form-label" for="edit-td-number"><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> รถคันที่ / ทะเบียน</label>
           <input type="text" id="edit-td-number" class="form-input" placeholder="เช่น คันที่ 1">
         </div>
         <div class="form-group mb-3">
-          <label class="form-label" for="edit-td-head">🚛 น้ำหนักรวมพ่วงตัวแม่ (กก.)</label>
+          <label class="form-label" for="edit-td-head"><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> น้ำหนักรวมพ่วงตัวแม่ (กก.)</label>
           <input type="number" id="edit-td-head" class="form-input" placeholder="0.00" step="0.01" min="0">
         </div>
         <div class="form-group mb-3">
-          <label class="form-label" for="edit-td-trailer">🚚 น้ำหนักรวมพ่วงตัวลูก (กก.)</label>
+          <label class="form-label" for="edit-td-trailer"><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> น้ำหนักรวมพ่วงตัวลูก (กก.)</label>
           <input type="number" id="edit-td-trailer" class="form-input" placeholder="0.00" step="0.01" min="0">
         </div>
         <div class="form-group mb-3">
-          <label class="form-label" for="edit-td-target">🎯 เป้าหมายน้ำหนักทั้งคัน (กก.)</label>
+          <label class="form-label" for="edit-td-target"><svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg> เป้าหมายน้ำหนักทั้งคัน (กก.)</label>
           <input type="number" id="edit-td-target" class="form-input" placeholder="0.00" step="100" min="0">
         </div>
       </div>
       <div class="modal-footer" style="justify-content: flex-end; gap: 8px;">
         <button class="btn btn-secondary" onclick="closeEditTruckDeliveryModal()">ยกเลิก</button>
-        <button class="btn btn-primary" onclick="saveEditTruckDelivery()">💾 บันทึกแก้ไขข้อมูลรถ</button>
+        <button class="btn btn-primary" onclick="saveEditTruckDelivery()"><svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกแก้ไขข้อมูลรถ</button>
       </div>
     </div>
   </div>
@@ -2197,7 +2211,7 @@
   <div class="modal-overlay" id="truck-members-modal">
     <div class="modal-content" style="max-width: 750px;">
       <div class="modal-header">
-        <h3 id="truck-members-modal-title">🚛 รายการธุรกรรมสมาชิกที่จัดขึ้นรถพ่วง</h3>
+        <h3 id="truck-members-modal-title"><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> รายการธุรกรรมสมาชิกที่จัดขึ้นรถพ่วง</h3>
         <button class="modal-close" onclick="closeTruckMembersModal()">✕</button>
       </div>
       <div class="modal-body" id="truck-members-modal-body" style="max-height: 65vh; overflow-y: auto;">
@@ -2213,7 +2227,7 @@
   <div class="modal-overlay" id="truck-detail-modal">
     <div class="modal-content" style="max-width: 750px;">
       <div class="modal-header">
-        <h3 id="truck-detail-title">🚛 รายละเอียดธุรกรรมในรถ</h3>
+        <h3 id="truck-detail-title"><svg class="lucide" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> รายละเอียดธุรกรรมในรถ</h3>
         <button class="modal-close" onclick="closeTruckDetailModal()">✕</button>
       </div>
       <div class="modal-body" id="truck-detail-body" style="max-height: 70vh; overflow-y: auto;"></div>
@@ -2227,7 +2241,7 @@
   <div class="modal-overlay" id="mp-edit-phone-modal">
     <div class="modal-content" style="max-width: 440px;">
       <div class="modal-header">
-        <h3>✏️ แก้ไขเบอร์โทรศัพท์</h3>
+        <h3><svg class="lucide" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg> แก้ไขเบอร์โทรศัพท์</h3>
         <button class="modal-close" onclick="closeMemberEditPhoneModal()">✕</button>
       </div>
       <div class="modal-body">
@@ -2235,13 +2249,13 @@
           <label class="form-label" for="mp-new-phone">เบอร์โทรศัพท์ใหม่ (10 หลัก)</label>
           <input type="tel" id="mp-new-phone" class="form-input" placeholder="เช่น 0812345678" pattern="[0-9]*" inputmode="numeric">
           <small style="color:var(--text-muted); font-size:0.78rem; display:block; margin-top:4px;">
-            💡 เบอร์โทรศัพท์จะถูกอัปเดตเข้าโปรไฟล์ของคุณโดยอัตโนมัติทันที
+            <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> เบอร์โทรศัพท์จะถูกอัปเดตเข้าโปรไฟล์ของคุณโดยอัตโนมัติทันที
           </small>
         </div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeMemberEditPhoneModal()">ยกเลิก</button>
-        <button class="btn btn-primary" onclick="saveMemberPhone()">💾 บันทึกเบอร์โทรศัพท์</button>
+        <button class="btn btn-primary" onclick="saveMemberPhone()"><svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกเบอร์โทรศัพท์</button>
       </div>
     </div>
   </div>
@@ -2250,12 +2264,12 @@
   <div class="modal-overlay" id="mp-request-bank-modal">
     <div class="modal-content" style="max-width: 480px;">
       <div class="modal-header">
-        <h3>💳 ขอแก้ไขเลขที่บัญชีธนาคาร</h3>
+        <h3><svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> ขอแก้ไขเลขที่บัญชีธนาคาร</h3>
         <button class="modal-close" onclick="closeMemberRequestBankModal()">✕</button>
       </div>
       <div class="modal-body">
         <p style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:16px;">
-          ⚠️ การเปลี่ยนเลขบัญชีมีความสำคัญสูง คำขอจะถูกส่งไปให้ **แอดมินลานยาง** ตรวจสอบและกดอนุมัติก่อนอัปเดตจริงในระบบ
+          <svg class="lucide" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> การเปลี่ยนเลขบัญชีมีความสำคัญสูง คำขอจะถูกส่งไปให้ **แอดมินลานยาง** ตรวจสอบและกดอนุมัติก่อนอัปเดตจริงในระบบ
         </p>
 
         <div class="form-group mb-3">
@@ -2280,7 +2294,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeMemberRequestBankModal()">ยกเลิก</button>
-        <button class="btn btn-gold" onclick="submitBankChangeRequest()">📤 ส่งคำขอแก้ไขเลขบัญชี</button>
+        <button class="btn btn-gold" onclick="submitBankChangeRequest()"><svg class="lucide" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg> ส่งคำขอแก้ไขเลขบัญชี</button>
       </div>
     </div>
   </div>
@@ -2289,7 +2303,7 @@
   <div class="modal-overlay" id="admin-bank-requests-modal">
     <div class="modal-content" style="max-width: 820px;">
       <div class="modal-header">
-        <h3>💳 คำขอแก้ไขเลขที่บัญชีธนาคารของสมาชิก</h3>
+        <h3><svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> คำขอแก้ไขเลขที่บัญชีธนาคารของสมาชิก</h3>
         <button class="modal-close" onclick="closeAdminBankRequestsModal()">✕</button>
       </div>
       <div class="modal-body">
@@ -2298,9 +2312,9 @@
             ตรวจสอบคำขอเปลี่ยนเลขบัญชีจากสมาชิก แล้วกดอนุมัติเพื่ออัปเดตเข้าข้อมูลจริง
           </p>
           <div style="display:flex; gap:6px; background:rgba(0,0,0,0.3); padding:4px; border-radius:var(--radius-md); border:1px solid var(--border);">
-            <button class="btn btn-sm mp-period-btn active" id="abr-filter-pending" onclick="setAdminBankRequestFilter('pending')" style="padding:6px 14px; font-size:0.8rem;">🟡 รออนุมัติ</button>
-            <button class="btn btn-sm mp-period-btn" id="abr-filter-approved" onclick="setAdminBankRequestFilter('approved')" style="padding:6px 14px; font-size:0.8rem;">✅ อนุมัติแล้ว</button>
-            <button class="btn btn-sm mp-period-btn" id="abr-filter-rejected" onclick="setAdminBankRequestFilter('rejected')" style="padding:6px 14px; font-size:0.8rem;">❌ ปฏิเสธแล้ว</button>
+            <button class="btn btn-sm mp-period-btn active" id="abr-filter-pending" onclick="setAdminBankRequestFilter('pending')" style="padding:6px 14px; font-size:0.8rem;"><svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#F59E0B" stroke="none"/></svg> รออนุมัติ</button>
+            <button class="btn btn-sm mp-period-btn" id="abr-filter-approved" onclick="setAdminBankRequestFilter('approved')" style="padding:6px 14px; font-size:0.8rem;"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> อนุมัติแล้ว</button>
+            <button class="btn btn-sm mp-period-btn" id="abr-filter-rejected" onclick="setAdminBankRequestFilter('rejected')" style="padding:6px 14px; font-size:0.8rem;"><svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg> ปฏิเสธแล้ว</button>
           </div>
         </div>
 
@@ -2321,7 +2335,7 @@
           </table>
         </div>
         <div class="empty-state" id="admin-bank-requests-empty" style="display:none; padding:40px 20px;">
-          <div class="empty-icon">📭</div>
+          <div class="empty-icon"><svg class="lucide" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div>
           <p>ไม่มีคำขอแก้ไขเลขบัญชีในหมวดหมู่นี้</p>
         </div>
       </div>
@@ -2335,7 +2349,7 @@
   <div class="modal-overlay" id="mp-change-password-modal">
     <div class="modal-content" style="max-width: 440px;">
       <div class="modal-header">
-        <h3>🔐 เปลี่ยนรหัสผ่านเข้าใช้งาน</h3>
+        <h3><svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> เปลี่ยนรหัสผ่านเข้าใช้งาน</h3>
         <button class="modal-close" onclick="closeMemberChangePasswordModal()">✕</button>
       </div>
       <div class="modal-body">
@@ -2354,7 +2368,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeMemberChangePasswordModal()">ยกเลิก</button>
-        <button class="btn btn-primary" onclick="saveMemberNewPassword()">💾 บันทึกรหัสผ่านใหม่</button>
+        <button class="btn btn-primary" onclick="saveMemberNewPassword()"><svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกรหัสผ่านใหม่</button>
       </div>
     </div>
   </div>
@@ -2363,7 +2377,7 @@
   <div class="modal-overlay" id="admin-reset-member-pwd-modal">
     <div class="modal-content" style="max-width: 480px;">
       <div class="modal-header">
-        <h3>🔑 รีเซ็ตรหัสผ่านสมาชิก</h3>
+        <h3><svg class="lucide" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg> รีเซ็ตรหัสผ่านสมาชิก</h3>
         <button class="modal-close" onclick="closeAdminResetMemberPasswordModal()">✕</button>
       </div>
       <div class="modal-body">
@@ -2376,19 +2390,19 @@
           <label class="form-label">ตัวเลือกการรีเซ็ตรหัสผ่าน</label>
           <div style="display:flex; gap:8px; margin-bottom:12px;">
             <button type="button" class="btn btn-gold btn-sm" onclick="generateRandomPassword6Digits()" style="flex:1;">
-              🎲 สุ่มรหัสผ่าน 6 หลัก
+              <svg class="lucide" viewBox="0 0 24 24"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></svg> สุ่มรหัสผ่าน 6 หลัก
             </button>
           </div>
           <label class="form-label" for="armp-new-pwd">รหัสผ่านใหม่ที่ต้องการกำหนด</label>
           <input type="text" id="armp-new-pwd" class="form-input" placeholder="เช่น 583920 หรือ รหัสผ่านที่สมาชิกขอตั้ง" required>
           <small style="color:var(--text-muted); font-size:0.78rem; display:block; margin-top:4px;">
-            💡 รหัสผ่านใหม่จะถูกเข้ารหัส SHA-256 ก่อนบันทึกลงฐานข้อมูลเพื่อความปลอดภัย
+            <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> รหัสผ่านใหม่จะถูกเข้ารหัส SHA-256 ก่อนบันทึกลงฐานข้อมูลเพื่อความปลอดภัย
           </small>
         </div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeAdminResetMemberPasswordModal()">ยกเลิก</button>
-        <button class="btn btn-warning" onclick="confirmAdminResetMemberPassword()">🔑 บันทึกรีเซ็ตรหัสผ่าน</button>
+        <button class="btn btn-warning" onclick="confirmAdminResetMemberPassword()"><svg class="lucide" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg> บันทึกรีเซ็ตรหัสผ่าน</button>
       </div>
     </div>
   </div>
@@ -2399,7 +2413,7 @@
     <div class="modal-content" style="max-width: 900px; width: 95%;">
       <div class="modal-header" style="border-bottom: 1px solid var(--border); padding-bottom: 14px;">
         <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 1.5rem;">📊</span>
+          <span style="font-size: 1.5rem;"><svg class="lucide" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg></span>
           <div>
             <h3 style="margin: 0; font-size: 1.25rem;">สรุปข้อมูลการรับซื้อประจำฤดูกาล</h3>
             <div style="font-size: 0.85rem; color: var(--gold); font-weight: 600;" id="season-summary-title">ฤดูกาล 2569 (กำลังเปิดใช้งาน)</div>
@@ -2412,19 +2426,19 @@
         <!-- Grand Stats Grid -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px;">
           <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px;">
-            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;">⚖️ น้ำหนักยางรวมทั้งสิ้น</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;"><svg class="lucide" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/></svg> น้ำหนักยางรวมทั้งสิ้น</div>
             <div style="font-size: 1.4rem; font-weight: 800; color: var(--text-primary);" id="season-summary-weight">0.00 <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-muted);">กก.</span></div>
           </div>
           <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px;">
-            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;">💰 ยอดเงินจ่ายสมาชิกรวม</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> ยอดเงินจ่ายสมาชิกรวม</div>
             <div style="font-size: 1.4rem; font-weight: 800; color: var(--gold);" id="season-summary-amount">0.00 <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-muted);">บาท</span></div>
           </div>
           <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px;">
-            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;">🏛️ เงินกองทุนลานสะสม (0.50฿)</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;"><svg class="lucide" viewBox="0 0 24 24"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg> เงินกองทุนลานสะสม (0.50฿)</div>
             <div style="font-size: 1.4rem; font-weight: 800; color: var(--success);" id="season-summary-fee">0.00 <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-muted);">บาท</span></div>
           </div>
           <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px;">
-            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;">📦 จำนวนรอบ / บิลทั้งหมด</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;"><svg class="lucide" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> จำนวนรอบ / บิลทั้งหมด</div>
             <div style="font-size: 1.4rem; font-weight: 800; color: var(--text-primary);" id="season-summary-rounds">0 รอบ <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-muted);">(0 บิล)</span></div>
           </div>
         </div>
@@ -2432,14 +2446,14 @@
         <!-- Table Toolbar -->
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 8px; flex-grow: 1; max-width: 320px;">
-            <input type="text" id="season-summary-search" class="form-input" placeholder="🔍 ค้นหาสมาชิก (รหัส/ชื่อ)" oninput="filterSeasonMemberSummary(this.value)" style="padding: 8px 12px; font-size: 0.85rem;">
+            <input type="text" id="season-summary-search" class="form-input" placeholder="ค้นหาสมาชิก (รหัส/ชื่อ)" oninput="filterSeasonMemberSummary(this.value)" style="padding: 8px 12px; font-size: 0.85rem;">
           </div>
           <div style="display: flex; gap: 8px;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="exportSeasonToExcel()" style="display: flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 0.85rem;">
-              <span>📥</span> ส่งออก Excel
+              <span><svg class="lucide" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></span> ส่งออก Excel
             </button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="printSeasonSummary()" style="display: flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 0.85rem;">
-              <span>🖨️</span> พิมพ์รายงาน
+              <span><svg class="lucide" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect width="12" height="8" x="6" y="14"/></svg></span> พิมพ์รายงาน
             </button>
           </div>
         </div>
@@ -2466,7 +2480,7 @@
       
       <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <button type="button" class="btn btn-danger btn-sm" onclick="confirmCloseSeason()" style="display: flex; align-items: center; gap: 6px;">
-          <span>🔒</span> ปิดฤดูกาลนี้ (สิ้นสุดหน้ายาง)
+          <span><svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> ปิดฤดูกาลนี้ (สิ้นสุดหน้ายาง)
         </button>
         <button type="button" class="btn btn-secondary" onclick="closeSeasonSummaryModal()">
           ปิดหน้าต่าง
@@ -2478,14 +2492,14 @@
     <div class="modal-content" style="max-width: 480px;">
       <div class="modal-header">
         <h3 style="display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.2rem;">
-          <span>🌱</span> เปิดฤดูกาลรับซื้อใหม่
+          <span><svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></span> เปิดฤดูกาลรับซื้อใหม่
         </h3>
         <button type="button" class="modal-close" onclick="closeCreateSeasonModal()">✕</button>
       </div>
       
       <div class="modal-body" style="padding: 20px;">
         <div style="background: rgba(234, 179, 8, 0.1); border-left: 4px solid var(--warning); padding: 10px 14px; border-radius: var(--radius-sm); margin-bottom: 16px; font-size: 0.85rem; color: var(--text-primary);">
-          ⚠️ <strong>คำแนะนำ:</strong> การเปิดฤดูกาลใหม่จะทำการ <span style="color: var(--warning); font-weight: bold;">ปิดสถานะของฤดูกาลเดิม</span> ทันที เพื่อเริ่มต้นบันทึกข้อมูลการรับซื้อของปี/ฤดูกาลใหม่
+          <svg class="lucide" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> <strong>คำแนะนำ:</strong> การเปิดฤดูกาลใหม่จะทำการ <span style="color: var(--warning); font-weight: bold;">ปิดสถานะของฤดูกาลเดิม</span> ทันที เพื่อเริ่มต้นบันทึกข้อมูลการรับซื้อของปี/ฤดูกาลใหม่
         </div>
         
         <div class="form-group mb-2">
@@ -2497,7 +2511,7 @@
       <div class="modal-footer" style="padding: 12px 20px; display: flex; justify-content: flex-end; gap: 10px;">
         <button type="button" class="btn btn-secondary" onclick="closeCreateSeasonModal()">ยกเลิก</button>
         <button type="button" class="btn btn-primary" id="btn-save-season" onclick="saveNewSeason()">
-          ✅ ยืนยันเปิดฤดูกาล
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> ยืนยันเปิดฤดูกาล
         </button>
       </div>
     </div>
@@ -2506,7 +2520,7 @@
 <!-- ===== AUTO-UPDATE FLOATING NOTIFICATION BANNER ===== -->
   <div id="auto-updater-banner" style="display:none; position:fixed; bottom:24px; right:24px; z-index:99999; background:rgba(15, 23, 42, 0.96); border:1px solid rgba(56, 189, 248, 0.4); box-shadow:0 12px 30px rgba(0,0,0,0.6); backdrop-filter:blur(14px); padding:16px 20px; border-radius:14px; max-width:440px; color:#f8fafc; font-family:inherit; animation: slideUpFade 0.3s ease-out;">
     <div style="display:flex; align-items:center; gap:14px;">
-      <div id="updater-icon" style="font-size:1.6rem; flex-shrink:0;">🔔</div>
+      <div id="updater-icon" style="font-size:1.6rem; flex-shrink:0;"><svg class="lucide" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
       <div style="flex-grow:1; min-width:0;">
         <div id="updater-title" style="font-weight:700; font-size:0.95rem; color:#38bdf8; margin-bottom:2px;">พบการอัปเดตใหม่</div>
         <div id="updater-desc" style="font-size:0.82rem; color:#94a3b8; line-height:1.3;">กำลังดาวน์โหลดเวอร์ชันใหม่ในเบื้องหลัง...</div>
@@ -2516,7 +2530,7 @@
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
         <button id="updater-restart-btn" class="btn btn-primary btn-sm" style="display:none; padding:8px 14px; font-size:0.82rem; font-weight:600; white-space:nowrap;" onclick="applyAppUpdate()">
-          🔄 รีสตาร์ทและอัปเดต
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> รีสตาร์ทและอัปเดต
         </button>
         <button class="btn btn-secondary btn-sm btn-icon" style="padding:4px 8px; font-size:0.85rem;" onclick="dismissUpdaterBanner()" title="ปิดการแจ้งเตือน">✕</button>
       </div>
@@ -2544,7 +2558,7 @@
     <div class="modal-content" style="max-width: 480px; width: 95%;">
       <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:12px;">
         <h3 id="product-modal-title" style="margin:0; font-size:1.15rem; display:flex; align-items:center; gap:8px;">
-          ➕ เพิ่มสินค้าใหม่
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg> เพิ่มสินค้าใหม่
         </h3>
         <button type="button" class="modal-close" onclick="closeProductModal()">✕</button>
       </div>
@@ -2568,7 +2582,7 @@
 
         <!-- Profit Preview Banner -->
         <div id="product-profit-preview" style="background: rgba(34, 197, 94, 0.1); border: 1px dashed rgba(34, 197, 94, 0.4); border-radius: var(--radius-sm); padding: 8px 12px; margin-bottom: 14px; font-size: 0.88rem; display: flex; align-items: center; justify-content: space-between;">
-          <span style="color: var(--text-secondary);">💰 กำไรส่วนต่างต่อหน่วย:</span>
+          <span style="color: var(--text-secondary);"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> กำไรส่วนต่างต่อหน่วย:</span>
           <span id="product-profit-text" style="font-weight: 700; color: #22c55e;">+0.00 บาท (+0.0%)</span>
         </div>
 
@@ -2595,15 +2609,15 @@
         <div class="form-group">
           <label class="form-label" for="product-active-select" style="font-weight:600;">สถานะการขาย</label>
           <select id="product-active-select" class="form-select">
-            <option value="1">🟢 เปิดขายปกติ</option>
-            <option value="0">⚪ พักจำหน่าย</option>
+            <option value="1">เปิดขายปกติ</option>
+            <option value="0">พักจำหน่าย</option>
           </select>
         </div>
       </div>
 
       <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px; border-top:1px solid var(--border); padding-top:14px;">
         <button type="button" class="btn btn-secondary" onclick="closeProductModal()">ยกเลิก</button>
-        <button type="button" class="btn btn-primary" onclick="saveProduct()">💾 บันทึกสินค้า</button>
+        <button type="button" class="btn btn-primary" onclick="saveProduct()"><svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกสินค้า</button>
       </div>
     </div>
   </div>
@@ -2615,10 +2629,10 @@
       <!-- Top Icon (Pulse & Spin during sync / Green Check on complete) -->
       <div id="sync-modal-icon-container" style="margin-bottom: 18px; display: flex; justify-content: center;">
         <div id="sync-modal-spinner" style="display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 50%; background: rgba(59, 130, 246, 0.15); border: 2px solid rgba(59, 130, 246, 0.4); font-size: 2.2rem; color: #60a5fa; animation: syncPulse 2s infinite ease-in-out;">
-          <span style="display: inline-block; animation: spin 2.5s infinite linear;">🔄</span>
+          <span style="display: inline-block; animation: spin 2.5s infinite linear;"><svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></span>
         </div>
         <div id="sync-modal-success-icon" style="display: none; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 50%; background: rgba(16, 185, 129, 0.15); border: 2px solid rgba(16, 185, 129, 0.5); font-size: 2.4rem; color: #10b981;">
-          ✅
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
         </div>
       </div>
 
