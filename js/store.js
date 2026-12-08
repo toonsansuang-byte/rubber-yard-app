@@ -254,7 +254,7 @@
       const priceText = typeof formatNumber === 'function' ? formatNumber(p.price) : Number(p.price || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 });
       
       const stockBadge = isOutOfStock
-        ? `<span class="badge badge-danger" style="font-size:0.75rem; padding:2px 8px; white-space:nowrap;">❌ สินค้าหมด</span>`
+        ? `<span class="badge badge-danger" style="font-size:0.75rem; padding:2px 8px; white-space:nowrap;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg> สินค้าหมด</span>`
         : `<span class="badge badge-green" style="font-size:0.75rem; padding:2px 8px; white-space:nowrap;">คงเหลือ ${formatStock(stock)} ${unit}</span>`;
 
       return `
@@ -275,7 +275,7 @@
               </div>
             </div>
             <button type="button" class="btn btn-sm btn-primary" style="padding: 4px 10px; font-size: 0.8rem; border-radius: 6px;" onclick="event.stopPropagation(); addToPosCart('${p.id}')">
-              ➕ ใส่ตะกร้า
+              ${window.uiIcon('plus', 'lucide-sm')} ใส่ตะกร้า
             </button>
           </div>
         </div>
@@ -316,14 +316,14 @@
     if (existing) {
       if (existing.quantity >= stock && stock > 0) {
         if (typeof showToast === 'function') {
-          showToast(`⚠️ สินค้า "${prod.name}" ในสต๊อกคงเหลือเพียง ${formatStock(stock)} ${prod.unit || 'ชิ้น'}`, 'warning');
+          showToast(`สินค้า "${prod.name}" ในสต๊อกคงเหลือเพียง ${formatStock(stock)} ${prod.unit || 'ชิ้น'}`, 'warning');
         }
       }
       existing.quantity += 1;
     } else {
       if (stock <= 0) {
         if (typeof showToast === 'function') {
-          showToast(`⚠️ สินค้า "${prod.name}" สินค้าในสต๊อกหมด (0)`, 'warning');
+          showToast(`สินค้า "${prod.name}" สินค้าในสต๊อกหมด (0)`, 'warning');
         }
       }
       window.posCart.push({
@@ -352,7 +352,7 @@
 
     if (delta > 0 && newQty > item.stock_quantity && item.stock_quantity > 0) {
       if (typeof showToast === 'function') {
-        showToast(`⚠️ สต๊อกคงเหลือเพียง ${formatStock(item.stock_quantity)} ${item.unit}`, 'warning');
+        showToast(`สต๊อกคงเหลือเพียง ${formatStock(item.stock_quantity)} ${item.unit}`, 'warning');
       }
     }
 
@@ -444,7 +444,7 @@
             <span style="font-size: 0.7rem; color: var(--text-muted);">บาท</span>
           </div>
           <button type="button" onclick="removeFromPosCart('${item.product_id}')" style="background: transparent; border: none; color: var(--danger); cursor: pointer; padding: 4px; font-size: 0.85rem;" title="ลบรายการนี้">
-            🗑️
+            ${window.uiIcon('trash', 'lucide-sm')}
           </button>
         </div>
       `;
@@ -603,7 +603,7 @@
     if (customBox) customBox.style.display = 'none';
     if (badgeEl) {
       badgeEl.className = 'badge badge-green';
-      badgeEl.innerText = '🟢 สมาชิกสวนยาง';
+      badgeEl.innerText = 'สมาชิกสวนยาง';
     }
   }
 
@@ -659,7 +659,7 @@
         changeBanner.style.background = 'rgba(34, 197, 94, 0.1)';
       }
     } else {
-      changeAmountEl.innerText = `⚠️ ขาดอีก ${changeStr} บาท`;
+      changeAmountEl.innerText = `ขาดอีก ${changeStr} บาท`;
       changeAmountEl.style.color = '#ef4444';
       if (changeBanner) {
         changeBanner.style.borderColor = 'rgba(239, 68, 68, 0.4)';
@@ -881,7 +881,7 @@
       };
 
       if (typeof showToast === 'function') {
-        showToast(`✅ บันทึกการขายสำเร็จ! เลขที่ ${receiptNo}`, 'success');
+        showToast(`บันทึกการขายสำเร็จ! เลขที่ ${receiptNo}`, 'success');
       }
 
       // Open store receipt modal for dual-copy printing
@@ -997,7 +997,7 @@
           </tbody>
           <tfoot>
             <tr style="border-top:1.5px solid #000; font-weight:bold;">
-              <td colspan="4" style="border:1px solid #000; padding:3px 6px; text-align:right; font-size:12.5px;">💰 รวมเป็นเงินทั้งสิ้น:</td>
+              <td colspan="4" style="border:1px solid #000; padding:3px 6px; text-align:right; font-size:12.5px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> รวมเป็นเงินทั้งสิ้น:</td>
               <td style="border:1px solid #000; padding:3px 6px; text-align:right; font-size:13.5px; font-weight:900;">${totalAmtText} ฿</td>
             </tr>
             <tr>
@@ -1038,7 +1038,7 @@
 
     const copy1 = buildStoreReceiptCopyHTML(tx, plantName);
     const copy2 = buildStoreReceiptCopyHTML(tx, plantName);
-    const cutLine = `<div class="receipt-cut-line" style="text-align:center; font-size:11px; margin:4px 0; color:#222; font-weight:bold;">✂️ ----------------------------------------------------------------------------------------------------</div>`;
+    const cutLine = `<div class="receipt-cut-line" style="text-align:center; font-size:11px; margin:4px 0; color:#222; font-weight:bold;">----------------------------------------------------------------------------------------------------</div>`;
 
     content.innerHTML = `
       ${copy1}
@@ -1124,7 +1124,7 @@
       <body>
         <div class="page-container">
           ${copy1}
-          <div class="receipt-cut-line">✂️ ----------------------------------------------------------------------------------------------------</div>
+          <div class="receipt-cut-line">----------------------------------------------------------------------------------------------------</div>
           ${copy2}
         </div>
       </body>
@@ -1409,10 +1409,10 @@
           <td style="font-size: 0.82rem; color: var(--text-muted);">${escapeHTML(tx.created_by_name || '-')}</td>
           <td style="text-align: center; white-space: nowrap;">
             <button type="button" class="btn btn-secondary btn-sm btn-icon" onclick="viewStoreReceiptFromHistory('${tx.id}')" title="ใบเสร็จ" style="margin-right: 4px;">
-              🧾
+              ${window.uiIcon('receipt', 'lucide-sm')}
             </button>
             <button type="button" class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteStoreSale('${tx.id}')" title="ลบบิลขาย">
-              🗑️
+              ${window.uiIcon('trash', 'lucide-sm')}
             </button>
           </td>
         </tr>
@@ -1433,9 +1433,9 @@
     const btn = document.getElementById('confirm-action-btn');
     if (btn) {
       if (cb && cb.checked) {
-        btn.innerHTML = '🗑️ ยืนยันการลบและคืนสต็อก';
+        btn.innerHTML = `${window.uiIcon('trash', 'lucide-sm')} ยืนยันการลบและคืนสต็อก`;
       } else {
-        btn.innerHTML = '🗑️ ยืนยันการลบ (ไม่คืนสต็อก)';
+        btn.innerHTML = `${window.uiIcon('trash', 'lucide-sm')} ยืนยันการลบ (ไม่คืนสต็อก)`;
       }
     }
   };
@@ -1460,12 +1460,12 @@
     const confirmActionBtn = document.getElementById('confirm-action-btn');
 
     const msgHtml = `
-      <span class="confirm-icon" style="color:var(--danger, #ef4444);">🗑️</span>
+      <span class="confirm-icon" style="color:var(--danger, #ef4444);"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></span>
       <strong style="font-size:1.05rem;">ต้องการลบบิลขายเลขที่ ${escapeHTML(receiptNo)} ใช่หรือไม่?</strong><br><br>
       <div style="text-align:left; background:var(--bg-input, #f3f4f6); padding:10px 14px; border-radius:8px; font-size:0.85rem; line-height:1.6; margin-bottom:10px;">
-        <div>👤 <strong>ลูกค้า:</strong> ${escapeHTML(custName)}</div>
-        <div>💰 <strong>ยอดเงิน:</strong> <span style="color:var(--gold, #d97706); font-weight:700;">${totalAmt} ฿</span></div>
-        <div>📦 <strong>สินค้า:</strong> ${itemsCount} รายการ</div>
+        <div><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> <strong>ลูกค้า:</strong> ${escapeHTML(custName)}</div>
+        <div><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> <strong>ยอดเงิน:</strong> <span style="color:var(--gold, #d97706); font-weight:700;">${totalAmt} ฿</span></div>
+        <div><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> <strong>สินค้า:</strong> ${itemsCount} รายการ</div>
       </div>
       <div style="text-align:left; background:rgba(59, 130, 246, 0.08); border:1px solid rgba(59, 130, 246, 0.25); border-radius:8px; padding:10px 14px; margin-bottom:10px;">
         <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:0.88rem; font-weight:600; color:var(--text, #1f2937); margin:0;">
@@ -1478,12 +1478,12 @@
           </div>
         </label>
       </div>
-      <span style="font-size:0.82rem; color:var(--danger, #ef4444);">⚠️ เมื่อลบแล้ว ประวัติการขายบิลนี้จะถูกลบออกจากระบบทันที</span>
+      <span style="font-size:0.82rem; color:var(--danger, #ef4444);"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> เมื่อลบแล้ว ประวัติการขายบิลนี้จะถูกลบออกจากระบบทันที</span>
     `;
 
     if (confirmModal && confirmMessage && confirmActionBtn) {
       confirmMessage.innerHTML = msgHtml;
-      confirmActionBtn.innerHTML = '🗑️ ยืนยันการลบและคืนสต็อก';
+      confirmActionBtn.innerHTML = `${window.uiIcon('trash', 'lucide-sm')} ยืนยันการลบและคืนสต็อก`;
       confirmActionBtn.className = 'btn btn-danger';
       confirmActionBtn.onclick = () => {
         const cb = document.getElementById('confirm-restore-stock-checkbox');
@@ -1622,9 +1622,9 @@
 
       if (typeof showToast === 'function') {
         if (restoreStock) {
-          showToast(`🗑️ ลบบิลขายเลขที่ ${tx.receipt_no || ''} และคืนสต็อกสินค้าเรียบร้อยแล้ว!`, 'success');
+          showToast(`ลบบิลขายเลขที่ ${tx.receipt_no || ''} และคืนสต็อกสินค้าเรียบร้อยแล้ว!`, 'success');
         } else {
-          showToast(`🗑️ ลบบิลขายเลขที่ ${tx.receipt_no || ''} เรียบร้อยแล้ว (สต็อกคงเดิม)`, 'info');
+          showToast(`ลบบิลขายเลขที่ ${tx.receipt_no || ''} เรียบร้อยแล้ว (สต็อกคงเดิม)`, 'info');
         }
       }
 
@@ -1678,7 +1678,7 @@
       previewEl.style.borderColor = 'rgba(255, 255, 255, 0.2)';
       previewEl.style.background = 'rgba(255, 255, 255, 0.05)';
     } else {
-      textEl.innerText = `⚠️ ขาดทุน ${(typeof formatNumber === 'function' ? formatNumber(Math.abs(profit)) : Math.abs(profit).toFixed(2))} บาท / ${escapeHTML(unit)}`;
+      textEl.innerText = `ขาดทุน ${(typeof formatNumber === 'function' ? formatNumber(Math.abs(profit)) : Math.abs(profit).toFixed(2))} บาท / ${escapeHTML(unit)}`;
       textEl.style.color = '#ef4444';
       previewEl.style.borderColor = 'rgba(239, 68, 68, 0.4)';
       previewEl.style.background = 'rgba(239, 68, 68, 0.1)';
@@ -1735,8 +1735,8 @@
     tableBody.innerHTML = products.map((p, idx) => {
       const isActive = (p.is_active === 1 || p.is_active === true);
       const statusBadge = isActive
-        ? `<span class="badge badge-green" style="cursor:pointer; white-space:nowrap; display:inline-block; padding:4px 10px; font-size:0.8rem;" onclick="toggleProductStatus('${p.id}')" title="คลิกเพื่อสลับสถานะ">🟢 พร้อมขาย</span>`
-        : `<span class="badge badge-gray" style="cursor:pointer; white-space:nowrap; display:inline-block; padding:4px 10px; font-size:0.8rem;" onclick="toggleProductStatus('${p.id}')" title="คลิกเพื่อสลับสถานะ">⚪ พักจำหน่าย</span>`;
+        ? `<span class="badge badge-green" style="cursor:pointer; white-space:nowrap; display:inline-block; padding:4px 10px; font-size:0.8rem;" onclick="toggleProductStatus('${p.id}')" title="คลิกเพื่อสลับสถานะ"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#10B981" stroke="none"/></svg> พร้อมขาย</span>`
+        : `<span class="badge badge-gray" style="cursor:pointer; white-space:nowrap; display:inline-block; padding:4px 10px; font-size:0.8rem;" onclick="toggleProductStatus('${p.id}')" title="คลิกเพื่อสลับสถานะ"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#94A3B8" stroke="none"/></svg> พักจำหน่าย</span>`;
 
       const unitText = p.unit || 'ชิ้น';
       const cost = parseFloat(p.cost_price || 0);
@@ -1774,10 +1774,10 @@
           </td>
           <td style="text-align: center; white-space: nowrap;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="openProductModal('${p.id}')" style="padding: 4px 10px; font-size: 0.82rem; margin-right: 4px;">
-              ✏️ แก้ไข
+              ${window.uiIcon('edit', 'lucide-sm')} แก้ไข
             </button>
             <button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteProduct('${p.id}')" style="padding: 4px 10px; font-size: 0.82rem;">
-              🗑️ ลบ
+              ${window.uiIcon('trash', 'lucide-sm')} ลบ
             </button>
           </td>
         </tr>
@@ -1799,7 +1799,7 @@
     if (!modal) return;
 
     if (editingProductId) {
-      if (titleEl) titleEl.innerText = '✏️ แก้ไขข้อมูลสินค้า';
+      if (titleEl) titleEl.innerText = 'แก้ไขข้อมูลสินค้า';
       const prod = (window.currentStoreProducts || []).find(p => String(p.id) === editingProductId);
       if (prod) {
         if (nameInput) nameInput.value = prod.name || '';
@@ -1810,7 +1810,7 @@
         if (activeSelect) activeSelect.value = (prod.is_active === 1 || prod.is_active === true) ? '1' : '0';
       }
     } else {
-      if (titleEl) titleEl.innerText = '➕ เพิ่มสินค้าใหม่';
+      if (titleEl) titleEl.innerText = 'เพิ่มสินค้าใหม่';
       if (nameInput) nameInput.value = '';
       if (costInput) costInput.value = '';
       if (priceInput) priceInput.value = '';
@@ -1993,7 +1993,7 @@
 
     if (confirmModal && confirmMessage && confirmActionBtn) {
       confirmMessage.innerHTML = `
-        <span class="confirm-icon">⚠️</span>
+        <span class="confirm-icon"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
         ต้องการลบสินค้า <strong>${escapeHTML(prodName)}</strong> ใช่หรือไม่?<br>
         <span style="font-size:0.85rem;color:var(--text-muted);">การลบจะไม่สามารถกู้คืนข้อมูลได้</span>
       `;

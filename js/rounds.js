@@ -99,13 +99,22 @@ function updateRoundBanner() {
   if (currentRound) {
     titleEl.textContent = `${currentRound.title} (เริ่มเมื่อ ${formatDateTime(currentRound.start_date)})`;
     actionsEl.innerHTML = `
-      <button class="btn btn-secondary btn-sm" onclick="navigateTo('rounds')">🔍 ดูรายละเอียดรอบ</button>
-      <button class="btn btn-danger btn-sm" onclick="confirmCloseRound('${currentRound.id}')">🔒 ปิดรอบนี้</button>
+      <button class="btn btn-secondary btn-sm" onclick="navigateTo('rounds')">
+        <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+        ดูรายละเอียดรอบ
+      </button>
+      <button class="btn btn-danger btn-sm" onclick="confirmCloseRound('${currentRound.id}')">
+        <svg class="lucide lucide-sm" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        ปิดรอบนี้
+      </button>
     `;
   } else {
     titleEl.textContent = 'ยังไม่มีรอบการรับซื้อเปิดอยู่';
     actionsEl.innerHTML = `
-      <button class="btn btn-gold btn-sm" onclick="openStartRoundModal()">▶️ เริ่มรอบใหม่</button>
+      <button class="btn btn-secondary btn-sm" onclick="openStartRoundModal()">
+        <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+        เริ่มรอบใหม่
+      </button>
     `;
   }
 }
@@ -236,7 +245,7 @@ async function saveStartNewRound() {
 function confirmCloseRound(roundId) {
   const modal = document.getElementById('confirm-modal');
   document.getElementById('confirm-message').innerHTML = `
-    <span class="confirm-icon">🔒</span>
+    <span class="confirm-icon"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
     คุณต้องการ <strong>ปิดรอบการรับซื้อ</strong> นี้ใช่หรือไม่?<br>
     <small style="color:var(--text-muted);">เมื่อปิดรอบแล้ว ธุรกรรมใหม่หลังจากนี้จะต้องสร้างในรอบถัดไป</small>
   `;
@@ -361,13 +370,13 @@ async function renderRounds() {
         discrepancyBadge = '<span class="badge" style="background:rgba(255,255,255,0.08); font-size:0.85rem;">ยังไม่มีรายการ</span>';
         discrepancyText = 'ยังไม่มีข้อมูลการรับซื้อหรือจัดขึ้นรถ';
       } else if (Math.abs(discrepancy) < 0.01) {
-        discrepancyBadge = '<span class="badge badge-green" style="font-size:0.85rem; padding:4px 12px;">🟢 ยอดตรงกัน 100%</span>';
+        discrepancyBadge = '<span class="badge badge-green" style="font-size:0.85rem; padding:4px 12px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#10B981" stroke="none"/></svg> ยอดตรงกัน 100%</span>';
         discrepancyText = 'ยอดรับซื้อรวมเท่ากับยอดจัดขึ้นรถพอดี';
       } else if (discrepancy > 0) {
-        discrepancyBadge = '<span class="badge badge-warning" style="font-size:0.85rem; padding:4px 12px;">🟡 ยอดรับซื้อมากกว่าขึ้นรถ</span>';
+        discrepancyBadge = '<span class="badge badge-warning" style="font-size:0.85rem; padding:4px 12px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#F59E0B" stroke="none"/></svg> ยอดรับซื้อมากกว่าขึ้นรถ</span>';
         discrepancyText = `ยางรับซื้อคงเหลือในลานยังไม่ได้ขึ้นรถ <strong>${formatNumber(discrepancy)} กก.</strong>`;
       } else {
-        discrepancyBadge = '<span class="badge badge-info" style="font-size:0.85rem; padding:4px 12px;">🔵 ยอดขึ้นรถมากกว่ารับซื้อ</span>';
+        discrepancyBadge = '<span class="badge badge-info" style="font-size:0.85rem; padding:4px 12px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#3B82F6" stroke="none"/></svg> ยอดขึ้นรถมากกว่ารับซื้อ</span>';
         discrepancyText = `น้ำหนักขึ้นรถพ่วงเกินยอดรับซื้อ <strong>${formatNumber(Math.abs(discrepancy))} กก.</strong>`;
       }
 
@@ -381,10 +390,10 @@ async function renderRounds() {
               <thead>
                 <tr>
                   <th>รถคันที่ / ทะเบียน</th>
-                  <th>🚛 พ่วงตัวแม่ (กก.)</th>
-                  <th>🚚 พ่วงตัวลูก (กก.)</th>
-                  <th>📊 รวมทั้งคัน (กก.)</th>
-                  <th>🎯 เป้าหมายคันนี้</th>
+                  <th><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> พ่วงตัวแม่ (กก.)</th>
+                  <th><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> พ่วงตัวลูก (กก.)</th>
+                  <th><svg class="lucide lucide-sm" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg> รวมทั้งคัน (กก.)</th>
+                  <th><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg> เป้าหมายคันนี้</th>
                   <th>จัดการ</th>
                 </tr>
               </thead>
@@ -399,14 +408,14 @@ async function renderRounds() {
                   }
                   return `
                     <tr>
-                      <td><strong style="color:var(--gold); font-size:0.95rem;">🚛 ${t.truck_number}</strong></td>
+                      <td><strong style="color:var(--gold); font-size:0.95rem;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> ${t.truck_number}</strong></td>
                       <td>${formatNumber(t.head_weight || 0)} กก.</td>
                       <td>${formatNumber(t.trailer_weight || 0)} กก.</td>
                       <td style="font-weight:700; color:var(--green);">${formatNumber(t.total_weight || 0)} กก.</td>
                       <td>${targetText}</td>
                       <td>
-                        <button class="btn btn-secondary btn-sm" onclick="openEditTruckDeliveryModal('${t.id}', '${t.truck_number}', ${t.head_weight || 0}, ${t.trailer_weight || 0}, ${t.target_weight || 0})" style="font-size:0.75rem; padding:3px 8px;">✏️ แก้ไข</button>
-                        <button class="btn btn-danger btn-sm" onclick="confirmDeleteTruckDelivery('${t.id}', '${t.truck_number}')" style="font-size:0.75rem; padding:3px 8px; margin-left:4px;">🗑️ ลบ</button>
+                        <button class="btn btn-secondary btn-sm" onclick="openEditTruckDeliveryModal('${t.id}', '${t.truck_number}', ${t.head_weight || 0}, ${t.trailer_weight || 0}, ${t.target_weight || 0})" style="font-size:0.75rem; padding:3px 8px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg> แก้ไข</button>
+                        <button class="btn btn-danger btn-sm" onclick="confirmDeleteTruckDelivery('${t.id}', '${t.truck_number}')" style="font-size:0.75rem; padding:3px 8px; margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> ลบ</button>
                       </td>
                     </tr>
                   `;
@@ -420,7 +429,7 @@ async function renderRounds() {
       const reconciliationHtml = `
         <div style="margin-top:20px; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:var(--radius-md); padding:16px 18px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
-            <h5 style="font-size:1.05rem; margin:0; color:var(--text-accent);">🚚 สรุปยอดจัดขึ้นรถพ่วง & ตรวจสอบผลต่างยาง (ประจำรอบ)</h5>
+            <h5 style="font-size:1.05rem; margin:0; color:var(--text-accent);"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> สรุปยอดจัดขึ้นรถพ่วง & ตรวจสอบผลต่างยาง (ประจำรอบ)</h5>
             ${discrepancyBadge}
           </div>
           <div style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:12px;">
@@ -429,17 +438,17 @@ async function renderRounds() {
 
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; font-size:0.85rem; margin-top:10px; margin-bottom:14px;">
             <div style="background:rgba(255,255,255,0.02); padding:10px; border-radius:var(--radius-sm);">
-              <span style="color:var(--text-muted); display:block; font-size:0.75rem;">📦 ยอดรับซื้อรวมจากสมาชิก</span>
+              <span style="color:var(--text-muted); display:block; font-size:0.75rem;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> ยอดรับซื้อรวมจากสมาชิก</span>
               <strong style="font-size:1.1rem; color:var(--text-primary);">${formatNumber(totalPurchasedWeight)} กก.</strong>
               <div style="font-size:0.75rem; color:var(--gold);">${formatNumber(totalPurchasedAmount)} บาท</div>
             </div>
             <div style="background:rgba(16,185,129,0.05); border:1px solid rgba(16,185,129,0.2); padding:10px; border-radius:var(--radius-sm);">
-              <span style="color:var(--green); display:block; font-size:0.75rem;">🚚 ยอดรวมจัดขึ้นรถพ่วงทุกคัน</span>
+              <span style="color:var(--green); display:block; font-size:0.75rem;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> ยอดรวมจัดขึ้นรถพ่วงทุกคัน</span>
               <strong style="font-size:1.1rem; color:var(--green);">${formatNumber(sumTotalTruckWeight)} กก.</strong>
               <div style="font-size:0.75rem; color:var(--text-muted);">ตัวแม่: ${formatNumber(sumHeadWeight)} | ตัวลูก: ${formatNumber(sumTrailerWeight)}</div>
             </div>
             <div style="background:${discrepancy > 0 ? 'rgba(245,158,11,0.08)' : (discrepancy < 0 ? 'rgba(56,189,248,0.08)' : 'rgba(255,255,255,0.02)')}; border:1px solid ${discrepancy > 0 ? 'rgba(245,158,11,0.3)' : (discrepancy < 0 ? 'rgba(56,189,248,0.3)' : 'var(--border)')}; padding:10px; border-radius:var(--radius-sm);">
-              <span style="color:${discrepancy !== 0 ? 'var(--text-accent)' : 'var(--text-muted)'}; display:block; font-size:0.75rem;">⚖️ ผลต่าง (ขาด/เกิน)</span>
+              <span style="color:${discrepancy !== 0 ? 'var(--text-accent)' : 'var(--text-muted)'}; display:block; font-size:0.75rem;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/></svg> ผลต่าง (ขาด/เกิน)</span>
               <strong style="font-size:1.1rem; color:${discrepancy > 0 ? 'var(--warning)' : (discrepancy < 0 ? 'var(--text-accent)' : 'var(--green)')};">${formatNumber(Math.abs(discrepancy))} กก.</strong>
               <div style="font-size:0.75rem; color:var(--text-muted);">${discrepancy > 0 ? 'ยางรับซื้อยังไม่ออก' : (discrepancy < 0 ? 'ยางออกเกินรับซื้อ' : 'ตรงกัน 100%')}</div>
             </div>
@@ -458,10 +467,10 @@ async function renderRounds() {
             </p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-secondary btn-sm" onclick="showRoundReport('${currentRound.id}')">📊 ดูเอกสารสรุปรอบนี้</button>
-            <button class="btn btn-gold btn-sm" onclick="openMarketDeliveryModal('${currentRound.id}')" title="สร้างรายงานแจ้งน้ำหนักส่งมอบยาง (ตลาดกลาง)">📋 แจ้งน้ำหนักส่งมอบยาง</button>
-            <button class="btn btn-secondary btn-sm" onclick="openMemberWeightSheetModal('${currentRound.id}')" title="สร้างใบจดน้ำหนักสมาชิก แยกครั้งที่ 1-5 (ตลาดกลาง)">📝 ใบจดน้ำหนักสมาชิก</button>
-            <button class="btn btn-danger btn-sm" onclick="confirmCloseRound('${currentRound.id}')">🔒 ปิดรอบนี้</button>
+            <button class="btn btn-secondary btn-sm" onclick="showRoundReport('${currentRound.id}')"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg> ดูเอกสารสรุปรอบนี้</button>
+            <button class="btn btn-gold btn-sm" onclick="openMarketDeliveryModal('${currentRound.id}')" title="สร้างรายงานแจ้งน้ำหนักส่งมอบยาง (ตลาดกลาง)"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> แจ้งน้ำหนักส่งมอบยาง</button>
+            <button class="btn btn-secondary btn-sm" onclick="openMemberWeightSheetModal('${currentRound.id}')" title="สร้างใบจดน้ำหนักสมาชิก แยกครั้งที่ 1-5 (ตลาดกลาง)"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> ใบจดน้ำหนักสมาชิก</button>
+            <button class="btn btn-danger btn-sm" onclick="confirmCloseRound('${currentRound.id}')"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> ปิดรอบนี้</button>
           </div>
         </div>
         <div class="stats-grid" style="margin-top:16px; margin-bottom:0;">
@@ -487,7 +496,7 @@ async function renderRounds() {
     } else {
       activeDetailEl.innerHTML = `
         <div class="empty-state" style="padding:20px;">
-          <div class="empty-icon">⏸️</div>
+          <div class="empty-icon"></div>
           <p>ยังไม่มีรอบการรับซื้อที่เปิดอยู่ กดปุ่ม "เริ่มรอบใหม่" เพื่อเปิดรอบ</p>
         </div>
       `;
@@ -557,28 +566,28 @@ async function renderRounds() {
           <td><strong>${r.title}</strong></td>
           <td>
             ${r.status === 'open' 
-              ? '<span class="badge badge-green">▶️ เปิดรับซื้ออยู่</span>' 
-              : '<span class="badge" style="background:rgba(148,163,184,0.2);color:#cbd5e1;">🔒 ปิดรอบแล้ว</span>'}
+              ? '<span class="badge badge-green"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg> เปิดรับซื้ออยู่</span>' 
+              : '<span class="badge" style="background:rgba(148,163,184,0.2);color:#cbd5e1;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> ปิดรอบแล้ว</span>'}
           </td>
           <td>${formatDateTime(r.start_date)}</td>
           <td>${r.end_date ? formatDateTime(r.end_date) : '-'}</td>
           <td>${r.closed_by_name || '-'}</td>
           <td>
             <button class="btn btn-secondary btn-sm" onclick="showRoundReport('${r.id}')" title="ดูสรุปรอบ">
-              📄 สรุปรอบ
+              ${window.uiIcon('fileText', 'lucide-sm')} สรุปรอบ
             </button>
           </td>
           <td>
             <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
-              <button class="btn btn-secondary btn-sm" onclick="openMarketDeliveryModal('${r.id}')" title="รายงานแจ้งน้ำหนักส่งมอบยาง (ตลาดกลาง)">📋 แจ้งน้ำหนัก</button>
-              <button class="btn btn-secondary btn-sm" onclick="openMemberWeightSheetModal('${r.id}')" title="ใบจดน้ำหนักสมาชิก แยกครั้งที่ 1-5 (ตลาดกลาง)">📝 จดน้ำหนัก</button>
-              <button class="btn btn-gold btn-sm" onclick="exportRoundToExcel('${r.id}')" title="ดาวน์โหลด Excel สำหรับธนาคาร">📊 Excel</button>
-              <button class="btn btn-primary btn-sm" onclick="printRoundReport('${r.id}')" title="พิมพ์ A4 / บันทึก PDF สำหรับธนาคาร">🖨️ PDF/พิมพ์</button>
+              <button class="btn btn-secondary btn-sm" onclick="openMarketDeliveryModal('${r.id}')" title="รายงานแจ้งน้ำหนักส่งมอบยาง (ตลาดกลาง)"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> แจ้งน้ำหนัก</button>
+              <button class="btn btn-secondary btn-sm" onclick="openMemberWeightSheetModal('${r.id}')" title="ใบจดน้ำหนักสมาชิก แยกครั้งที่ 1-5 (ตลาดกลาง)"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> จดน้ำหนัก</button>
+              <button class="btn btn-gold btn-sm" onclick="exportRoundToExcel('${r.id}')" title="ดาวน์โหลด Excel สำหรับธนาคาร"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg> Excel</button>
+              <button class="btn btn-primary btn-sm" onclick="printRoundReport('${r.id}')" title="พิมพ์ A4 / บันทึก PDF สำหรับธนาคาร"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect width="12" height="8" x="6" y="14"/></svg> PDF/พิมพ์</button>
               ${r.status === 'open' 
-                ? `<button class="btn btn-danger btn-sm" onclick="confirmCloseRound('${r.id}')" style="margin-left:4px;">🔒 ปิดรอบ</button>` 
+                ? `<button class="btn btn-danger btn-sm" onclick="confirmCloseRound('${r.id}')" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> ปิดรอบ</button>` 
                 : ''}
               ${currentUser?.role === 'admin' 
-                ? `<button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteRound('${r.id}')" title="ลบรอบนี้" style="margin-left:4px;">🗑️</button>` 
+                ? `<button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteRound('${r.id}')" title="ลบรอบนี้" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>` 
                 : ''}
             </div>
           </td>
@@ -768,7 +777,7 @@ function renderRoundReportContent(round, transactions, format) {
                 <tr>
                   <td style="text-align:center; font-weight:bold; color:#0f172a; background:#f8fafc;">${seq}</td>
                   <td style="text-align:center;"><strong>${escapeHTML(t.member_code)}</strong></td>
-                  <td>${escapeHTML(t.member_name)} ${t.rubber_type === 'overnight' ? '<span style="font-size:10px; background:#dbeafe; color:#1d4ed8; padding:2px 6px; border-radius:4px; margin-left:4px; font-weight:600;">🌙 ยางพักคืน</span>' : ''}</td>
+                  <td>${escapeHTML(t.member_name)} ${t.rubber_type === 'overnight' ? '<span style="font-size:10px; background:#dbeafe; color:#1d4ed8; padding:2px 6px; border-radius:4px; margin-left:4px; font-weight:600;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg> ยางพักคืน</span>' : ''}</td>
                   <td style="text-align:right; font-weight:600;">${formatNumber(wt)}</td>
                   <td style="text-align:right;">${formatNumber(auctionRate)}</td>
                   <td style="text-align:right; font-weight:600;">${formatNumber(grossAmt)}</td>
@@ -840,15 +849,15 @@ function renderRoundReportContent(round, transactions, format) {
   const singleReportHtml = `
     <div class="no-print" style="display:flex; justify-content:center; gap:10px; margin-bottom:16px;">
       <button class="btn btn-sm ${currentReportView === 'queue' ? 'btn-primary' : 'btn-secondary'}" onclick="switchRoundReportView('queue')" style="${currentReportView === 'queue' ? 'font-weight:bold; box-shadow: 0 0 8px rgba(16,185,129,0.3);' : ''}">
-        🚚 เรียงตามลำดับคิวชั่ง (${sortedTxs.length} คิว)
+        เรียงตามลำดับคิวชั่ง (${sortedTxs.length} คิว)
       </button>
       <button class="btn btn-sm ${currentReportView === 'member' ? 'btn-primary' : 'btn-secondary'}" onclick="switchRoundReportView('member')" style="${currentReportView === 'member' ? 'font-weight:bold; box-shadow: 0 0 8px rgba(16,185,129,0.3);' : ''}">
-        👤 รวมยอดรายสมาชิก (${memberRows.length} คน)
+        รวมยอดรายสมาชิก (${memberRows.length} คน)
       </button>
     </div>
 
     <div class="round-report-header">
-      <h2>🌿 ${plantationName}</h2>
+      <h2><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> ${plantationName}</h2>
       <p>เอกสารสรุปผลการส่งมอบยางพาราประจำรอบ ${currentReportView === 'queue' ? '(เรียงตามลำดับคิวชั่ง)' : '(สรุปยอดรายสมาชิก)'}</p>
       <h3 style="margin-top:6px; color:#0f172a;">${round.title}</h3>
     </div>
@@ -1177,19 +1186,19 @@ async function exportRoundToExcel(roundId = null) {
               <td colspan="6" style="background:#f8fafc; border:1px solid #94a3b8;"></td>
             </tr>
             <tr>
-              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px;">⚖️ น้ำหนักยางส่งมอบรวมทั้งรอบ:</td>
+              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/></svg> น้ำหนักยางส่งมอบรวมทั้งรอบ:</td>
               <td colspan="6" class="num-format" style="border:1px solid #cbd5e1; font-weight:bold; color:#0f172a;">${grandTotalWeight.toFixed(2)} กิโลกรัม</td>
             </tr>
             <tr>
-              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px;">💰 ยอดเงินรวมก่อนหักค่าจัดการ (ยอดขายยางรวม):</td>
+              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> ยอดเงินรวมก่อนหักค่าจัดการ (ยอดขายยางรวม):</td>
               <td colspan="6" class="num-format" style="border:1px solid #cbd5e1; font-weight:bold; color:#1e293b;">${grandTotalGross.toFixed(2)} บาท</td>
             </tr>
             <tr>
-              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px; background:#fef3c7;">🏢 <b>เงินค่าจัดการคงเหลือเข้ากลุ่ม (รายได้กลุ่มเกษตรกร):</b></td>
+              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px; background:#fef3c7;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg> <b>เงินค่าจัดการคงเหลือเข้ากลุ่ม (รายได้กลุ่มเกษตรกร):</b></td>
               <td colspan="6" class="num-format" style="border:1px solid #cbd5e1; font-weight:bold; color:#b45309; background:#fef3c7;">${grandTotalYardFee.toFixed(2)} บาท</td>
             </tr>
             <tr>
-              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px; background:#d1fae5;">💳 <b>ยอดเงินสุทธิจ่ายสมาชิกทุกคน:</b></td>
+              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px; background:#d1fae5;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> <b>ยอดเงินสุทธิจ่ายสมาชิกทุกคน:</b></td>
               <td colspan="6" class="num-format" style="border:1px solid #cbd5e1; font-weight:bold; color:#047857; background:#d1fae5;">${grandTotalAmount.toFixed(2)} บาท</td>
             </tr>
           </tbody>
@@ -1370,7 +1379,7 @@ async function printRoundReport(roundId = null) {
                 <tr>
                   <td style="text-align:center; font-weight:bold;">${seq}</td>
                   <td style="text-align:center;"><span class="code-badge">${escapeHTML(t.member_code)}</span></td>
-                  <td><strong>${escapeHTML(t.member_name)}</strong> ${t.rubber_type === 'overnight' ? '<span style="font-size:10px; background:#dbeafe; color:#1d4ed8; padding:2px 5px; border-radius:3px; margin-left:4px; font-weight:600;">🌙 ยางพักคืน</span>' : ''}</td>
+                  <td><strong>${escapeHTML(t.member_name)}</strong> ${t.rubber_type === 'overnight' ? '<span style="font-size:10px; background:#dbeafe; color:#1d4ed8; padding:2px 5px; border-radius:3px; margin-left:4px; font-weight:600;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg> ยางพักคืน</span>' : ''}</td>
                   <td style="text-align:right; font-weight:600;">${formatNumber(wt)}</td>
                   <td style="text-align:right;">${formatNumber(auctionRate)}</td>
                   <td style="text-align:right; font-weight:600;">${formatNumber(grossAmt)}</td>
@@ -1562,9 +1571,9 @@ async function printRoundReport(roundId = null) {
 function confirmDeleteRound(roundId) {
   const modal = document.getElementById('confirm-modal');
   document.getElementById('confirm-message').innerHTML = `
-    <span class="confirm-icon">🗑️</span>
+    <span class="confirm-icon"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></span>
     ต้องการ <strong>ลบประวัติรอบส่งมอบยาง</strong> นี้ใช่หรือไม่?<br>
-    <span style="font-size:0.85rem;color:var(--danger);">⚠️ การลบรอบจะทำการลบรายการรับซื้อทั้งหมดที่อยู่ในรอบนี้ออกจากระบบด้วย</span>
+    <span style="font-size:0.85rem;color:var(--danger);"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> การลบรอบจะทำการลบรายการรับซื้อทั้งหมดที่อยู่ในรอบนี้ออกจากระบบด้วย</span>
   `;
   document.getElementById('confirm-action-btn').onclick = () => deleteRound(roundId);
   modal.classList.add('show');

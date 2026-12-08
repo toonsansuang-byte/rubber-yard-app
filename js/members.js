@@ -119,14 +119,14 @@
             <td>${m.account_no || '-'}</td>
             <td>
               <button class="btn btn-secondary btn-sm" onclick="showMemberSalesHistory('${m.code}')">
-                📊 ประวัติขาย
+                ${window.uiIcon('chart', 'lucide-sm')} ประวัติขาย
               </button>
             </td>
             <td>${window.formatDate ? window.formatDate(m.created_at) : (m.created_at || '-')}</td>
             <td>
-              <button class="btn btn-secondary btn-sm btn-icon" onclick="openMemberModal('${m.id}')" title="แก้ไขข้อมูล">✏️</button>
-              <button class="btn btn-warning btn-sm btn-icon" onclick="openAdminResetMemberPasswordModal('${m.id}')" title="รีเซ็ตรหัสผ่าน" style="margin-left:4px;">🔑</button>
-              <button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteMember('${m.id}', '${m.code}', '${(m.name || '').replace(/'/g, "\\'")}')" title="ลบสมาชิก" style="margin-left:4px;">🗑️</button>
+              <button class="btn btn-secondary btn-sm btn-icon" onclick="openMemberModal('${m.id}')" title="แก้ไขข้อมูล"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
+              <button class="btn btn-warning btn-sm btn-icon" onclick="openAdminResetMemberPasswordModal('${m.id}')" title="รีเซ็ตรหัสผ่าน" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg></button>
+              <button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteMember('${m.id}', '${m.code}', '${(m.name || '').replace(/'/g, "\\'")}')" title="ลบสมาชิก" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
             </td>
           </tr>
         `).join('');
@@ -315,7 +315,7 @@
     const btn = document.getElementById('confirm-action-btn');
     if (msg) {
       msg.innerHTML = `
-        <span class="confirm-icon">⚠️</span>
+        <span class="confirm-icon"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
         ต้องการลบสมาชิก <strong>${code} - ${name || ''}</strong> ใช่หรือไม่?
       `;
     }
@@ -457,7 +457,7 @@
               <td style="font-weight:600; color:var(--gold);">${window.formatNumber ? window.formatNumber(t.total_price) : t.total_price} ฿</td>
               <td><span class="badge" style="background:rgba(255,255,255,0.08);">${t.created_by_name || 'ผู้ดูแลระบบ'}</span></td>
               <td>
-                <button class="btn btn-secondary btn-sm btn-icon" onclick="showReceiptFromHistory('${t.id}')" title="ใบเสร็จ">🧾</button>
+                <button class="btn btn-secondary btn-sm btn-icon" onclick="showReceiptFromHistory('${t.id}')" title="ใบเสร็จ">${window.uiIcon('receipt', 'lucide-sm')}</button>
               </td>
             </tr>
           `).join('');
@@ -466,7 +466,7 @@
             rowsHtml += `
               <tr>
                 <td colspan="8" style="text-align:center; padding:10px 14px; background:rgba(59, 130, 246, 0.08); color:var(--text-accent, #60a5fa); font-size:0.8rem; font-weight:500; border-top:1px solid rgba(255,255,255,0.08);">
-                  ℹ️ แสดงข้อมูลล่าสุด 100 รายการ จากทั้งหมด ${txCount} ครั้ง (กรุณาพิมพ์ค้นหาหากต้องการดูข้อมูลที่เก่ากว่านี้)
+                  แสดงข้อมูลล่าสุด 100 รายการ จากทั้งหมด ${txCount} ครั้ง (กรุณาพิมพ์ค้นหาหากต้องการดูข้อมูลที่เก่ากว่านี้)
                 </td>
               </tr>
             `;
@@ -565,7 +565,7 @@
     const singleDocHtml = `
       <div style="page-break-inside: avoid;">
         <div class="header">
-          <h2>🌿 ${plantName}</h2>
+          <h2><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> ${plantName}</h2>
           <h3>เอกสารสรุปรายการขายยางพารา</h3>
           <p>${codeAccount}</p>
           <p style="font-size:13px;font-weight:600;margin-top:4px;">${name}</p>
@@ -611,7 +611,7 @@
     if (format === '2') {
       bodyContent = `
         ${singleDocHtml}
-        <div style="border-top:1px dashed #666; margin:15px 0; text-align:center; font-size:10px; color:#888;">✂️ ---------------------------------------------------------------------------------------------------</div>
+        <div style="border-top:1px dashed #666; margin:15px 0; text-align:center; font-size:10px; color:#888;">---------------------------------------------------------------------------------------------------</div>
         ${singleDocHtml}
       `;
     }

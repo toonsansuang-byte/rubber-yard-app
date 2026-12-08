@@ -50,6 +50,13 @@ function decodeTripsFromTruckNumber(truckNumStr) {
   return { cleanTruckNumber: truckNumStr, extractedTrips: null };
 }
 
+// Inline Lucide SVG icon helpers (100% offline, display-only — no emoji clutter)
+const UI_ICON_SAVE = '<svg class="lucide lucide-lg" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>';
+const UI_ICON_EDIT = '<svg class="lucide lucide-lg" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>';
+const UI_ICON_CHECK = '<svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
+const UI_ICON_ALERT = '<svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+const UI_ICON_TRASH = '<svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
+
 async function initPurchase(forceReset = false) {
   if (editingTransaction && !forceReset) {
     return;
@@ -60,7 +67,7 @@ async function initPurchase(forceReset = false) {
   const saveBtn = document.getElementById('save-transaction-btn');
   if (banner) banner.style.display = 'none';
   if (saveBtn) {
-    saveBtn.innerHTML = '💾 บันทึกธุรกรรม (Ctrl+Enter)';
+    saveBtn.innerHTML = `${UI_ICON_SAVE} <span>บันทึกธุรกรรม (Ctrl+Enter)</span>`;
     saveBtn.style.background = '';
     saveBtn.style.borderColor = '';
   }
@@ -161,7 +168,7 @@ async function populatePurchaseTruckOptions(selectedTruckVal = '', targetRoundId
 
     truckSelect.innerHTML = '<option value="">-- ไม่ระบุ --</option>' +
       truckList.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('') +
-      '<option value="NEW">➕ เพิ่มรถคันใหม่...</option>';
+      '<option value="NEW">+ เพิ่มรถคันใหม่...</option>';
 
     if (cleanSelected && cleanSelected !== 'NEW') {
       truckSelect.value = cleanSelected;
@@ -184,9 +191,9 @@ function updatePurchaseTruckIndicator() {
 
   if (truckNum && truckNum !== 'NEW') {
     const trailerText = trailerType === 'trailer' ? 'ตัวลูก' : 'ตัวแม่';
-    indicatorEl.innerHTML = `<span class="badge badge-green" style="font-size:0.8rem; padding:4px 10px;">✅ ระบุรถเรียบร้อย: ${truckNum} (${trailerText})</span>`;
+    indicatorEl.innerHTML = `<span class="badge badge-green" style="font-size:0.78rem; padding:3px 9px;">${UI_ICON_CHECK} ระบุรถแล้ว: ${escapeHTML(truckNum)} (${trailerText})</span>`;
   } else {
-    indicatorEl.innerHTML = `<span class="badge badge-warning" style="font-size:0.8rem; padding:4px 10px;">⚠️ ยังไม่ได้เลือกรถ</span>`;
+    indicatorEl.innerHTML = `<span class="badge badge-warning" style="font-size:0.78rem; padding:3px 9px;">${UI_ICON_ALERT} ยังไม่ได้เลือกรถ</span>`;
   }
 }
 
@@ -257,7 +264,7 @@ function confirmAddTruck() {
 
   closeAddTruckModal();
   updatePurchaseTruckIndicator();
-  showToast(`✅ เพิ่มและเลือก "${name}" เรียบร้อยแล้ว`, 'success');
+  showToast(`เพิ่มและเลือก "${name}" เรียบร้อยแล้ว`, 'success');
 }
 
 function onPurchaseTruckSelect(val) {
@@ -316,8 +323,8 @@ function renderTrips() {
     return `
       <div class="trip-item ${isDirectRubber ? 'trip-item-direct' : ''}" id="trip-item-${i}">
         <div class="trip-header">
-          <span class="trip-number">🚛 เที่ยวที่ ${i + 1}</span>
-          ${trips.length > 1 ? `<button class="btn btn-danger btn-icon btn-sm" onclick="removeTrip(${i})" title="ลบเที่ยวนี้">✕</button>` : ''}
+          <span class="trip-number">เที่ยวที่ ${i + 1}</span>
+          ${trips.length > 1 ? `<button class="btn btn-danger btn-icon btn-sm" onclick="removeTrip(${i})" title="ลบเที่ยวนี้">${UI_ICON_TRASH}</button>` : ''}
         </div>
         <div class="trip-inputs">
           <div style="flex:1;">
@@ -329,12 +336,12 @@ function renderTrips() {
           </div>
           <div class="trip-net ${isDirectRubber ? 'direct-net' : ''}" id="trip-net-${i}">
             ${isDirectRubber 
-              ? `💡 สุทธิ: ${formatNumber(net)} กก. (ชั่งเฉพาะยาง)` 
+              ? `สุทธิ: ${formatNumber(net)} กก. (ชั่งเฉพาะยาง)` 
               : `สุทธิ: ${formatNumber(net)} กก.`}
           </div>
         </div>
-        <div class="trip-info-box" id="trip-direct-box-${i}" style="display: ${isDirectRubber ? 'block' : 'none'}; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.4); color: #10b981; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 0.82rem; margin-top: 10px;">
-          💡 <strong>ชั่งเฉพาะยาง / เศษยาง:</strong> น้ำหนักชั่ง (${formatNumber(trip.grossWeight)} กก.) น้อยกว่ารถเข็น (${formatNumber(cartWeight)} กก.) ระบบจึงคิดสุทธิ <strong>${formatNumber(net)} กก.</strong> โดยไม่หักรถเข็น
+        <div class="trip-info-box" id="trip-direct-box-${i}" style="display: ${isDirectRubber ? 'block' : 'none'}; padding: 8px 12px; font-size: 0.8rem; margin-top: 8px;">
+          ${UI_ICON_ALERT} <strong>ชั่งเฉพาะยาง / เศษยาง:</strong> น้ำหนักชั่ง (${formatNumber(trip.grossWeight)} กก.) น้อยกว่ารถเข็น (${formatNumber(cartWeight)} กก.) ระบบจึงคิดสุทธิ <strong>${formatNumber(net)} กก.</strong> โดยไม่หักรถเข็น
         </div>
       </div>
     `;
@@ -358,7 +365,7 @@ function onTripInput(index, value) {
   if (boxEl) {
     boxEl.style.display = isDirectRubber ? 'block' : 'none';
     if (isDirectRubber) {
-      boxEl.innerHTML = `💡 <strong>ชั่งเฉพาะยาง / เศษยาง (ไม่หักรถเข็น):</strong> น้ำหนักชั่ง (${formatNumber(grossVal)} กก.) น้อยกว่าหรือเท่ารถเข็น (${formatNumber(cartWeight)} กก.) ระบบจึงคิดสุทธิ <strong>${formatNumber(net)} กก.</strong> — ตรวจสอบว่าไม่ได้พิมพ์ตกเลข 0`;
+      boxEl.innerHTML = `${UI_ICON_ALERT} <strong>ชั่งเฉพาะยาง / เศษยาง (ไม่หักรถเข็น):</strong> น้ำหนักชั่ง (${formatNumber(grossVal)} กก.) น้อยกว่าหรือเท่ารถเข็น (${formatNumber(cartWeight)} กก.) ระบบจึงคิดสุทธิ <strong>${formatNumber(net)} กก.</strong> — ตรวจสอบว่าไม่ได้พิมพ์ตกเลข 0`;
     }
   }
 
@@ -555,41 +562,41 @@ function selectRubberType(type, savePreference = true) {
 
   if (type === 'overnight') {
     if (btnCup) {
-      btnCup.className = 'btn btn-secondary';
+      btnCup.className = 'btn btn-secondary rubber-type-btn';
       btnCup.style.boxShadow = '';
       btnCup.style.background = '';
       btnCup.style.borderColor = '';
       btnCup.style.color = '';
     }
     if (btnOvernight) {
-      btnOvernight.className = 'btn btn-primary';
-      btnOvernight.style.background = '#2563eb';
-      btnOvernight.style.borderColor = '#1d4ed8';
-      btnOvernight.style.color = '#fff';
-      btnOvernight.style.boxShadow = '0 0 12px rgba(37,99,235,0.45)';
+      btnOvernight.className = 'btn btn-primary rubber-type-btn';
+      btnOvernight.style.background = '';
+      btnOvernight.style.borderColor = '';
+      btnOvernight.style.color = '';
+      btnOvernight.style.boxShadow = '';
     }
     if (indicator) {
-      indicator.className = 'badge badge-blue';
+      indicator.className = 'badge badge-neutral';
       indicator.textContent = 'ยางพักคืน';
     }
   } else {
     // Default to cup lump
     if (btnCup) {
-      btnCup.className = 'btn btn-primary';
-      btnCup.style.boxShadow = '0 0 10px rgba(245,158,11,0.25)';
+      btnCup.className = 'btn btn-primary rubber-type-btn';
+      btnCup.style.boxShadow = '';
       btnCup.style.background = '';
       btnCup.style.borderColor = '';
       btnCup.style.color = '';
     }
     if (btnOvernight) {
-      btnOvernight.className = 'btn btn-secondary';
+      btnOvernight.className = 'btn btn-secondary rubber-type-btn';
       btnOvernight.style.boxShadow = '';
       btnOvernight.style.background = '';
       btnOvernight.style.borderColor = '';
       btnOvernight.style.color = '';
     }
     if (indicator) {
-      indicator.className = 'badge badge-gold';
+      indicator.className = 'badge badge-neutral';
       indicator.textContent = 'ยางก้อนถ้วย';
     }
   }
@@ -626,9 +633,9 @@ function calculatePrice() {
   const netHint = document.getElementById('net-price-hint');
   if (netHint) {
     if (auctionPrice > 0 && auctionPrice <= yardFee) {
-      netHint.innerHTML = `<span style="color:#f87171;font-weight:700;">⚠️ คำเตือน: ราคาประมูล (${formatNumber(auctionPrice)} บาท) น้อยกว่าหรือเท่ากับค่าบริหารจัดการ (${formatNumber(yardFee)} บาท)!</span>`;
+      netHint.innerHTML = `<span style="color:var(--danger);font-weight:700;">${UI_ICON_ALERT} คำเตือน: ราคาประมูล (${formatNumber(auctionPrice)} บาท) น้อยกว่าหรือเท่ากับค่าบริหารจัดการ (${formatNumber(yardFee)} บาท)!</span>`;
     } else {
-      netHint.innerHTML = `ราคาหลังหักค่าบริหารจัดการ: <strong>${formatNumber(netPricePerKg)}</strong> บาท/กก. (หักค่าจัดการ -${formatNumber(yardFee)} บาท)`;
+      netHint.innerHTML = `<span>ราคาหลังหักค่าบริหารจัดการ (หัก -${formatNumber(yardFee)} บาท/กก.)</span> <strong>${formatNumber(netPricePerKg)} บาท/กก.</strong>`;
     }
   }
 
@@ -650,7 +657,7 @@ function calculatePrice() {
       const netEl = document.getElementById(`trip-net-${i}`);
       if (netEl) {
         netEl.textContent = isDirectRubber 
-          ? `💡 สุทธิ: ${formatNumber(net)} กก. (ชั่งเฉพาะยาง)` 
+          ? `สุทธิ: ${formatNumber(net)} กก. (ชั่งเฉพาะยาง)` 
           : `สุทธิ: ${formatNumber(net)} กก.`;
       }
 
@@ -690,7 +697,7 @@ async function saveTransaction(confirmOpts = {}) {
     : (confirmOpts && typeof confirmOpts === 'object' ? confirmOpts : {});
 
   if (!currentRound && !editingTransaction) {
-    showToast('❌ ยังไม่ได้เปิดรอบการรับซื้อ กรุณาเปิดรอบการรับซื้อก่อนทำรายการ', 'error');
+    showToast('ยังไม่ได้เปิดรอบการรับซื้อ กรุณาเปิดรอบการรับซื้อก่อนทำรายการ', 'error');
     return;
   }
   if (!selectedMember) { showToast('กรุณาเลือกสมาชิก', 'error'); return; }
@@ -752,13 +759,13 @@ async function saveTransaction(confirmOpts = {}) {
   if (!truckNumber && !opts.skipTruckCheck) {
     const modal = document.getElementById('confirm-modal');
     document.getElementById('confirm-message').innerHTML = `
-      <span class="confirm-icon" style="color:var(--warning);">⚠️</span>
+      <span class="confirm-icon" style="color:var(--warning);"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
       <strong style="font-size:1.05rem;">ยังไม่ได้เลือก "รถพ่วงที่จะจัดส่งมอบ"</strong><br><br>
       รายการนี้จะถูกบันทึกโดย <strong>"ไม่ได้ระบุรถพ่วง"</strong><br>
       <small style="color:var(--text-muted);">หากต้องการจัดขึ้นรถพ่วง ให้ย้อนกลับไปเลือกรถคันที่ก่อนครับ</small>
     `;
     const actionBtn = document.getElementById('confirm-action-btn');
-    actionBtn.textContent = '💾 ยืนยันบันทึก (ไม่ระบุรถพ่วง)';
+    actionBtn.textContent = 'ยืนยันบันทึก (ไม่ระบุรถพ่วง)';
     actionBtn.onclick = () => {
       closeConfirmModal();
       saveTransaction({ ...opts, skipTruckCheck: true });
@@ -970,7 +977,7 @@ async function saveTransaction(confirmOpts = {}) {
       const saveBtn = document.getElementById('save-transaction-btn');
       if (banner) banner.style.display = 'none';
       if (saveBtn) {
-        saveBtn.innerHTML = '💾 บันทึกธุรกรรม (Ctrl+Enter)';
+        saveBtn.innerHTML = `${UI_ICON_SAVE} <span>บันทึกธุรกรรม (Ctrl+Enter)</span>`;
         saveBtn.style.background = '';
         saveBtn.style.borderColor = '';
       }
@@ -980,7 +987,7 @@ async function saveTransaction(confirmOpts = {}) {
       calculatePrice();
 
       hideLoading();
-      showToast('✅ บันทึกการแก้ไขธุรกรรมสำเร็จ!', 'success');
+      showToast('บันทึกการแก้ไขธุรกรรมสำเร็จ!', 'success');
       showReceipt(receiptObj, wasReturnToHistory ? 'history' : 'purchase');
       return;
     } catch (updateErr) {
@@ -1155,7 +1162,7 @@ async function saveTransaction(confirmOpts = {}) {
           payload.seq_no = payload.sequence_no;
           payload.id = 'off_tx_' + Date.now();
           data = await saveOfflineTransaction(payload);
-          showToast('📴 บันทึกออฟไลน์สำเร็จ! (รอซิงค์)');
+          showToast('บันทึกออฟไลน์สำเร็จ! (รอซิงค์)');
         } catch (err) {
           error = err;
         }
@@ -1240,7 +1247,7 @@ function openWeightWarningModal(warnings, onConfirm) {
   const confirmBtn = document.getElementById('weight-warning-confirm-btn');
 
   if (listEl) {
-    listEl.innerHTML = warnings.map(w => `<div style="margin-bottom:8px;">⚠️ ${w}</div>`).join('');
+    listEl.innerHTML = warnings.map(w => `<div style="margin-bottom:8px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> ${w}</div>`).join('');
   }
 
   if (confirmBtn) {
@@ -1492,7 +1499,7 @@ function renderReceiptContent() {
   const plantName = cachedSettings?.plantation_name || 'กลุ่มเกษตรกรชาวสวนยาง กยท.ท่าสะแก';
   const copy1 = buildReceiptCopyHTML(currentReceiptTx, plantName);
   const copy2 = buildReceiptCopyHTML(currentReceiptTx, plantName);
-  const cutLine = `<div class="receipt-cut-line" style="text-align:center; font-size:11px; margin:4px 0; color:#222; font-weight:bold;">✂️ ----------------------------------------------------------------------------------------------------</div>`;
+  const cutLine = `<div class="receipt-cut-line" style="text-align:center; font-size:11px; margin:4px 0; color:#222; font-weight:bold;">----------------------------------------------------------------------------------------------------</div>`;
 
   document.getElementById('receipt-content').innerHTML = `
     ${copy1}
@@ -1593,7 +1600,7 @@ function printReceipt() {
     <body>
       <div class="page-container">
         ${copy1}
-        <div class="receipt-cut-line">✂️ ----------------------------------------------------------------------------------------------------</div>
+        <div class="receipt-cut-line">----------------------------------------------------------------------------------------------------</div>
         ${copy2}
       </div>
     </body>
@@ -1792,13 +1799,13 @@ async function editTransactionOnPurchasePage(txId) {
     if (banner) banner.style.display = 'flex';
     if (desc) desc.textContent = `สมาชิก: [${tx.member_code}] ${tx.member_name} | บันทึกเมื่อ: ${formatDateTime(tx.date || tx.created_at)}`;
     if (saveBtn) {
-      saveBtn.innerHTML = '✏️ บันทึกการแก้ไขธุรกรรม (Ctrl+Enter)';
-      saveBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-      saveBtn.style.borderColor = '#10b981';
+      saveBtn.innerHTML = `${UI_ICON_EDIT} <span>บันทึกการแก้ไขธุรกรรม (Ctrl+Enter)</span>`;
+      saveBtn.style.background = '';
+      saveBtn.style.borderColor = '';
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    showToast(`✏️ เข้าสู่โหมดแก้ไขรายการของ ${tx.member_name}`, 'info');
+    showToast(`เข้าสู่โหมดแก้ไขรายการของ ${tx.member_name}`, 'info');
   } catch (err) {
     console.error('editTransactionOnPurchasePage error:', err);
     showToast('ไม่สามารถเปิดแก้ไขรายการได้: ' + err.message, 'error');
@@ -1814,7 +1821,7 @@ function cancelEditTransaction() {
   const saveBtn = document.getElementById('save-transaction-btn');
   if (banner) banner.style.display = 'none';
   if (saveBtn) {
-    saveBtn.innerHTML = '💾 บันทึกธุรกรรม (Ctrl+Enter)';
+    saveBtn.innerHTML = `${UI_ICON_SAVE} <span>บันทึกธุรกรรม (Ctrl+Enter)</span>`;
     saveBtn.style.background = '';
     saveBtn.style.borderColor = '';
   }

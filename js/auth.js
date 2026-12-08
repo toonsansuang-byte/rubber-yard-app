@@ -890,7 +890,7 @@
 
       closeMemberChangePasswordModal();
       if (typeof window.showToast === 'function') {
-        window.showToast('🔐 เปลี่ยนรหัสผ่านใหม่เรียบร้อยแล้ว! รหัสผ่านเดิมไม่สามารถใช้งานได้อีกต่อไป', 'success');
+        window.showToast('เปลี่ยนรหัสผ่านใหม่เรียบร้อยแล้ว! รหัสผ่านเดิมไม่สามารถใช้งานได้อีกต่อไป', 'success');
       }
     } catch (err) {
       if (typeof window.showToast === 'function') window.showToast('เปลี่ยนรหัสผ่านไม่สำเร็จ: ' + err.message, 'error');
@@ -1049,7 +1049,7 @@
 
       closeAdminResetMemberPasswordModal();
 
-      alert(`🔑 รีเซ็ตรหัสผ่านให้คุณ ${member.name} (รหัส ${member.code}) เรียบร้อยแล้ว!\n\nรหัสผ่านใหม่คือ: ${newPwdPlain}\n\nกรุณาแจ้งรหัสผ่านใหม่นี้แก่สมาชิก และแนะนำให้สมาชิกเปลี่ยนรหัสผ่านเองอีกครั้งหลังเข้าสู่ระบบ`);
+      alert(`รีเซ็ตรหัสผ่านให้คุณ ${member.name} (รหัส ${member.code}) เรียบร้อยแล้ว!\n\nรหัสผ่านใหม่คือ: ${newPwdPlain}\n\nกรุณาแจ้งรหัสผ่านใหม่นี้แก่สมาชิก และแนะนำให้สมาชิกเปลี่ยนรหัสผ่านเองอีกครั้งหลังเข้าสู่ระบบ`);
 
       if (typeof window.renderMembers === 'function') await window.renderMembers();
     } catch (err) {
@@ -1133,9 +1133,9 @@
             </td>
             <td>${window.formatDate ? window.formatDate(u.created_at) : (u.created_at || '-')}</td>
             <td>
-              <button class="btn btn-secondary btn-sm btn-icon" onclick="openUserModal('${u.id}')" title="แก้ไข">✏️</button>
+              <button class="btn btn-secondary btn-sm btn-icon" onclick="openUserModal('${u.id}')" title="แก้ไข"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
               ${String(u.id) !== String(window.currentUser?.id) 
-                ? `<button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteUser('${u.id}', '${u.username}')" title="ลบ" style="margin-left:4px;">🗑️</button>` 
+                ? `<button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteUser('${u.id}', '${u.username}')" title="ลบ" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>` 
                 : ''}
             </td>
           </tr>
@@ -1329,7 +1329,7 @@
     const btn = document.getElementById('confirm-action-btn');
     if (msg) {
       msg.innerHTML = `
-        <span class="confirm-icon">⚠️</span>
+        <span class="confirm-icon"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
         ต้องการลบบัญชีผู้ใช้งาน <strong>${username || ''}</strong> ใช่หรือไม่?
       `;
     }

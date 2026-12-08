@@ -74,7 +74,7 @@ function renderHistoryRows() {
       ? `<div style="display:inline-flex; flex-direction:column; align-items:flex-start; gap:3px;">
            <span class="badge" style="background:rgba(255,255,255,0.08); font-size:0.8rem;">${createdBy}</span>
            <span style="font-size:0.72rem; color:#fbbf24; font-weight:500; display:inline-flex; align-items:center; gap:2px; background:rgba(245,158,11,0.12); padding:2px 6px; border-radius:4px; border:1px solid rgba(245,158,11,0.25);" title="แก้ไขโดย: ${rawConfirmed}">
-             ✏️ ${rawConfirmed}
+             ${rawConfirmed}
            </span>
          </div>`
       : `<span class="badge" style="background:rgba(255,255,255,0.08); font-size:0.8rem;">${createdBy}</span>`;
@@ -84,8 +84,8 @@ function renderHistoryRows() {
     const isUnassignedTruck = !cleanTruck || cleanTruck === '-- ไม่ระบุ --' || cleanTruck === 'NEW';
 
     const truckBadge = isUnassignedTruck
-      ? `<span class="badge-no-truck" style="margin-left:6px; cursor:pointer;" onclick="openQuickAssignTruckModal('${t.id}')" title="คลิกเพื่อระบุรถพ่วง">⚠️ ยังไม่ระบุรถ (คลิกเลือกรถ) 🚚</span>`
-      : `<span class="badge" style="background:rgba(16,185,129,0.12); color:#34d399; border:1px solid rgba(16,185,129,0.25); font-size:0.75rem; padding:2px 6px; border-radius:8px; margin-left:6px; cursor:pointer;" onclick="openQuickAssignTruckModal('${t.id}')" title="คลิกเพื่อเปลี่ยนรถพ่วง">🚚 ${escapeHTML(cleanTruck)}</span>`;
+      ? `<span class="badge-no-truck" style="margin-left:6px; cursor:pointer;" onclick="openQuickAssignTruckModal('${t.id}')" title="คลิกเพื่อระบุรถพ่วง"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> ยังไม่ระบุรถ (คลิกเลือกรถ) <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></span>`
+      : `<span class="badge" style="background:rgba(16,185,129,0.12); color:#34d399; border:1px solid rgba(16,185,129,0.25); font-size:0.75rem; padding:2px 6px; border-radius:8px; margin-left:6px; cursor:pointer;" onclick="openQuickAssignTruckModal('${t.id}')" title="คลิกเพื่อเปลี่ยนรถพ่วง"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> ${escapeHTML(cleanTruck)}</span>`;
 
     return `
     <tr class="${isUnassignedTruck ? 'row-no-truck' : ''}">
@@ -108,11 +108,15 @@ function renderHistoryRows() {
       <td style="font-weight:600;color:var(--gold);">${formatNumber(t.total_price)} ฿</td>
       <td>${authorHtml}</td>
       <td style="text-align:center;">${statusBadge}</td>
-      <td>
-        <button class="btn btn-secondary btn-sm btn-icon" onclick="showReceiptFromHistory('${t.id}')" title="ใบเสร็จ">🧾</button>
-        <button class="btn btn-warning btn-sm btn-icon" onclick="openQuickAssignTruckModal('${t.id}')" title="ระบุรถพ่วง" style="margin-left:4px;">🚚</button>
-        <button class="btn btn-primary btn-sm btn-icon" onclick="editTransactionOnPurchasePage('${t.id}')" title="แก้ไขรายการ" style="margin-left:4px;">✏️</button>
-        <button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteTransaction('${t.id}')" title="ลบ" style="margin-left:4px;">🗑️</button>
+      <td style="text-align:right; white-space:nowrap;">
+        <div class="row-actions-inline">
+          <button type="button" class="btn btn-secondary btn-sm btn-receipt-quick" onclick="showReceiptFromHistory('${t.id}')" title="ดู / พิมพ์ใบเสร็จ">
+            ${window.uiIcon('receipt', 'lucide-sm')} <span>ใบเสร็จ</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm btn-kebab-trigger" onclick="openHistoryRowMenu(event, '${t.id}')" title="ตัวเลือกเพิ่มเติม" aria-label="ตัวเลือกเพิ่มเติม">
+            ${window.uiIcon('more', 'lucide-sm')}
+          </button>
+        </div>
       </td>
     </tr>
   `;
@@ -137,24 +141,24 @@ function renderHistoryRows() {
         <td colspan="13" style="text-align:center; padding:14px 18px; background:rgba(59, 130, 246, 0.08); border-top:1px solid rgba(255,255,255,0.08);">
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
             <div style="color:var(--text-accent, #60a5fa); font-size:0.88rem; font-weight:500;">
-              ℹ️ แสดงรายการที่ <strong>${startItem} - ${endItem}</strong> จากทั้งหมด <strong>${totalCount}</strong> รายการ
+              ${window.uiIcon('info', 'lucide-sm')} แสดงรายการที่ <strong>${startItem} - ${endItem}</strong> จากทั้งหมด <strong>${totalCount}</strong> รายการ
             </div>
             <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <button type="button" class="btn btn-secondary btn-sm" 
                       onclick="setHistoryPage(${Math.max(1, historyCurrentPage - 1)})" 
                       ${historyCurrentPage === 1 || historyShowAll ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
-                ◀ ก่อนหน้า
+                ${window.uiIcon('chevronLeft', 'lucide-sm')} ก่อนหน้า
               </button>
               ${pageButtonsHtml}
               <button type="button" class="btn btn-secondary btn-sm" 
                       onclick="setHistoryPage(${Math.min(totalPages, historyCurrentPage + 1)})" 
                       ${historyCurrentPage === totalPages || historyShowAll ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>
-                ถัดไป ▶
+                ถัดไป ${window.uiIcon('chevronRight', 'lucide-sm')}
               </button>
               <button type="button" class="btn ${historyShowAll ? 'btn-warning' : 'btn-primary'} btn-sm" 
                       onclick="toggleHistoryShowAll()" 
                       style="margin-left:8px; font-weight:600; cursor:pointer;">
-                ${historyShowAll ? '📄 ย่อแสดงหน้าละ 100' : `📂 แสดงทั้งหมด (${totalCount} รายการ)`}
+                ${historyShowAll ? 'ย่อแสดงหน้าละ 100' : `แสดงทั้งหมด (${totalCount} รายการ)`}
               </button>
             </div>
           </div>
@@ -165,6 +169,80 @@ function renderHistoryRows() {
 
   tbody.innerHTML = rowsHtml;
 }
+
+// Floating Action Menu for History Table Rows (Option 2: Quick Receipt + Kebab Dropdown)
+let _activeHistoryMenuTrigger = null;
+
+function getHistoryFloatingMenuEl() {
+  let menu = document.getElementById('history-floating-action-menu');
+  if (!menu) {
+    menu = document.createElement('div');
+    menu.id = 'history-floating-action-menu';
+    menu.className = 'floating-action-menu';
+    document.body.appendChild(menu);
+
+    document.addEventListener('click', (ev) => {
+      if (!menu.contains(ev.target) && ev.target !== _activeHistoryMenuTrigger && !(_activeHistoryMenuTrigger && _activeHistoryMenuTrigger.contains(ev.target))) {
+        closeHistoryRowMenu();
+      }
+    });
+    window.addEventListener('scroll', closeHistoryRowMenu, true);
+    window.addEventListener('resize', closeHistoryRowMenu);
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') closeHistoryRowMenu();
+    });
+  }
+  return menu;
+}
+
+function closeHistoryRowMenu() {
+  const menu = document.getElementById('history-floating-action-menu');
+  if (menu) menu.classList.remove('open');
+  _activeHistoryMenuTrigger = null;
+}
+
+function openHistoryRowMenu(event, txId) {
+  if (event) event.stopPropagation();
+  const trigger = event?.currentTarget || null;
+  const menu = getHistoryFloatingMenuEl();
+
+  if (_activeHistoryMenuTrigger === trigger && menu.classList.contains('open')) {
+    closeHistoryRowMenu();
+    return;
+  }
+  _activeHistoryMenuTrigger = trigger;
+
+  const safeId = String(txId).replace(/'/g, "\\'");
+  menu.innerHTML = `
+    <button type="button" class="floating-action-item" onclick="closeHistoryRowMenu(); openQuickAssignTruckModal('${safeId}')">
+      ${window.uiIcon('truck', 'lucide-sm')}
+      <span>ระบุ / เปลี่ยนรถพ่วง</span>
+    </button>
+    <button type="button" class="floating-action-item" onclick="closeHistoryRowMenu(); editTransactionOnPurchasePage('${safeId}')">
+      ${window.uiIcon('edit', 'lucide-sm')}
+      <span>แก้ไขรายการ</span>
+    </button>
+    <div class="floating-action-divider"></div>
+    <button type="button" class="floating-action-item danger" onclick="closeHistoryRowMenu(); confirmDeleteTransaction('${safeId}')">
+      ${window.uiIcon('trash', 'lucide-sm')}
+      <span>ลบรายการ</span>
+    </button>
+  `;
+
+  menu.classList.add('open');
+  if (trigger) {
+    const rect = trigger.getBoundingClientRect();
+    const menuW = menu.offsetWidth || 196;
+    const menuH = menu.offsetHeight || 136;
+    const left = Math.max(8, Math.min(rect.right - menuW, window.innerWidth - menuW - 8));
+    const openUp = (rect.bottom + menuH + 8) > window.innerHeight;
+    const top = openUp ? Math.max(8, rect.top - menuH - 4) : (rect.bottom + 4);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+  }
+}
+window.openHistoryRowMenu = openHistoryRowMenu;
+window.closeHistoryRowMenu = closeHistoryRowMenu;
 
 function scrollHistoryToTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -247,7 +325,7 @@ async function renderHistory() {
       roundFilter.innerHTML = '<option value="">ทุกรอบการรับซื้อ</option>' +
         (rounds || []).map(r => {
           const val = r.supabase_id || r.id;
-          return `<option value="${val}" ${String(val) === String(currentRoundVal) || String(r.id) === String(currentRoundVal) ? 'selected' : ''}>${r.title} (${r.status === 'open' ? '🟢 เปิดอยู่' : '🔒 ปิดแล้ว'})</option>`;
+          return `<option value="${val}" ${String(val) === String(currentRoundVal) || String(r.id) === String(currentRoundVal) ? 'selected' : ''}>${r.title} (${r.status === 'open' ? 'เปิดอยู่' : 'ปิดแล้ว'})</option>`;
         }).join('');
     }
 
@@ -402,9 +480,9 @@ function confirmDeleteSelectedHistory() {
 
   const modal = document.getElementById('confirm-modal');
   document.getElementById('confirm-message').innerHTML = `
-    <span class="confirm-icon">🗑️</span>
+    <span class="confirm-icon"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></span>
     คุณต้องการ <strong>ลบประวัติธุรกรรมที่เลือกทั้งหมด ${selectedIds.length} รายการ</strong> ใช่หรือไม่?<br>
-    <small style="color:var(--danger);">⚠️ การลบนี้จะไม่สามารถกู้คืนกลับมาได้</small>
+    <small style="color:var(--danger);"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> การลบนี้จะไม่สามารถกู้คืนกลับมาได้</small>
   `;
   document.getElementById('confirm-action-btn').onclick = () => deleteSelectedHistory(selectedIds);
   modal.classList.add('show');
@@ -482,7 +560,7 @@ function confirmDeleteAllFilteredHistory() {
 
   const modal = document.getElementById('confirm-modal');
   document.getElementById('confirm-message').innerHTML = `
-    <span class="confirm-icon" style="color:var(--danger);">⚠️</span>
+    <span class="confirm-icon" style="color:var(--danger);"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
     <strong style="color:var(--danger); font-size:1.1rem;">คำเตือนสำคัญมาก!</strong><br><br>
     คุณกำลังจะ <strong>ลบประวัติธุรกรรมทั้งหมดตามตัวกรองนี้ (${count} รายการ)</strong><br>
     <small style="color:var(--text-muted);">ข้อมูลทั้งหมดจะถูกลบออกจากฐานข้อมูลและไม่สามารถกู้คืนได้</small>
@@ -580,8 +658,8 @@ async function renderTruckWeights(targetRoundId = null) {
 
     if (filterEl) {
       filterEl.innerHTML = `
-        ${roundsList.map(r => `<option value="${r.id}">${r.status === 'active' || r.status === 'open' ? '🟢 (กำลังเปิด) ' : '🔒 (ปิดรอบแล้ว) '} ${r.title}</option>`).join('')}
-        <option value="all">📦 ทุกรอบส่งมอบยาง (รวมทั้งหมด)</option>
+        ${roundsList.map(r => `<option value="${r.id}">${r.status === 'active' || r.status === 'open' ? '(กำลังเปิด) ' : '(ปิดรอบแล้ว) '} ${r.title}</option>`).join('')}
+        <option value="all">ทุกรอบส่งมอบยาง (รวมทั้งหมด)</option>
       `;
 
       if (selectedRoundId) {
@@ -604,10 +682,10 @@ async function renderTruckWeights(targetRoundId = null) {
 
     if (titleEl) {
       if (activeRoundObj) {
-        const statusTag = activeRoundObj.status === 'active' || activeRoundObj.status === 'open' ? '🟢 กำลังเปิดรับซื้อ' : '🔒 ปิดรอบส่งมอบแล้ว';
-        titleEl.innerHTML = `⚡ ข้อมูลน้ำหนักรถพ่วงประจำรอบ — <strong>${activeRoundObj.title}</strong> <small style="font-size:0.85rem; font-weight:normal; opacity:0.9;">(${statusTag})</small>`;
+        const statusTag = activeRoundObj.status === 'active' || activeRoundObj.status === 'open' ? 'กำลังเปิดรับซื้อ' : 'ปิดรอบส่งมอบแล้ว';
+        titleEl.innerHTML = `${window.uiIcon('truck', 'lucide-sm')} ข้อมูลน้ำหนักรถพ่วงประจำรอบ — <strong>${activeRoundObj.title}</strong> <small style="font-size:0.85rem; font-weight:normal; opacity:0.9;">(${statusTag})</small>`;
       } else {
-        titleEl.textContent = '⚡ ข้อมูลน้ำหนักรถพ่วง — สรุปรวมทุกรอบส่งมอบยาง';
+        titleEl.textContent = 'ข้อมูลน้ำหนักรถพ่วง — สรุปรวมทุกรอบส่งมอบยาง';
       }
     }
 
@@ -706,13 +784,13 @@ async function renderTruckWeights(targetRoundId = null) {
     const discrepancySubtext = document.getElementById('tw-discrepancy-subtext');
 
     if (Math.abs(discrepancy) < 0.01) {
-      if (discrepancyBadge) discrepancyBadge.innerHTML = '<span class="badge badge-green">🟢 ยอดตรงกัน 100%</span>';
+      if (discrepancyBadge) discrepancyBadge.innerHTML = '<span class="badge badge-green"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#10B981" stroke="none"/></svg> ยอดตรงกัน 100%</span>';
       if (discrepancyText) discrepancyText.textContent = 'ยางรับซื้อจากสมาชิกจัดขึ้นรถพ่วงครบถ้วนแล้วทุกรายการ';
       if (discrepancyWeight) { discrepancyWeight.textContent = '0.00 กก.'; discrepancyWeight.style.color = 'var(--green)'; }
       if (discrepancySubtext) discrepancySubtext.textContent = 'ไม่มีคงเหลือในลาน';
     } else {
-      if (discrepancyBadge) discrepancyBadge.innerHTML = '<span class="badge badge-warning">🟡 ยางคงเหลือในลาน</span>';
-      if (discrepancyText) discrepancyText.innerHTML = `ยางรับซื้อคงเหลือในลานยังไม่ได้ติดป้ายขึ้นรถอีก <strong>${formatNumber(discrepancy)} กก.</strong> <button class="btn btn-warning btn-sm" onclick="goToHistoryForUnassignedTruck('${escapeHTML(selectedRoundId)}')" style="margin-left:8px; padding:2px 10px; font-size:0.75rem; font-weight:600;">🔍 ดูรายการ & แก้ไข</button>`;
+      if (discrepancyBadge) discrepancyBadge.innerHTML = '<span class="badge badge-warning"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#F59E0B" stroke="none"/></svg> ยางคงเหลือในลาน</span>';
+      if (discrepancyText) discrepancyText.innerHTML = `ยางรับซื้อคงเหลือในลานยังไม่ได้ติดป้ายขึ้นรถอีก <strong>${formatNumber(discrepancy)} กก.</strong> <button class="btn btn-warning btn-sm" onclick="goToHistoryForUnassignedTruck('${escapeHTML(selectedRoundId)}')" style="margin-left:8px; padding:2px 10px; font-size:0.75rem; font-weight:600;"> ดูรายการ & แก้ไข</button>`;
       if (discrepancyWeight) { discrepancyWeight.textContent = `${formatNumber(discrepancy)} กก.`; discrepancyWeight.style.color = 'var(--warning)'; }
       if (discrepancySubtext) discrepancySubtext.innerHTML = `ยางที่ชั่งแล้วแต่ยังไม่ระบุรถ <a href="javascript:void(0)" onclick="goToHistoryForUnassignedTruck('${escapeHTML(selectedRoundId)}')" style="color:#f59e0b; text-decoration:underline; font-weight:600; margin-left:4px;">(คลิกดูรายการ)</a>`;
     }
@@ -728,13 +806,13 @@ async function renderTruckWeights(targetRoundId = null) {
       if (tbody) {
         tbody.innerHTML = truckList.map(t => `
           <tr>
-            <td><strong style="color:var(--gold); font-size:1rem;">🚛 ${escapeHTML(t.truck_number)}</strong></td>
+            <td><strong style="color:var(--gold); font-size:1rem;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> ${escapeHTML(t.truck_number)}</strong></td>
             <td>${formatNumber(t.head_weight)} กก.</td>
             <td>${formatNumber(t.trailer_weight)} กก.</td>
             <td style="font-weight:700; color:var(--green); font-size:1rem;">${formatNumber(t.total_weight)} กก.</td>
             <td><span class="badge badge-info">${t.tx_count} เที่ยว (${t.members.size} ราย)</span></td>
             <td>
-              <button class="btn btn-secondary btn-sm" onclick="showTruckMembersModal('${escapeHTML(t.truck_number)}')">🔍 ดูรายชื่อสมาชิกในรถคันนี้</button>
+              <button class="btn btn-secondary btn-sm" onclick="showTruckMembersModal('${escapeHTML(t.truck_number)}')"> ดูรายชื่อสมาชิกในรถคันนี้</button>
             </td>
           </tr>
         `).join('');
@@ -789,7 +867,7 @@ async function showTruckMembersModal(truckNum) {
     const title = document.getElementById('truck-members-modal-title');
     const body = document.getElementById('truck-members-modal-body');
 
-    if (title) title.textContent = `🚛 รายการสมาชิกใน ${cleanTruckNum} (รวม ${list.length} รายการ)`;
+    if (title) title.textContent = `รายการสมาชิกใน ${cleanTruckNum} (รวม ${list.length} รายการ)`;
     
     if (body) {
       body.innerHTML = `
@@ -813,8 +891,8 @@ async function showTruckMembersModal(truckNum) {
                   <td><strong>${escapeHTML(t.member_name)}</strong></td>
                   <td>
                     ${t.trailer_type === 'trailer' 
-                      ? '<span class="badge badge-warning" style="font-size:0.8rem;">🚚 ตัวลูก</span>' 
-                      : '<span class="badge badge-info" style="font-size:0.8rem;">🚛 ตัวแม่</span>'}
+                      ? '<span class="badge badge-warning" style="font-size:0.8rem;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> ตัวลูก</span>' 
+                      : '<span class="badge badge-info" style="font-size:0.8rem;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> ตัวแม่</span>'}
                   </td>
                   <td style="font-weight:700; color:var(--gold); font-size:0.95rem;">${formatNumber(t.final_weight || t.net_weight)} กก.</td>
                   <td>${escapeHTML(t.created_by_name || 'ผู้ดูแลระบบ')}</td>
@@ -1350,7 +1428,7 @@ async function confirmQuickAssignTruck() {
     }
 
     closeQuickAssignTruckModal();
-    showToast(`✅ ระบุ "${chosenTruck}" ให้คุณ ${tx.member_name} เรียบร้อยแล้ว!`, 'success');
+    showToast(`ระบุ "${chosenTruck}" ให้คุณ ${tx.member_name} เรียบร้อยแล้ว!`, 'success');
     await filterHistory();
   } catch (err) {
     console.error('confirmQuickAssignTruck error:', err);
@@ -1368,7 +1446,7 @@ async function confirmQuickAssignTruck() {
 function confirmDeleteTransaction(id) {
   const modal = document.getElementById('confirm-modal');
   document.getElementById('confirm-message').innerHTML = `
-    <span class="confirm-icon">⚠️</span>
+    <span class="confirm-icon"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
     ต้องการลบธุรกรรมนี้ใช่หรือไม่?<br>
     <span style="font-size:0.85rem;color:var(--text-muted);">การลบจะไม่สามารถกู้คืนได้</span>
   `;

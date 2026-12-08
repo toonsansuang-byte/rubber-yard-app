@@ -77,9 +77,9 @@ async function renderDashboard(showSpinner = true, newTransaction = null) {
     const subtitleEl = document.getElementById('dashboard-subtitle');
     if (subtitleEl) {
       if (currentRound && currentRound.status === 'open') {
-        subtitleEl.innerHTML = `<span style="color:#0284c7; font-weight:600;">🌐 สรุปภาพรวมสะสมทุกรอบการรับซื้อ (ทั้งหมด ${totalRoundsCount} รอบ)</span> &nbsp;•&nbsp; <span style="color:#22c55e; font-weight:600;">🟢 กำลังเปิดรอบ: ${escapeHTML(currentRound.title)}</span>`;
+        subtitleEl.innerHTML = `<span style="color:#0284c7; font-weight:600;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg> สรุปภาพรวมสะสมทุกรอบการรับซื้อ (ทั้งหมด ${totalRoundsCount} รอบ)</span> &nbsp;•&nbsp; <span style="color:#22c55e; font-weight:600;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#10B981" stroke="none"/></svg> กำลังเปิดรอบ: ${escapeHTML(currentRound.title)}</span>`;
       } else {
-        subtitleEl.innerHTML = `<span style="color:#0284c7; font-weight:600;">🌐 สรุปภาพรวมสะสมทุกรอบการรับซื้อ (ทั้งหมด ${totalRoundsCount} รอบ)</span>`;
+        subtitleEl.innerHTML = `<span style="color:#0284c7; font-weight:600;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg> สรุปภาพรวมสะสมทุกรอบการรับซื้อ (ทั้งหมด ${totalRoundsCount} รอบ)</span>`;
       }
     }
 
@@ -180,14 +180,14 @@ async function populateDashboardScopeFilter() {
   }
 
   let html = `
-    <option value="current">⚡ รอบส่งมอบปัจจุบัน</option>
-    <option value="season">🏆 รวมตลอดทั้งปี / ปิดหน้ายาง</option>
+    <option value="current">รอบส่งมอบปัจจุบัน</option>
+    <option value="season">รวมตลอดทั้งปี / ปิดหน้ายาง</option>
   `;
 
   if (rounds && rounds.length > 0) {
-    html += '<optgroup label="📜 เลือกรอบส่งมอบยางย้อนหลัง">';
+    html += '<optgroup label="เลือกรอบส่งมอบยางย้อนหลัง">';
     rounds.forEach(r => {
-      const statusText = r.status === 'open' ? '🟢 เปิดอยู่' : '🔒 ปิดแล้ว';
+      const statusText = r.status === 'open' ? 'เปิดอยู่' : 'ปิดแล้ว';
       const title = r.title || `รอบที่ ${r.id}`;
       html += `<option value="round_${r.id}">${title} (${statusText})</option>`;
     });
@@ -331,7 +331,7 @@ async function renderDashboardLeaderboard() {
       const podiumConfig = [
         {
           rank: 1,
-          trophy: '🥇',
+          trophy: '#1',
           title: 'อันดับ 1 (ถ้วยทอง)',
           borderColor: 'rgba(234, 179, 8, 0.6)',
           bgGradient: 'linear-gradient(135deg, rgba(234, 179, 8, 0.18) 0%, rgba(202, 138, 4, 0.06) 100%)',
@@ -339,7 +339,7 @@ async function renderDashboardLeaderboard() {
         },
         {
           rank: 2,
-          trophy: '🥈',
+          trophy: '#2',
           title: 'อันดับ 2 (ถ้วยเงิน)',
           borderColor: 'rgba(203, 213, 225, 0.5)',
           bgGradient: 'linear-gradient(135deg, rgba(203, 213, 225, 0.14) 0%, rgba(148, 163, 184, 0.05) 100%)',
@@ -347,7 +347,7 @@ async function renderDashboardLeaderboard() {
         },
         {
           rank: 3,
-          trophy: '🥉',
+          trophy: '#3',
           title: 'อันดับ 3 (ถ้วยทองแดง)',
           borderColor: 'rgba(217, 119, 6, 0.5)',
           bgGradient: 'linear-gradient(135deg, rgba(217, 119, 6, 0.14) 0%, rgba(180, 83, 9, 0.05) 100%)',
@@ -393,13 +393,13 @@ async function renderDashboardLeaderboard() {
         let rankBadge = '';
         let rowStyle = '';
         if (idx === 0) {
-          rankBadge = `<span style="font-size:1.15rem;" title="อันดับ 1">🥇 1</span>`;
+          rankBadge = `<span style="font-size:1.15rem;" title="อันดับ 1">#1 1</span>`;
           rowStyle = 'background:rgba(234, 179, 8, 0.08); font-weight:600;';
         } else if (idx === 1) {
-          rankBadge = `<span style="font-size:1.15rem;" title="อันดับ 2">🥈 2</span>`;
+          rankBadge = `<span style="font-size:1.15rem;" title="อันดับ 2">#2 2</span>`;
           rowStyle = 'background:rgba(203, 213, 225, 0.06); font-weight:600;';
         } else if (idx === 2) {
-          rankBadge = `<span style="font-size:1.15rem;" title="อันดับ 3">🥉 3</span>`;
+          rankBadge = `<span style="font-size:1.15rem;" title="อันดับ 3">#3 3</span>`;
           rowStyle = 'background:rgba(217, 119, 6, 0.06); font-weight:600;';
         } else {
           rankBadge = `<span class="badge" style="background:rgba(255,255,255,0.06); font-size:0.9rem; padding:2px 8px;">${idx + 1}</span>`;
