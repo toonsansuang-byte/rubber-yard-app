@@ -389,8 +389,23 @@
   }
 
   /**
+   * ลบรหัสผ่านสมาชิกที่ค้างอยู่ใน LocalStorage Cache (ป้องกันรหัสเก่าค้างเครื่อง)
+   */
+  function clearStoredMemberPassword(code) {
+    if (!code) return;
+    try {
+      const pwdMap = JSON.parse(localStorage.getItem('member_passwords_cache_v1') || '{}');
+      const norm = window.normalizeMemberCodeStr ? window.normalizeMemberCodeStr(code) : code;
+      delete pwdMap[code];
+      delete pwdMap[norm];
+      localStorage.setItem('member_passwords_cache_v1', JSON.stringify(pwdMap));
+    } catch (e) {}
+  }
+
+  /**
    * จัดการการล็อกอินของสมาชิก (Member Portal)
-   * รองรับทั้งรหัสผ่านที่ตั้งใหม่, เบอร์โทร, หรือรหัสสมาชิกตั้งต้น
+   * ใช้รหัสผ่านจากฐานข้อมูล (Supabase/SQLite) เป็นแหล่งข้อมูลหลักเพียงแหล่งเดียว
+   * เพื่อไม่ให้รหัสผ่านเก่าจาก Cache เครื่องอื่นใช้งานได้หลังเปลี่ยนรหัส
    */
   async function handleMemberLogin() {
     const rawCode = document.getElementById('member-login-code').value.trim();
@@ -408,15 +423,65 @@
     if (typeof window.showLoading === 'function') window.showLoading('กำลังเข้าสู่ระบบสมาชิก...');
     try {
       const codeNormalized = window.normalizeMemberCodeStr ? window.normalizeMemberCodeStr(rawCode) : rawCode;
+      const isOnline = Boolean(window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline());
 
-      // ค้นหาข้อมูลสมาชิกจาก Desktop SQLite, Supabase หรือ IndexedDB
+      // ค้นหาข้อมูลสมาชิกจาก Supabase (เมื่อออนไลน์) / Desktop SQLite / Offline Cache
       let memberMatch = null;
-      if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
+      let loadedFromDB = false;
+
+      // 1. หากออนไลน์ ให้ดึงข้อมูลล่าสุดจาก Supabase ก่อนเสมอ (ทั้งฝั่งเว็บและ Desktop) เพื่อให้รหัสผ่านที่เปลี่ยนจากมือถือมีผลทันทีทุกเครื่อง
+      if (isOnline) {
+        try {
+          const { data: cloudMembers, error } = await window.sb.from('members')
+            .select('*')
+            .or(`code.eq.${codeNormalized},code.eq.${rawCode}`);
+
+          if (!error && cloudMembers && cloudMembers.length > 0) {
+            memberMatch = cloudMembers[0];
+            loadedFromDB = true;
+
+            // ซิงค์ข้อมูลล่าสุด (รวมถึงรหัสผ่านใหม่จาก Cloud) ลง SQLite ใน Desktop ด้วย
+            if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
+              try {
+                const localRows = await window.desktopDB.query('SELECT id, password FROM members WHERE code = ? OR code = ?', [memberMatch.code, codeNormalized]);
+                const syncFields = {
+                  name: memberMatch.name,
+                  phone: memberMatch.phone || '',
+                  account_no: memberMatch.account_no || ''
+                };
+                if (Object.prototype.hasOwnProperty.call(memberMatch, 'password')) {
+                  syncFields.password = memberMatch.password || '';
+                }
+                if (localRows && localRows.length > 0) {
+                  await window.desktopDB.update('members', syncFields, { id: localRows[0].id });
+                  // หาก Cloud ยังไม่มีคอลัมน์ password ให้คงค่าจาก SQLite ไว้ตรวจ
+                  if (!Object.prototype.hasOwnProperty.call(memberMatch, 'password') && localRows[0].password) {
+                    memberMatch.password = localRows[0].password;
+                  }
+                }
+              } catch (syncErr) {
+                console.warn('[auth.js] Sync cloud member to SQLite error:', syncErr);
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('[auth.js] Members table cloud query error:', e);
+        }
+      }
+
+      // 2. Fallback: อ่านจาก Desktop SQLite (กรณีออฟไลน์หรือ Cloud ตอบไม่ทัน)
+      if (!memberMatch && typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
         try {
           const members = await window.desktopDB.query('SELECT * FROM members WHERE code = ? OR code = ?', [codeNormalized, rawCode]);
-          if (members && members.length > 0) memberMatch = members[0];
+          if (members && members.length > 0) {
+            memberMatch = members[0];
+            loadedFromDB = true;
+          }
         } catch (e) {}
-      } else if (typeof window.isAppOffline === 'function' && window.isAppOffline()) {
+      }
+
+      // 3. Fallback: เว็บออฟไลน์
+      if (!memberMatch && typeof window.isAppOffline === 'function' && window.isAppOffline()) {
         try {
           if (typeof window.getOfflineMembers === 'function') {
             const offlineMembers = await window.getOfflineMembers(rawCode);
@@ -425,21 +490,9 @@
             }
           }
         } catch (e) {}
-      } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-        try {
-          const { data: members, error } = await window.sb.from('members')
-            .select('*')
-            .or(`code.eq.${codeNormalized},code.eq.${rawCode}`);
-
-          if (!error && members && members.length > 0) {
-            memberMatch = members[0];
-          }
-        } catch (e) {
-          console.warn('[auth.js] Members table query error:', e);
-        }
       }
 
-      // Fallback: check SEED_MEMBERS array
+      // 4. Fallback: SEED_MEMBERS array
       if (!memberMatch && typeof window.SEED_MEMBERS !== 'undefined') {
         const seedFound = window.SEED_MEMBERS.find(m => (window.normalizeMemberCodeStr ? window.normalizeMemberCodeStr(m.code) : m.code) === codeNormalized || m.code === rawCode);
         if (seedFound) {
@@ -456,7 +509,6 @@
         return;
       }
 
-      const storedLocalPwd = getStoredMemberPassword(memberMatch.code);
       const passInputNorm = window.normalizeMemberCodeStr ? window.normalizeMemberCodeStr(rawPassword) : rawPassword;
       const codeNorm = window.normalizeMemberCodeStr ? window.normalizeMemberCodeStr(memberMatch.code) : memberMatch.code;
 
@@ -464,7 +516,22 @@
       let needsRehash = false;
       let newSaltedHash = null;
 
-      const targetStoredPwd = storedLocalPwd || memberMatch.password;
+      // Single Source of Truth: เมื่อมีคอลัมน์ password จาก DB ให้เชื่อค่าใน DB เสมอ (ห้ามให้ Cache เก่ามาทับ!)
+      const hasDbPasswordField = loadedFromDB && Object.prototype.hasOwnProperty.call(memberMatch, 'password');
+      let targetStoredPwd = '';
+      if (hasDbPasswordField) {
+        targetStoredPwd = (memberMatch.password || '').trim();
+        if (targetStoredPwd) {
+          // อัปเดต localStorage cache ให้ตรงกับ DB ล่าสุดเสมอ
+          setStoredMemberPassword(memberMatch.code, targetStoredPwd);
+        } else {
+          // ถ้าใน DB เป็นค่าว่าง (ยังไม่เคยตั้งหรือถูกรีเซ็ตเป็นค่าเริ่มต้น) ให้ล้าง Cache เก่าทิ้ง
+          clearStoredMemberPassword(memberMatch.code);
+        }
+      } else {
+        // กรณีออฟไลน์บนเว็บ (ไม่มี SQLite) หรือ Cloud ยังไม่ถูกเพิ่มคอลัมน์ password
+        targetStoredPwd = (memberMatch.password || getStoredMemberPassword(memberMatch.code) || '').trim();
+      }
 
       if (targetStoredPwd) {
         const verifyRes = await window.verifyPassword(rawPassword, targetStoredPwd, memberMatch.code);
@@ -497,7 +564,7 @@
               await window.desktopDB.run('UPDATE members SET password = ? WHERE code = ? OR code = ?', [newSaltedHash, memberMatch.code, codeNorm]);
             } catch (e) {}
           }
-          if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
+          if (isOnline) {
             try {
               await window.sb.from('members').update({ password: newSaltedHash }).or(`code.eq.${memberMatch.code},code.eq.${codeNorm}`);
             } catch (e) {}
@@ -708,28 +775,54 @@
     try {
       const code = window.currentMemberUser.code;
       const codeNorm = window.normalizeMemberCodeStr ? window.normalizeMemberCodeStr(code) : code;
+      const isDesktop = typeof window.isDesktopApp === 'function' && window.isDesktopApp();
+      const isOnline = Boolean(window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline());
+
+      if (!isDesktop && !isOnline) {
+        if (typeof window.showToast === 'function') {
+          window.showToast('กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนเปลี่ยนรหัสผ่าน เพื่อให้รหัสผ่านใหม่มีผลกับทุกเครื่อง', 'error');
+        }
+        if (typeof window.hideLoading === 'function') window.hideLoading();
+        return;
+      }
 
       let member = null;
-      try {
-        if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
+      let loadedFromDB = false;
+      if (isOnline) {
+        try {
           const { data: memberData } = await window.sb.from('members')
             .select('*')
             .or(`code.eq.${code},code.eq.${codeNorm}`)
             .maybeSingle();
-          if (memberData) member = memberData;
-        }
-      } catch (e) {}
+          if (memberData) {
+            member = memberData;
+            loadedFromDB = true;
+          }
+        } catch (e) {}
+      }
+
+      if (!member && isDesktop) {
+        try {
+          const rows = await window.desktopDB.query('SELECT * FROM members WHERE code = ? OR code = ?', [code, codeNorm]);
+          if (rows && rows.length > 0) {
+            member = rows[0];
+            loadedFromDB = true;
+          }
+        } catch (e) {}
+      }
 
       if (!member) {
         member = { code: code, name: window.currentMemberUser.name };
       }
 
-      const storedLocalPwd = getStoredMemberPassword(code);
       const passInputNorm = window.normalizeMemberCodeStr ? window.normalizeMemberCodeStr(oldPwd) : oldPwd;
       const codeNormTarget = window.normalizeMemberCodeStr ? window.normalizeMemberCodeStr(member.code) : member.code;
 
       let isOldValid = false;
-      const targetStoredPwd = storedLocalPwd || member.password;
+      const hasDbPasswordField = loadedFromDB && Object.prototype.hasOwnProperty.call(member, 'password');
+      const targetStoredPwd = hasDbPasswordField
+        ? (member.password || '').trim()
+        : (member.password || getStoredMemberPassword(code) || '').trim();
 
       if (targetStoredPwd) {
         const verifyRes = await window.verifyPassword(oldPwd, targetStoredPwd, code);
@@ -751,36 +844,53 @@
       }
 
       const hashedNewPwd = await window.hashPassword(newPwd, code);
+      let cloudUpdated = false;
 
-      // Save to local cache first
+      // 1. อัปเดตบน Supabase Cloud ก่อน และตรวจสอบ Error จริงเสมอ (ห้ามบันทึกแค่ localStorage หลอกๆ!)
+      if (isOnline) {
+        const { data: updatedRows, error: cloudErr } = await window.sb.from('members')
+          .update({ password: hashedNewPwd })
+          .or(`code.eq.${code},code.eq.${codeNorm}`)
+          .select('code');
+
+        if (cloudErr) {
+          console.error('[auth.js] Supabase member password update error:', cloudErr);
+          const isMissingCol = cloudErr.code === '42703' || (cloudErr.message && cloudErr.message.includes('password'));
+          if (isMissingCol) {
+            throw new Error('ฐานข้อมูลเซิร์ฟเวอร์ (Supabase) ยังไม่มีคอลัมน์ password ในตาราง members กรุณาแจ้งแอดมินเพิ่มคอลัมน์ก่อนเปลี่ยนรหัสผ่าน');
+          }
+          throw new Error('ไม่สามารถบันทึกรหัสผ่านขึ้นเซิร์ฟเวอร์ได้: ' + cloudErr.message);
+        }
+        if (!updatedRows || updatedRows.length === 0) {
+          throw new Error('ไม่พบข้อมูลสมาชิกบนเซิร์ฟเวอร์ หรือไม่มีสิทธิ์แก้ไขรหัสผ่าน');
+        }
+        cloudUpdated = true;
+      }
+
+      // 2. อัปเดต SQLite local DB (ฝั่ง Desktop) และเข้าคิวซิงค์หากออฟไลน์
+      if (isDesktop) {
+        await window.desktopDB.run(
+          'UPDATE members SET password = ? WHERE code = ? OR code = ?',
+          [hashedNewPwd, code, codeNorm]
+        );
+        if (!cloudUpdated) {
+          const localRows = await window.desktopDB.query('SELECT id FROM members WHERE code = ? OR code = ? LIMIT 1', [code, codeNorm]);
+          const localId = localRows && localRows[0] ? localRows[0].id : null;
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'members',
+            action: 'UPDATE',
+            row_data: JSON.stringify({ code: codeNorm || code, password: hashedNewPwd }),
+            local_id: localId
+          });
+        }
+      }
+
+      // 3. อัปเดต localStorage Cache หลังจากบันทึกลง DB สำเร็จแล้วเท่านั้น
       setStoredMemberPassword(code, hashedNewPwd);
-
-      // Update SQLite local DB for offline member login
-      if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
-        try {
-          await window.desktopDB.run(
-            'UPDATE members SET password = ? WHERE code = ? OR code = ?',
-            [hashedNewPwd, code, codeNorm]
-          );
-        } catch (dbErr) {
-          console.warn('[auth.js] desktopDB member password update error:', dbErr);
-        }
-      }
-
-      // Update Supabase members table
-      if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-        try {
-          await window.sb.from('members')
-            .update({ password: hashedNewPwd })
-            .or(`code.eq.${code},code.eq.${codeNorm}`);
-        } catch (e) {
-          console.warn('[auth.js] Supabase password update skipped:', e);
-        }
-      }
 
       closeMemberChangePasswordModal();
       if (typeof window.showToast === 'function') {
-        window.showToast('🔐 เปลี่ยนรหัสผ่านใหม่เรียบร้อยแล้ว! กรุณาใช้รหัสผ่านใหม่ในการเข้าสู่ระบบครั้งถัดไป', 'success');
+        window.showToast('🔐 เปลี่ยนรหัสผ่านใหม่เรียบร้อยแล้ว! รหัสผ่านเดิมไม่สามารถใช้งานได้อีกต่อไป', 'success');
       }
     } catch (err) {
       if (typeof window.showToast === 'function') window.showToast('เปลี่ยนรหัสผ่านไม่สำเร็จ: ' + err.message, 'error');
@@ -867,33 +977,54 @@
     if (typeof window.showLoading === 'function') window.showLoading();
     try {
       const member = currentResetTargetMember;
+      const codeNorm = window.normalizeMemberCodeStr ? window.normalizeMemberCodeStr(member.code) : member.code;
       const hashedPwd = await window.hashPassword(newPwdPlain, member.code);
+      const isDesktop = typeof window.isDesktopApp === 'function' && window.isDesktopApp();
+      const isOnline = Boolean(window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline());
 
-      // บันทึกลงใน local cache
+      if (!isDesktop && !isOnline) {
+        throw new Error('กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนรีเซ็ตรหัสผ่านสมาชิก');
+      }
+
+      let cloudUpdated = false;
+      // 1. อัปเดตใน Supabase members table โดยจับคู่ด้วย code (เพราะ SQLite id ไม่ตรงกับ Supabase id)
+      if (isOnline) {
+        const { data: updatedRows, error: cloudErr } = await window.sb.from('members')
+          .update({ password: hashedPwd })
+          .or(`code.eq.${member.code},code.eq.${codeNorm}`)
+          .select('code');
+
+        if (cloudErr) {
+          console.error('[auth.js] Supabase admin reset password error:', cloudErr);
+          const isMissingCol = cloudErr.code === '42703' || (cloudErr.message && cloudErr.message.includes('password'));
+          if (isMissingCol) {
+            throw new Error('ฐานข้อมูล Supabase ยังไม่มีคอลัมน์ password ในตาราง members กรุณาเพิ่มคอลัมน์ password บน Supabase ก่อน');
+          }
+          throw new Error('อัปเดตรหัสผ่านขึ้นเซิร์ฟเวอร์ไม่สำเร็จ: ' + cloudErr.message);
+        }
+        if (updatedRows && updatedRows.length > 0) {
+          cloudUpdated = true;
+        }
+      }
+
+      // 2. อัปเดตใน SQLite local DB (และเข้าคิวซิงค์ถ้าออฟไลน์)
+      if (isDesktop) {
+        await window.desktopDB.run(
+          'UPDATE members SET password = ? WHERE id = ? OR code = ? OR code = ?',
+          [hashedPwd, member.id, member.code, codeNorm]
+        );
+        if (!cloudUpdated) {
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'members',
+            action: 'UPDATE',
+            row_data: JSON.stringify({ code: member.code, password: hashedPwd }),
+            local_id: member.id
+          });
+        }
+      }
+
+      // 3. บันทึกลง local cache หลัง DB อัปเดตสำเร็จแล้ว
       setStoredMemberPassword(member.code, hashedPwd);
-
-      // อัปเดตใน SQLite local DB
-      if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
-        try {
-          await window.desktopDB.run(
-            'UPDATE members SET password = ? WHERE id = ? OR code = ?',
-            [hashedPwd, member.id, member.code]
-          );
-        } catch (dbErr) {
-          console.warn('[auth.js] desktopDB admin reset member password update error:', dbErr);
-        }
-      }
-
-      // อัปเดตใน Supabase members table
-      if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-        try {
-          await window.sb.from('members')
-            .update({ password: hashedPwd })
-            .eq('id', member.id);
-        } catch (e) {
-          console.warn('[auth.js] Supabase password column update skipped:', e);
-        }
-      }
 
       const staffName = window.currentUser?.display_name || window.currentUser?.username || 'เจ้าหน้าที่';
       try {
@@ -1279,6 +1410,7 @@
   window.handleLogout = handleLogout;
   window.getStoredMemberPassword = getStoredMemberPassword;
   window.setStoredMemberPassword = setStoredMemberPassword;
+  window.clearStoredMemberPassword = clearStoredMemberPassword;
   window.handleMemberLogin = handleMemberLogin;
   window.handleMemberLogout = handleMemberLogout;
   window.saveProfileName = saveProfileName;

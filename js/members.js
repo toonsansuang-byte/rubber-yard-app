@@ -28,13 +28,16 @@
               for (const cm of cloudMembers) {
                 const existing = await window.desktopDB.select('members', ['id'], { code: cm.code });
                 if (existing && existing.length > 0) {
-                  await window.desktopDB.update('members', {
+                  const updateFields = {
                     name: cm.name,
                     phone: cm.phone || '',
                     account_no: cm.account_no || '',
-                    password: cm.password || '',
                     created_at: cm.created_at || new Date().toISOString()
-                  }, { code: cm.code });
+                  };
+                  if (Object.prototype.hasOwnProperty.call(cm, 'password')) {
+                    updateFields.password = cm.password || '';
+                  }
+                  await window.desktopDB.update('members', updateFields, { code: cm.code });
                 } else {
                   await window.desktopDB.insert('members', {
                     code: cm.code,
