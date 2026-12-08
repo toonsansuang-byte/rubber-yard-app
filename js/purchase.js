@@ -50,26 +50,6 @@ function decodeTripsFromTruckNumber(truckNumStr) {
   return { cleanTruckNumber: truckNumStr, extractedTrips: null };
 }
 
-function updatePurchaseDualModeUI() {
-  const badgeEl = document.getElementById('dual-mode-purchase-badge');
-  const btnEl = document.getElementById('save-transaction-btn') || document.getElementById('save-tx-btn');
-  const isDual = cachedSettings?.dual_station_mode === true;
-
-  if (badgeEl) {
-    if (isDual) {
-      badgeEl.className = 'dual-mode-badge active';
-      badgeEl.innerHTML = `<span class="live-dot"></span> ⚡ โหมด 2 เครื่อง: <strong>เปิดใช้งานอยู่</strong> (เครื่องนี้ = สถานีชั่ง ส่งข้อมูลไปสถานีออกใบเสร็จ)`;
-    } else {
-      badgeEl.className = 'dual-mode-badge inactive';
-      badgeEl.innerHTML = `<span class="live-dot yellow"></span> ⚪ โหมด 2 เครื่อง: <strong>ปิดอยู่</strong> (บันทึกและพิมพ์ในเครื่องเดียว)`;
-    }
-  }
-
-  if (btnEl) {
-    btnEl.innerHTML = isDual ? '📤 ส่งข้อมูลไปสถานีออกใบเสร็จ' : '💾 บันทึกธุรกรรม';
-  }
-}
-
 async function initPurchase(forceReset = false) {
   if (editingTransaction && !forceReset) {
     return;
@@ -122,7 +102,6 @@ async function initPurchase(forceReset = false) {
   trips = [{ grossWeight: 0 }];
   renderTrips();
   calculatePrice();
-  updatePurchaseDualModeUI();
   updatePurchaseTruckIndicator();
 }
 
@@ -633,11 +612,6 @@ function selectRubberType(type, savePreference = true) {
 }
 window.selectRubberType = selectRubberType;
 
-function onRubberTypeChange() {
-  const type = document.getElementById('rubber-type')?.value || 'cup';
-  selectRubberType(type);
-}
-
 function calculatePrice() {
   const cartWeight = parseFloat(document.getElementById('cart-weight').value) || 0;
   const auctionPrice = parseFloat(document.getElementById('price-per-kg').value) || 0;
@@ -815,8 +789,6 @@ async function saveTransaction(confirmOpts = {}) {
   const deductionAmount = Math.round((totalNet * deductionPercent / 100) * 100) / 100;
   const finalWeight = Math.round(Math.max(0, totalNet - deductionAmount) * 100) / 100;
   const totalPrice = Math.round((finalWeight * netPricePerKg) * 100) / 100;
-
-  const isDualMode = cachedSettings?.dual_station_mode === true;
 
   const encodedTruckNumber = encodeTripsIntoTruckNumber(truckNumber, tripDetails);
 
@@ -1038,67 +1010,8 @@ async function saveTransaction(confirmOpts = {}) {
   }
 
   try {
-    if (isDualMode) {
-      // Station 1: Submit data to pending_transactions table
-      const pendingPayload = {
-        member_code: selectedMember.code,
-        member_name: selectedMember.name,
-        member_account_no: selectedMember.account_no || '',
-        rubber_type: rubberType,
-        gross_weight: totalGross,
-        cart_weight: totalCart,
-        net_weight: totalNet,
-        deduction_percent: deductionPercent,
-        final_weight: finalWeight,
-        auction_price: auctionPrice,
-        yard_fee: yardFee,
-        price_per_kg: netPricePerKg,
-        total_price: totalPrice,
-        buyer_name: currentAuctionBuyer,
-        auction_buyer: currentAuctionBuyer,
-        sequence_no: nextSeqNo,
-        seq_no: nextSeqNo,
-        queue_no: 0,
-        trips: tripDetails,
-        trips_detail: tripDetails,
-        trip_count: tripDetails.length,
-        round_id: currentRound ? currentRound.id : null,
-        truck_number: encodedTruckNumber,
-        trailer_type: trailerType,
-        status: 'pending',
-        created_by_user_id: currentUser ? currentUser.id : null,
-        created_by_username: currentUser ? currentUser.username : 'user',
-        created_by_display_name: currentUser ? currentUser.display_name : 'ผู้ดูแลระบบ',
-        date: new Date().toISOString()
-      };
-
-      let data, error;
-      if (isDesktopApp()) {
-        data = await window.desktopDB.insert('pending_transactions', {
-          ...pendingPayload,
-          trips_detail: JSON.stringify(tripDetails)
-        });
-        // Also send to Supabase so Station 2 sees it in Realtime!
-        if (sb && !isAppOffline()) {
-          try {
-            await sb.from('pending_transactions').insert(pendingPayload);
-          } catch (pe) {
-            console.warn('Pending tx cloud sync error:', pe);
-          }
-        }
-      } else {
-        let res = await sb.from('pending_transactions').insert(pendingPayload).select().single();
-        data = res.data;
-        error = res.error;
-      }
-
-      if (error) throw error;
-
-      showToast(`📤 ส่งข้อมูลของ ${selectedMember.name} (${formatNumber(finalWeight)} กก. ยอด ${formatNumber(totalPrice)} ฿) ไปสถานีออกใบเสร็จเรียบร้อยแล้ว!`);
-      await initPurchase();
-    } else {
-      // Single Station Mode: Save directly to SQLite & Print immediately
-      const payload = {
+    // Save directly to SQLite / Supabase & Print immediately
+    const payload = {
         member_code: selectedMember.code,
         member_name: selectedMember.name,
         member_account_no: selectedMember.account_no || '',
@@ -1312,7 +1225,6 @@ async function saveTransaction(confirmOpts = {}) {
       showToast(`บันทึกธุรกรรมสำเร็จ! ${tripDetails.length} เที่ยว ยอดเงิน ${formatNumber(totalPrice)} บาท`);
       showReceipt(receiptObj);
       await initPurchase();
-    }
   } catch (err) {
     showToast('บันทึกไม่สำเร็จ: ' + err.message, 'error');
   }
@@ -1320,368 +1232,6 @@ async function saveTransaction(confirmOpts = {}) {
   } finally {
     isSavingTransaction = false;
   }
-}
-
-// ========== PENDING TRANSACTIONS (DUAL STATION MODE) ==========
-async function renderPendingTransactions() {
-  try {
-    const { data: pendingList, error } = await sb.from('pending_transactions')
-      .select('*')
-      .eq('status', 'pending')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.warn('Pending transactions table check skipped:', error);
-      return;
-    }
-
-    const list = pendingList || [];
-    const tbody = document.getElementById('pending-table-body');
-    const emptyState = document.getElementById('pending-empty');
-    const badgeEl = document.getElementById('pending-badge-count');
-
-    if (badgeEl) {
-      if (list.length > 0) {
-        badgeEl.textContent = list.length;
-        badgeEl.style.display = 'inline-block';
-      } else {
-        badgeEl.style.display = 'none';
-      }
-    }
-
-    if (!tbody) return;
-
-    if (list.length === 0) {
-      tbody.innerHTML = '';
-      emptyState.style.display = 'block';
-      tbody.closest('.table-container').style.display = 'none';
-    } else {
-      emptyState.style.display = 'none';
-      tbody.closest('.table-container').style.display = 'block';
-      tbody.innerHTML = list.map(p => `
-        <tr style="cursor:pointer;" onclick="openPendingDetailModal('${p.id}')">
-          <td>${formatDateTime(p.date || p.created_at)}</td>
-          <td><span class="badge badge-green">${p.member_code}</span></td>
-          <td>
-            <strong style="color: #38bdf8; text-decoration: underline;" title="คลิกเพื่อดูรายละเอียด">
-              ${p.member_name} 🔍
-            </strong>
-          </td>
-          <td>${formatNumber(p.final_weight || p.net_weight)} กก.</td>
-          <td style="font-weight:600; color: var(--gold);">${formatNumber(p.total_price)} ฿</td>
-          <td><span class="badge" style="background:rgba(255,255,255,0.08);">${p.created_by_display_name || 'เครื่อง 1'}</span></td>
-          <td><span class="badge badge-warning">⏳ รอยืนยัน</span></td>
-          <td onclick="event.stopPropagation()">
-            <button class="btn btn-info btn-sm" onclick="openPendingDetailModal('${p.id}')">🔍 ดูรายละเอียด</button>
-            <button class="btn btn-primary btn-sm" onclick="confirmPendingTransaction('${p.id}')" style="margin-left:4px;">✅ ยืนยัน & พิมพ์</button>
-            <button class="btn btn-danger btn-sm" onclick="rejectPendingTransaction('${p.id}')" style="margin-left:4px;">↩️ ตีกลับ</button>
-          </td>
-        </tr>
-      `).join('');
-    }
-  } catch (err) {
-    console.error('renderPendingTransactions error:', err);
-  }
-}
-
-let currentPendingDetailItem = null;
-
-async function openPendingDetailModal(pendingId) {
-  showLoading();
-  try {
-    const { data: p, error } = await sb.from('pending_transactions').select('*').eq('id', pendingId).single();
-    if (error || !p) throw new Error('ไม่พบข้อมูลรายการรอยืนยัน');
-
-    currentPendingDetailItem = p;
-    const bodyEl = document.getElementById('pending-detail-body');
-    const footerEl = document.getElementById('pending-detail-actions');
-
-    const tripsList = p.trips || [];
-    let tripsHtml = '';
-    if (tripsList.length > 0) {
-      tripsHtml = `
-        <div style="margin-top:14px; border-top:1px dashed var(--border); padding-top:10px;">
-          <div style="font-weight:600; margin-bottom:8px; font-size:0.9rem;">⚖️ รายละเอียดเที่ยวชั่งน้ำหนัก (${tripsList.length} เที่ยว):</div>
-          <table class="data-table" style="font-size:0.85rem;">
-            <thead>
-              <tr>
-                <th>เที่ยวที่</th>
-                <th>น้ำหนักชั่งรวม</th>
-                <th>หักรถเข็น</th>
-                <th>น้ำหนักสุทธิ</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${tripsList.map(t => `
-                <tr>
-                  <td>เที่ยวที่ ${t.trip}</td>
-                  <td>${formatNumber(t.gross_weight)} กก.</td>
-                  <td>${formatNumber(t.cart_weight)} กก.</td>
-                  <td><strong>${formatNumber(t.net_weight)} กก.</strong></td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
-    }
-
-    const deductPct = Number(p.deduction_percent || 0);
-
-    bodyEl.innerHTML = `
-      <div style="background:rgba(255,255,255,0.03); padding:16px; border-radius:var(--radius-md); border:1px solid var(--border);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid var(--border); padding-bottom:10px;">
-          <div>
-            <span class="badge badge-green" style="font-size:0.95rem;">${p.member_code}</span>
-            <strong style="font-size:1.15rem; margin-left:8px;">${p.member_name}</strong>
-          </div>
-          <span class="badge badge-warning" style="font-size:0.85rem;">⏳ รอยืนยัน (จากเครื่อง 1)</span>
-        </div>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.9rem;">
-          <div><strong>📅 วันเวลาที่ชั่ง:</strong> ${formatDateTime(p.date || p.created_at)}</div>
-          <div><strong>👤 ผู้ชั่ง (เครื่อง 1):</strong> ${p.created_by_display_name || 'พนักงานชั่ง'}</div>
-          <div><strong>💳 เลขบัญชี:</strong> ${p.member_account_no || 'ไม่มีเลขบัญชี'}</div>
-          <div><strong>🍃 ประเภทยาง:</strong> ${(window.RUBBER_TYPES_MAP && window.RUBBER_TYPES_MAP[p.rubber_type]) || (p.rubber_type === 'overnight' ? 'ยางพักคืน' : 'ยางก้อนถ้วย')}</div>
-        </div>
-
-        ${tripsHtml}
-
-        <div style="margin-top:14px; border-top:1px dashed var(--border); padding-top:10px; display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.9rem;">
-          <div><strong>น้ำหนักสุทธิรวม:</strong> ${formatNumber(p.net_weight)} กก.</div>
-          <div><strong>หักเปอร์เซ็นต์ (${deductPct}%):</strong> -${formatNumber(Number(p.net_weight) - Number(p.final_weight))} กก.</div>
-          <div style="grid-column: span 2; font-size:1.05rem; font-weight:600; color:var(--green);">
-            ⚖️ น้ำหนักสุทธิหลังหัก: ${formatNumber(p.final_weight)} กก.
-          </div>
-        </div>
-
-        <div style="margin-top:14px; border-top:1px dashed var(--border); padding-top:10px; display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.9rem;">
-          <div><strong>ราคาประมูล:</strong> ${formatNumber(p.auction_price !== undefined ? p.auction_price : (Number(p.price_per_kg) + Number(p.yard_fee || 0.5)))} บาท/กก.</div>
-          <div><strong>หักค่าบริหารจัดการ:</strong> -${formatNumber(p.yard_fee !== undefined ? p.yard_fee : 0.5)} บาท/กก.</div>
-          <div><strong>ราคาสุทธิต่อ กก.:</strong> ${formatNumber(p.price_per_kg)} บาท/กก.</div>
-          <div style="font-size:1.25rem; font-weight:700; color:var(--gold);">
-            💰 ยอดเงินรวม: ${formatNumber(p.total_price)} บาท
-          </div>
-        </div>
-      </div>
-    `;
-
-    footerEl.innerHTML = `
-      <button class="btn btn-primary" onclick="confirmPendingTransactionFromModal('${p.id}')">
-        ✅ ยืนยัน & พิมพ์ใบเสร็จ
-      </button>
-      <button class="btn btn-danger" onclick="rejectPendingTransactionFromModal('${p.id}')">
-        ↩️ ตีกลับรายการ
-      </button>
-      <button class="btn btn-secondary" onclick="closePendingDetailModal()">
-        ปิด
-      </button>
-    `;
-
-    document.getElementById('pending-detail-modal').classList.add('show');
-  } catch (err) {
-    showToast('เปิดดูรายละเอียดไม่สำเร็จ: ' + err.message, 'error');
-  }
-  hideLoading();
-}
-
-function closePendingDetailModal() {
-  document.getElementById('pending-detail-modal').classList.remove('show');
-}
-
-async function confirmPendingTransactionFromModal(id) {
-  closePendingDetailModal();
-  await confirmPendingTransaction(id);
-}
-
-async function rejectPendingTransactionFromModal(id) {
-  closePendingDetailModal();
-  await rejectPendingTransaction(id);
-}
-
-async function confirmPendingTransaction(pendingId) {
-  showLoading();
-  try {
-    const { data: p, error: fetchErr } = await sb.from('pending_transactions').select('*').eq('id', pendingId).single();
-    if (fetchErr || !p) throw new Error('ไม่พบข้อมูลรายการรอยืนยัน');
-
-    let recoveredTrips = p.trips || p.trips_detail || p.trip_details;
-    if (!recoveredTrips || (Array.isArray(recoveredTrips) && recoveredTrips.length === 0)) {
-      if (p.truck_number) {
-        const decoded = decodeTripsFromTruckNumber(p.truck_number);
-        if (Array.isArray(decoded.extractedTrips) && decoded.extractedTrips.length > 0) {
-          recoveredTrips = decoded.extractedTrips;
-        }
-      }
-    }
-
-    if (!recoveredTrips || (Array.isArray(recoveredTrips) && recoveredTrips.length === 0)) {
-      try {
-        const key1 = p.id ? localStorage.getItem('pending_trips_' + p.id) : null;
-        const key2 = (p.member_code && p.gross_weight) ? localStorage.getItem('pending_trips_v2_' + p.member_code + '_' + p.gross_weight) : null;
-        const key3 = (p.member_code && p.gross_weight) ? localStorage.getItem('tx_trips_v2_' + p.member_code + '_' + p.gross_weight) : null;
-        const memCache = window._transactionTripsCache && window._transactionTripsCache[`${p.member_code}_${p.gross_weight}`];
-        
-        const rawStr = key1 || key2 || key3;
-        if (Array.isArray(memCache) && memCache.length > 0) recoveredTrips = memCache;
-        else if (rawStr && rawStr.startsWith('[')) recoveredTrips = JSON.parse(rawStr);
-      } catch (e) {}
-    }
-
-    const frozenBuyerName = p.buyer_name || p.auction_buyer || (p.id ? localStorage.getItem('tx_buyer_' + p.id) : null) || cachedSettings?.auction_buyer || localStorage.getItem('setting_auction_buyer') || '';
-
-    let nextSeqNo = p.sequence_no || p.seq_no || p.queue_no;
-    if (!nextSeqNo) {
-      try {
-        let seqQuery = sb.from('transactions').select('id', { count: 'exact', head: true });
-        if (p.round_id) seqQuery = seqQuery.eq('round_id', p.round_id);
-        const { count } = await seqQuery;
-        nextSeqNo = (count || 0) + 1;
-      } catch (e) {
-        nextSeqNo = 1;
-      }
-    }
-
-    const txPayload = {
-      member_code: p.member_code,
-      member_name: p.member_name,
-      member_account_no: p.member_account_no || '',
-      rubber_type: p.rubber_type || 'cup',
-      gross_weight: p.gross_weight,
-      cart_weight: p.cart_weight,
-      net_weight: p.net_weight,
-      deduction_percent: p.deduction_percent,
-      final_weight: p.final_weight,
-      auction_price: p.auction_price,
-      yard_fee: p.yard_fee,
-      price_per_kg: p.price_per_kg,
-      total_price: Math.round(Number(p.total_price || 0) * 100) / 100,
-      buyer_name: frozenBuyerName,
-      auction_buyer: frozenBuyerName,
-      sequence_no: nextSeqNo,
-      seq_no: nextSeqNo,
-      queue_no: 0,
-      trips: recoveredTrips,
-      trips_detail: recoveredTrips,
-      trip_count: p.trip_count,
-      round_id: p.round_id,
-      truck_number: p.truck_number || '',
-      trailer_type: p.trailer_type || 'head',
-      created_by_name: p.created_by_display_name || 'ผู้ดูแลระบบ',
-      created_by_display_name: p.created_by_display_name || 'ผู้ดูแลระบบ',
-      confirmed_by_display_name: currentUser ? currentUser.display_name : 'ผู้ดูแลระบบ',
-      date: p.date || new Date().toISOString()
-    };
-
-    let newTx = null;
-    let txErr = null;
-    let cloudConfirmed = false;
-
-    if (sb && !isAppOffline()) {
-      try {
-        let res = await sb.from('transactions').insert(txPayload).select().single();
-        if (res.error && res.error.message && res.error.message.includes('column')) {
-          delete txPayload.auction_price;
-          delete txPayload.yard_fee;
-          delete txPayload.created_by_display_name;
-          delete txPayload.confirmed_by_display_name;
-          delete txPayload.trips;
-          delete txPayload.trips_detail;
-          delete txPayload.buyer_name;
-          delete txPayload.auction_buyer;
-          delete txPayload.sequence_no;
-          delete txPayload.seq_no;
-          delete txPayload.queue_no;
-          res = await sb.from('transactions').insert(txPayload).select().single();
-        }
-        newTx = res.data;
-        txErr = res.error;
-        if (!txErr && newTx) {
-          cloudConfirmed = true;
-          await sb.from('pending_transactions').delete().eq('id', pendingId).catch(() => {});
-        }
-      } catch (netErr) {
-        console.warn('Network dropped during pending confirm, falling back to local queue:', netErr);
-      }
-    }
-
-    if (isDesktopApp()) {
-      try {
-        const localTx = {
-          ...txPayload,
-          trips: JSON.stringify(recoveredTrips || []),
-          trips_detail: JSON.stringify(recoveredTrips || []),
-          synced: cloudConfirmed ? 1 : 0,
-          supabase_id: newTx ? newTx.id : null
-        };
-        delete localTx.id;
-        const inserted = await window.desktopDB.insert('transactions', localTx);
-        await window.desktopDB.delete('pending_transactions', { id: pendingId });
-
-        // If network dropped, add to sync_queue to guarantee no data loss!
-        if (!cloudConfirmed) {
-          await window.desktopDB.insert('sync_queue', {
-            table_name: 'transactions',
-            action: 'INSERT',
-            row_data: JSON.stringify(txPayload),
-            local_id: inserted.id
-          });
-        }
-        if (inserted && inserted.id && !newTx?.id) {
-          txPayload.id = inserted.id;
-        }
-      } catch (localErr) {
-        console.warn('Confirm save to local SQLite error:', localErr);
-      }
-    } else if (!cloudConfirmed && txErr) {
-      throw txErr;
-    }
-
-    const receiptObj = {
-      ...(newTx || txPayload),
-      buyer_name: frozenBuyerName,
-      auction_buyer: frozenBuyerName,
-      sequence_no: nextSeqNo,
-      seq_no: nextSeqNo,
-      queue_no: 0,
-      trips: recoveredTrips,
-      trips_detail: recoveredTrips,
-      gross_weight: p.gross_weight,
-      cart_weight: p.cart_weight,
-      net_weight: p.net_weight,
-      final_weight: p.final_weight,
-      auction_price: p.auction_price !== undefined ? p.auction_price : (newTx?.auction_price),
-      yard_fee: p.yard_fee !== undefined ? p.yard_fee : (newTx?.yard_fee),
-      created_by_display_name: p.created_by_display_name,
-      confirmed_by_display_name: currentUser ? currentUser.display_name : 'ผู้ดูแลระบบ'
-    };
-
-    showToast(`✅ ยืนยันรายการสำเร็จ! ออกใบเสร็จของคุณ${p.member_name}`);
-    showReceipt(receiptObj);
-    await renderPendingTransactions();
-  } catch (err) {
-    showToast('ยืนยันไม่สำเร็จ: ' + err.message, 'error');
-  }
-  hideLoading();
-}
-
-async function rejectPendingTransaction(pendingId) {
-  const note = window.prompt('กรุณาระบุเหตุผลที่ตีกลับรายการ (ส่งกลับแก้ไข):', 'ข้อมูลไม่ถูกต้อง');
-  if (note === null) return;
-
-  showLoading();
-  try {
-    const { error } = await sb.from('pending_transactions')
-      .update({ status: 'rejected', rejection_note: note })
-      .eq('id', pendingId);
-
-    if (error) throw error;
-    showToast('↩️ ตีกลับรายการส่งกลับแก้ไขเรียบร้อยแล้ว');
-    await renderPendingTransactions();
-  } catch (err) {
-    showToast('ตีกลับไม่สำเร็จ: ' + err.message, 'error');
-  }
-  hideLoading();
 }
 
 function openWeightWarningModal(warnings, onConfirm) {
@@ -1825,16 +1375,11 @@ function buildReceiptCopyHTML(tx, plantName) {
   const totalCart = tripsArr.reduce((s, t) => s + Number(t.cart_weight || 0), 0);
   const finalNetWeight = Number(tx.final_weight !== undefined && tx.final_weight !== null ? tx.final_weight : (tx.net_weight !== undefined && tx.net_weight !== null ? tx.net_weight : Math.max(0, totalGross - totalCart)));
 
-  const isDual = cachedSettings?.dual_station_mode === true;
   const showPayer = cachedSettings?.show_payer_name !== false;
 
   let payerName = '..................................';
   if (showPayer) {
-    if (isDual) {
-      payerName = tx.confirmed_by_display_name || currentUser?.display_name || 'ผู้ดูแลระบบ';
-    } else {
-      payerName = tx.confirmed_by_display_name || tx.created_by_name || tx.created_by_display_name || currentUser?.display_name || 'ผู้ดูแลระบบ';
-    }
+    payerName = tx.confirmed_by_display_name || tx.created_by_name || tx.created_by_display_name || currentUser?.display_name || 'ผู้ดูแลระบบ';
   }
 
   let creatorName = tx.created_by_display_name || tx.created_by_name || 'ผู้ดูแลระบบ';
@@ -2299,7 +1844,6 @@ async function showReceiptFromHistory(txId) {
   // Export functions to window
   window.encodeTripsIntoTruckNumber = encodeTripsIntoTruckNumber;
   window.decodeTripsFromTruckNumber = decodeTripsFromTruckNumber;
-  window.updatePurchaseDualModeUI = updatePurchaseDualModeUI;
   window.initPurchase = initPurchase;
   window.updatePurchaseTruckIndicator = updatePurchaseTruckIndicator;
   window.openAddTruckModal = openAddTruckModal;
@@ -2317,7 +1861,6 @@ async function showReceiptFromHistory(txId) {
   window.updateMemberKeyboardFocus = updateMemberKeyboardFocus;
   window.selectPurchaseMember = selectPurchaseMember;
   window.clearSelectedMember = clearSelectedMember;
-  window.onRubberTypeChange = onRubberTypeChange;
   window.calculatePrice = calculatePrice;
   window.saveTransaction = saveTransaction;
   window.openWeightWarningModal = openWeightWarningModal;

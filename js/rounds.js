@@ -331,15 +331,19 @@ async function renderRounds() {
       const totalPurchasedWeight = Math.round(txArr.reduce((s, t) => s + Number(t.final_weight || t.net_weight || 0), 0) * 100) / 100;
       const totalPurchasedAmount = Math.round(txArr.reduce((s, t) => s + (Math.round(Number(t.total_price || 0) * 100) / 100), 0) * 100) / 100;
 
-      // 2. Query independent truck_deliveries table for active round
+      // 2. Query independent truck_deliveries table for active round (match both local ID and cloud supabase_id)
       let truckDeliveries = [];
       try {
         if (isDesktopApp()) {
-          truckDeliveries = await window.desktopDB.query('SELECT * FROM truck_deliveries WHERE round_id = ? ORDER BY truck_number ASC', [currentRound.id]) || [];
+          const tdRoundIds = [String(currentRound.id), String(currentRound.supabase_id || currentRound.id)];
+          truckDeliveries = await window.desktopDB.query(
+            'SELECT * FROM truck_deliveries WHERE round_id = ? OR round_id = ? ORDER BY truck_number ASC',
+            tdRoundIds
+          ) || [];
         } else if (sb && !isAppOffline()) {
           const { data: tdData } = await sb.from('truck_deliveries')
             .select('*')
-            .eq('round_id', currentRound.id)
+            .eq('round_id', currentRound.supabase_id || currentRound.id)
             .order('truck_number', { ascending: true });
           truckDeliveries = tdData || [];
         }
@@ -632,11 +636,7 @@ async function showRoundReport(roundId) {
     currentReportRound = round;
     currentReportTxList = transactions;
 
-    const format = localStorage.getItem('print_pref_round_report') || '1';
-    const formatSelect = document.getElementById('round-report-print-format');
-    if (formatSelect) formatSelect.value = format;
-
-    renderRoundReportContent(round, transactions, format);
+    renderRoundReportContent(round, transactions, '1');
     document.getElementById('round-report-modal').classList.add('show');
   } catch (err) {
     showToast('ไม่สามารถสร้างเอกสารสรุปรอบได้: ' + err.message, 'error');
@@ -650,16 +650,8 @@ let currentReportView = 'queue'; // 'queue' (default - เรียงตาม�
 
 function switchRoundReportView(view) {
   currentReportView = view;
-  const format = localStorage.getItem('print_pref_round_report') || '1';
   if (currentReportRound) {
-    renderRoundReportContent(currentReportRound, currentReportTxList, format);
-  }
-}
-
-function onRoundReportFormatChange(format) {
-  localStorage.setItem('print_pref_round_report', format);
-  if (currentReportRound) {
-    renderRoundReportContent(currentReportRound, currentReportTxList, format);
+    renderRoundReportContent(currentReportRound, currentReportTxList, '1');
   }
 }
 
@@ -3111,7 +3103,6 @@ function printMemberWeightSheet() {
   window.renderRounds = renderRounds;
   window.showRoundReport = showRoundReport;
   window.switchRoundReportView = switchRoundReportView;
-  window.onRoundReportFormatChange = onRoundReportFormatChange;
   window.renderRoundReportContent = renderRoundReportContent;
   window.closeRoundReportModal = closeRoundReportModal;
   window.exportRoundToExcel = exportRoundToExcel;

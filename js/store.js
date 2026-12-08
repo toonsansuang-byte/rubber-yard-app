@@ -2111,7 +2111,7 @@
     if (storeAutoSyncTimer) return;
     storeAutoSyncTimer = setInterval(async () => {
       try {
-        const storeSection = document.getElementById('store-section');
+        const storeSection = document.getElementById('section-store-inventory');
         const isVisible = storeSection && storeSection.classList.contains('active');
         const isOnline = typeof sb !== 'undefined' && sb && (typeof isAppOffline !== 'function' || !isAppOffline());
         if (isVisible && isOnline) {
@@ -2129,7 +2129,7 @@
 
   window.addEventListener('focus', async () => {
     try {
-      const storeSection = document.getElementById('store-section');
+      const storeSection = document.getElementById('section-store-inventory');
       const isVisible = storeSection && storeSection.classList.contains('active');
       const isOnline = typeof sb !== 'undefined' && sb && (typeof isAppOffline !== 'function' || !isAppOffline());
       if (isVisible && isOnline) {
