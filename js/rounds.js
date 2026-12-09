@@ -1483,7 +1483,7 @@ async function printRoundReport(roundId = null) {
     <html lang="th">
     <head>
       <meta charset="UTF-8">
-      <title>${printDocTitle} - ${round.title}</title>
+      <title>${escapeHTML(printDocTitle)} - ${escapeHTML(round.title)}</title>
       <style>
         @page { size: A4 landscape; margin: 8mm 10mm; }
         * { box-sizing: border-box; }
@@ -1556,10 +1556,10 @@ async function printRoundReport(roundId = null) {
     </head>
     <body>
       <div class="header">
-        <h2>${plantationName}</h2>
-        <p>${plantationAddress}</p>
-        <h3>${printDocTitle}</h3>
-        <p style="margin-top:3px;"><strong>รอบส่งมอบยาง:</strong> ${round.title} &nbsp;|&nbsp; <strong>วันที่:</strong> ${formatDate(round.start_date)}</p>
+        <h2>${escapeHTML(plantationName)}</h2>
+        <p>${escapeHTML(plantationAddress)}</p>
+        <h3>${escapeHTML(printDocTitle)}</h3>
+        <p style="margin-top:3px;"><strong>รอบส่งมอบยาง:</strong> ${escapeHTML(round.title)} &nbsp;|&nbsp; <strong>วันที่:</strong> ${formatDate(round.start_date)}</p>
       </div>
 
       <div class="meta-grid">
@@ -1575,12 +1575,12 @@ async function printRoundReport(roundId = null) {
         <div class="sig-box">
           <div class="sig-role">ผู้สรุปรอบส่งมอบยาง</div>
           <div class="sig-line"></div>
-          <div class="sig-name">(${round.closed_by_name || currentUser?.display_name || 'ผู้สรุปรอบ'})</div>
+          <div class="sig-name">(${escapeHTML(round.closed_by_name || currentUser?.display_name || 'ผู้สรุปรอบ')})</div>
         </div>
         <div class="sig-box">
           <div class="sig-role">ประธาน / ผู้ตรวจสอบ</div>
           <div class="sig-line"></div>
-          <div class="sig-name">(${presidentName || '...................................................'})</div>
+          <div class="sig-name">(${escapeHTML(presidentName || '...................................................')})</div>
         </div>
       </div>
     </body>

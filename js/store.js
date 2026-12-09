@@ -1021,8 +1021,8 @@
       <div class="receipt-single-copy" style="font-family:'Sarabun','TH Sarabun New',sans-serif; color:#000; padding:8px 14px; background:#fff; font-size:12.5px; line-height:1.3; border:1px solid #000; margin-bottom:4px; box-sizing:border-box;">
         <!-- Header -->
         <div style="text-align:center; margin-bottom:4px; border-bottom:1.5px solid #000; padding-bottom:3px;">
-          <div style="font-size:16px; font-weight:900; color:#000; letter-spacing:0.5px;">${plantName}</div>
-          <div style="font-size:11px; color:#222; margin-top:1px;">${plantAddress}</div>
+          <div style="font-size:16px; font-weight:900; color:#000; letter-spacing:0.5px;">${escapeHTML(plantName)}</div>
+          <div style="font-size:11px; color:#222; margin-top:1px;">${escapeHTML(plantAddress)}</div>
           <div style="font-size:12.5px; font-weight:bold; color:#000; margin-top:2px; text-decoration:underline;">ใบเสร็จรับเงิน / ใบส่งสินค้า</div>
         </div>
 
@@ -1032,13 +1032,13 @@
             <td style="width:85px; font-weight:bold; padding:1px 0;">เลขที่ใบเสร็จ:</td>
             <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:12.5px;">${escapeHTML(tx.receipt_no || '-')}</td>
             <td style="width:55px; font-weight:bold; padding:1px 0 1px 12px;">วันที่:</td>
-            <td style="border-bottom:1px dotted #000; font-size:12px;">${dateFormattedStr}</td>
+            <td style="border-bottom:1px dotted #000; font-size:12px;">${escapeHTML(dateFormattedStr)}</td>
           </tr>
           <tr>
             <td style="font-weight:bold; padding:1px 0;">ชื่อผู้ซื้อ:</td>
             <td style="border-bottom:1px dotted #000; font-weight:900; font-size:12.5px;">${escapeHTML(tx.customer_name || 'ลูกค้าทั่วไป')}</td>
             <td style="font-weight:bold; padding:1px 0 1px 12px;">รหัสสมาชิก:</td>
-            <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:12.5px;">${memberCodeFormatted}</td>
+            <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:12.5px;">${escapeHTML(memberCodeFormatted)}</td>
           </tr>
         </table>
 
@@ -1131,7 +1131,7 @@
       <html lang="th">
       <head>
         <meta charset="UTF-8">
-        <title>ใบเสร็จรับเงินร้านค้า - ${targetTx.receipt_no || ''}</title>
+        <title>ใบเสร็จรับเงินร้านค้า - ${escapeHTML(targetTx.receipt_no || '')}</title>
         <style>
           @page {
             size: A4 portrait;
@@ -1459,7 +1459,7 @@
       if (tx.member_code) {
         let code = String(tx.member_code);
         if (!code.startsWith('ก')) code = 'ก' + code.padStart(5, '0');
-        customerHtml = `<span class="badge badge-green" style="font-size:0.75rem; margin-right:4px;">${code}</span> ${escapeHTML(tx.customer_name || '')}`;
+        customerHtml = `<span class="badge badge-green" style="font-size:0.75rem; margin-right:4px;">${escapeHTML(code)}</span> ${escapeHTML(tx.customer_name || '')}`;
       }
 
       // Items summary string
@@ -1631,7 +1631,7 @@
             }
 
             if (prodId) {
-              const newStock = currentStock + qtyToRestore;
+              const newStock = Math.round((currentStock + qtyToRestore) * 100) / 100;
               await window.desktopDB.update('store_products', { stock_quantity: newStock }, { id: prodId });
               if (prod) prod.stock_quantity = newStock;
 
@@ -1652,17 +1652,17 @@
               }
             }
           } else if (isOnline) {
-            try {
-              let prodQuery = sb.from('store_products').select('id, stock_quantity');
-              if (item.product_id) prodQuery = prodQuery.eq('id', item.product_id);
-              else prodQuery = prodQuery.eq('name', item.name);
-              const { data: dbProds } = await prodQuery.limit(1);
-              if (dbProds && dbProds.length > 0) {
-                const p = dbProds[0];
-                const newStock = (parseFloat(p.stock_quantity) || 0) + qtyToRestore;
-                await sb.from('store_products').update({ stock_quantity: newStock }).eq('id', p.id);
-              }
-            } catch (e) {}
+            let prodQuery = sb.from('store_products').select('id, stock_quantity');
+            if (item.product_id) prodQuery = prodQuery.eq('id', item.product_id);
+            else prodQuery = prodQuery.eq('name', item.name);
+            const { data: dbProds, error: prodSelErr } = await prodQuery.limit(1);
+            if (prodSelErr) throw prodSelErr;
+            if (dbProds && dbProds.length > 0) {
+              const p = dbProds[0];
+              const newStock = Math.round(((parseFloat(p.stock_quantity) || 0) + qtyToRestore) * 100) / 100;
+              const { error: stockUpdErr } = await sb.from('store_products').update({ stock_quantity: newStock }).eq('id', p.id);
+              if (stockUpdErr) throw stockUpdErr;
+            }
           }
         }
       }

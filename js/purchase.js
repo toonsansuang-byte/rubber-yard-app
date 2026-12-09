@@ -1002,7 +1002,10 @@ async function saveTransaction(confirmOpts = {}) {
       const stickyRubberType = localStorage.getItem('last_selected_rubber_type') || 'cup';
       selectRubberType(stickyRubberType, false);
       const truckResetEl = document.getElementById('purchase-truck-number');
-      if (truckResetEl) truckResetEl.value = '';
+      if (truckResetEl) {
+        truckResetEl.value = '';
+        truckResetEl.dataset.prevTruck = '';
+      }
       const trailerResetEl = document.getElementById('purchase-trailer-type');
       if (trailerResetEl) trailerResetEl.value = 'head';
       trips = [{ grossWeight: 0 }];
@@ -1046,7 +1049,7 @@ async function saveTransaction(confirmOpts = {}) {
     } else if (sb && !isAppOffline()) {
       let maxSeq = 0;
       try {
-        let qMax = sb.from('transactions').select('sequence_no').order('sequence_no', { ascending: false }).limit(1);
+        let qMax = sb.from('transactions').select('sequence_no').order('sequence_no', { ascending: false, nullsFirst: false }).limit(1);
         if (targetRoundId) qMax = qMax.eq('round_id', targetRoundId);
         const { data: maxRows, error: maxErr } = await qMax;
         if (!maxErr && maxRows && maxRows.length > 0) {
@@ -1427,7 +1430,8 @@ function buildReceiptCopyHTML(tx, plantName) {
     if (t && typeof t === 'object') return s + Number(t.gross_weight ?? t.grossWeight ?? t.gross ?? t.net_weight ?? t.netWeight ?? 0);
     return s;
   }, 0);
-  const totalCart = tripsArr.reduce((s, t) => s + ((t && typeof t === 'object') ? Number(t.cart_weight || 0) : 0), 0);
+  const sumTripCart = tripsArr.reduce((s, t) => s + ((t && typeof t === 'object') ? Number(t.cart_weight || 0) : 0), 0);
+  const totalCart = (sumTripCart === 0 && Number(tx.cart_weight || 0) > 0) ? Number(tx.cart_weight) : sumTripCart;
   const finalNetWeight = Number(tx.final_weight !== undefined && tx.final_weight !== null ? tx.final_weight : (tx.net_weight !== undefined && tx.net_weight !== null ? tx.net_weight : Math.max(0, totalGross - totalCart)));
 
   const showPayer = cachedSettings?.show_payer_name !== false;
@@ -1439,47 +1443,48 @@ function buildReceiptCopyHTML(tx, plantName) {
 
   let creatorName = tx.created_by_display_name || tx.created_by_name || 'ผู้ดูแลระบบ';
 
+  const _esc = typeof escapeHTML === 'function' ? escapeHTML : (v => String(v ?? ''));
   return `
     <div class="receipt-single-copy" style="font-family:'Sarabun','TH Sarabun New',sans-serif; color:#000; padding:8px 14px; background:#fff; font-size:13px; line-height:1.35; border:1px solid #000; margin-bottom:4px; box-sizing:border-box;">
       <!-- Header -->
       <div style="text-align:center; margin-bottom:6px; border-bottom:1.5px solid #000; padding-bottom:4px;">
-        <div style="font-size:17px; font-weight:900; color:#000; letter-spacing:0.5px;">${plantName}</div>
-        <div style="font-size:12px; color:#111; margin-top:2px;">${plantAddress}</div>
+        <div style="font-size:17px; font-weight:900; color:#000; letter-spacing:0.5px;">${_esc(plantName)}</div>
+        <div style="font-size:12px; color:#111; margin-top:2px;">${_esc(plantAddress)}</div>
       </div>
 
       <!-- Main Form Table -->
       <table style="width:100%; border-collapse:collapse; font-size:13.5px;">
         <tr>
           <td style="width:145px; font-weight:bold; padding:2px 0;">วันที่ขายยาง</td>
-          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:14px; text-align:center;">${dateFormattedStr}</td>
+          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:14px; text-align:center;">${_esc(dateFormattedStr)}</td>
         </tr>
         <tr>
           <td style="font-weight:bold; padding:2px 0;">ผู้ประมูล</td>
-          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:14px; text-align:center;">${auctionBuyer}</td>
+          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:14px; text-align:center;">${_esc(auctionBuyer)}</td>
         </tr>
         <tr>
           <td style="font-weight:bold; padding:2px 0;">ลำดับที่</td>
-          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:14px; text-align:center;">${sequenceNo}</td>
+          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:14px; text-align:center;">${_esc(sequenceNo)}</td>
         </tr>
         <tr>
           <td style="font-weight:bold; padding:2px 0;">เลขที่บิล/คิว</td>
-          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:14px; text-align:center;">${queueNo}</td>
+          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:14px; text-align:center;">${_esc(queueNo)}</td>
         </tr>
         <tr>
           <td style="font-weight:bold; padding:2px 0;">รหัสสมาชิก</td>
-          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:15px; text-align:center; color:#000;">${memberCodeFormatted}</td>
+          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:15px; text-align:center; color:#000;">${_esc(memberCodeFormatted)}</td>
         </tr>
         <tr>
           <td style="font-weight:bold; padding:2px 0;">ชื่อสมาชิก</td>
-          <td style="border-bottom:1px dotted #000; font-weight:900; font-size:15px; text-align:center;">${tx.member_name}</td>
+          <td style="border-bottom:1px dotted #000; font-weight:900; font-size:15px; text-align:center;">${_esc(tx.member_name || '')}</td>
         </tr>
         <tr>
           <td style="font-weight:bold; padding:2px 0;">ชื่อคนกรีด</td>
-          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:14px; text-align:center;">${tx.member_name}</td>
+          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:14px; text-align:center;">${_esc(tx.member_name || '')}</td>
         </tr>
         <tr>
           <td style="font-weight:bold; padding:2px 0;">ประเภทยาง</td>
-          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:14px; text-align:center;">${(window.RUBBER_TYPES_MAP && window.RUBBER_TYPES_MAP[tx.rubber_type]) || (tx.rubber_type === 'overnight' ? 'ยางพักคืน' : 'ยางก้อนถ้วย')}</td>
+          <td style="border-bottom:1px dotted #000; font-weight:bold; font-size:14px; text-align:center;">${_esc((window.RUBBER_TYPES_MAP && window.RUBBER_TYPES_MAP[tx.rubber_type]) || (tx.rubber_type === 'overnight' ? 'ยางพักคืน' : 'ยางก้อนถ้วย'))}</td>
         </tr>
         <tr>
           <td style="font-weight:bold; padding:3px 0; vertical-align:middle;">น้ำหนักชั่งแต่ละครั้ง</td>
@@ -1882,7 +1887,10 @@ function resetPurchaseStateOnLeave() {
   const stickyRubberType = localStorage.getItem('last_selected_rubber_type') || 'cup';
   selectRubberType(stickyRubberType, false);
   const truckEl = document.getElementById('purchase-truck-number');
-  if (truckEl) truckEl.value = '';
+  if (truckEl) {
+    truckEl.value = '';
+    truckEl.dataset.prevTruck = '';
+  }
   const trailerEl = document.getElementById('purchase-trailer-type');
   if (trailerEl) trailerEl.value = 'head';
   trips = [{ grossWeight: 0 }];
@@ -1906,7 +1914,10 @@ function cancelEditTransaction() {
   const rubberTypeEl = document.getElementById('rubber-type');
   if (rubberTypeEl) rubberTypeEl.value = localStorage.getItem('last_selected_rubber_type') || 'cup';
   const truckEl = document.getElementById('purchase-truck-number');
-  if (truckEl) truckEl.value = '';
+  if (truckEl) {
+    truckEl.value = '';
+    truckEl.dataset.prevTruck = '';
+  }
   const trailerEl = document.getElementById('purchase-trailer-type');
   if (trailerEl) trailerEl.value = 'head';
   initPurchase(true);

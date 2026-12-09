@@ -138,7 +138,7 @@ function renderHistoryRows() {
 
     rowsHtml += `
       <tr>
-        <td colspan="13" style="text-align:center; padding:14px 18px; background:rgba(59, 130, 246, 0.08); border-top:1px solid rgba(255,255,255,0.08);">
+        <td colspan="13" style="text-align:center; padding:14px 18px; background:rgba(59, 130, 246, 0.08); border-top:1px solid var(--border);">
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
             <div style="color:var(--text-accent, #60a5fa); font-size:0.88rem; font-weight:500;">
               ${window.uiIcon('info', 'lucide-sm')} แสดงรายการที่ <strong>${startItem} - ${endItem}</strong> จากทั้งหมด <strong>${totalCount}</strong> รายการ
@@ -500,9 +500,9 @@ async function deleteSelectedHistory(ids) {
       await window.desktopDB.run(`DELETE FROM sync_queue WHERE table_name = 'transactions' AND local_id IN (${placeholders})`, ids);
 
       if (sb && !isAppOffline() && txRows && txRows.length > 0) {
+        let cloudDelFailed = false;
         try {
           const cloudIds = txRows.map(r => r.supabase_id).filter(Boolean);
-          let cloudDelFailed = false;
           if (cloudIds.length > 0) {
             const { error: cErr } = await sb.from('transactions').delete().in('id', cloudIds);
             if (cErr) {
@@ -519,24 +519,25 @@ async function deleteSelectedHistory(ids) {
               });
             }
           }
-          if (cloudDelFailed) {
-            for (const tx of txRows) {
-              if (tx.supabase_id) {
-                try {
-                  await window.desktopDB.insert('sync_queue', {
-                    table_name: 'transactions',
-                    local_id: tx.id,
-                    action: 'DELETE',
-                    row_data: JSON.stringify({ supabase_id: tx.supabase_id, member_code: tx.member_code, date: tx.date, total_price: tx.total_price }),
-                    retry_count: 0,
-                    created_at: new Date().toISOString()
-                  });
-                } catch (qErr) {}
-              }
-            }
-          }
         } catch (cloudErr) {
           console.warn('Cloud batch delete error:', cloudErr);
+          cloudDelFailed = true;
+        }
+        if (cloudDelFailed) {
+          for (const tx of txRows) {
+            if (tx.supabase_id) {
+              try {
+                await window.desktopDB.insert('sync_queue', {
+                  table_name: 'transactions',
+                  local_id: tx.id,
+                  action: 'DELETE',
+                  row_data: JSON.stringify({ supabase_id: tx.supabase_id, member_code: tx.member_code, date: tx.date, total_price: tx.total_price }),
+                  retry_count: 0,
+                  created_at: new Date().toISOString()
+                });
+              } catch (qErr) {}
+            }
+          }
         }
       } else if (isAppOffline() && txRows && txRows.length > 0) {
         // Queue offline deletes so bills do NOT resurrect when back online
@@ -606,9 +607,9 @@ async function deleteAllFilteredHistory() {
       await window.desktopDB.run(`DELETE FROM sync_queue WHERE table_name = 'transactions' AND local_id IN (${placeholders})`, ids);
 
       if (sb && !isAppOffline() && txRows && txRows.length > 0) {
+        let cloudDelFailed = false;
         try {
           const cloudIds = txRows.map(r => r.supabase_id).filter(Boolean);
-          let cloudDelFailed = false;
           if (cloudIds.length > 0) {
             const { error: cErr } = await sb.from('transactions').delete().in('id', cloudIds);
             if (cErr) {
@@ -625,24 +626,25 @@ async function deleteAllFilteredHistory() {
               });
             }
           }
-          if (cloudDelFailed) {
-            for (const tx of txRows) {
-              if (tx.supabase_id) {
-                try {
-                  await window.desktopDB.insert('sync_queue', {
-                    table_name: 'transactions',
-                    local_id: tx.id,
-                    action: 'DELETE',
-                    row_data: JSON.stringify({ supabase_id: tx.supabase_id, member_code: tx.member_code, date: tx.date, total_price: tx.total_price }),
-                    retry_count: 0,
-                    created_at: new Date().toISOString()
-                  });
-                } catch (qErr) {}
-              }
-            }
-          }
         } catch (cloudErr) {
           console.warn('Cloud deleteAllFilteredHistory error:', cloudErr);
+          cloudDelFailed = true;
+        }
+        if (cloudDelFailed) {
+          for (const tx of txRows) {
+            if (tx.supabase_id) {
+              try {
+                await window.desktopDB.insert('sync_queue', {
+                  table_name: 'transactions',
+                  local_id: tx.id,
+                  action: 'DELETE',
+                  row_data: JSON.stringify({ supabase_id: tx.supabase_id, member_code: tx.member_code, date: tx.date, total_price: tx.total_price }),
+                  retry_count: 0,
+                  created_at: new Date().toISOString()
+                });
+              } catch (qErr) {}
+            }
+          }
         }
       } else if (isAppOffline() && txRows && txRows.length > 0) {
         for (const tx of txRows) {
@@ -1024,6 +1026,14 @@ async function printTruckWeightsReport() {
       if (!roundObj) {
         roundObj = { id: 'all', title: 'ทุกรอบส่งมอบยาง (รวมทั้งหมด)', start_date: new Date().toISOString() };
       }
+    } else {
+      showToast('ไม่สามารถโหลดรายงานขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต', 'error');
+      hideLoading();
+      return;
+    }
+
+    if (!roundObj) {
+      roundObj = { id: 'all', title: 'ทุกรอบส่งมอบยาง (รวมทั้งหมด)', start_date: new Date().toISOString() };
     }
 
     const plantName = cachedSettings?.plantation_name || 'กลุ่มเกษตรกรชาวสวนยาง กยท.ท่าสะแก';

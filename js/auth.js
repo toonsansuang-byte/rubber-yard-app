@@ -364,6 +364,7 @@
     sessionStorage.removeItem('rb_user');
     localStorage.removeItem('rb_user');
     window.currentUser = null;
+    if (typeof window.currentSection !== 'undefined') window.currentSection = 'dashboard';
 
     const appEl = document.getElementById('app');
     if (appEl) appEl.classList.remove('active');
@@ -680,8 +681,19 @@
     try {
       const isDesktop = typeof window.isDesktopApp === 'function' && window.isDesktopApp();
       const isOnline = Boolean(window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline());
+      const isVirtualAdmin = ['desktop-admin', 'admin-fallback', 'offline-admin'].includes(String(window.currentUser?.id || ''));
       if (isDesktop) {
-        await window.desktopDB.update('app_users', { display_name: newName }, { id: window.currentUser.id });
+        let localUserId = window.currentUser.id;
+        if (isVirtualAdmin) {
+          const foundRows = window.currentUser?.username
+            ? await window.desktopDB.query('SELECT id FROM app_users WHERE LOWER(username) = LOWER(?) LIMIT 1', [window.currentUser.username])
+            : [];
+          if (!foundRows || foundRows.length === 0) {
+            throw new Error('บัญชีแอดมินฉุกเฉินไม่มีข้อมูลในฐานข้อมูล กรุณาจัดการผู้ใช้จริงในเมนู "จัดการผู้ใช้"');
+          }
+          localUserId = foundRows[0].id;
+        }
+        await window.desktopDB.update('app_users', { display_name: newName }, { id: localUserId });
         let cloudOk = false;
         if (isOnline && window.currentUser.username) {
           try {
@@ -694,14 +706,29 @@
             table_name: 'app_users',
             action: 'UPDATE',
             row_data: JSON.stringify({ username: window.currentUser.username, display_name: newName }),
-            local_id: window.currentUser.id
+            local_id: localUserId
           });
         }
       } else if (isOnline) {
-        const { error } = await window.sb.from('app_users').update({
-          display_name: newName
-        }).eq('id', window.currentUser.id);
-        if (error) throw error;
+        if (isVirtualAdmin) {
+          if (!window.currentUser?.username) {
+            throw new Error('บัญชีแอดมินฉุกเฉินไม่สามารถแก้ไขโปรไฟล์ได้ กรุณาใช้บัญชีผู้ใช้จริง');
+          }
+          const { data: updRows, error } = await window.sb.from('app_users').update({
+            display_name: newName
+          }).eq('username', window.currentUser.username).select();
+          if (error) throw error;
+          if (!updRows || updRows.length === 0) {
+            throw new Error('ไม่พบบัญชีผู้ใช้จริงบนระบบ กรุณาจัดการผู้ใช้ในเมนู "จัดการผู้ใช้"');
+          }
+        } else {
+          const { error } = await window.sb.from('app_users').update({
+            display_name: newName
+          }).eq('id', window.currentUser.id);
+          if (error) throw error;
+        }
+      } else {
+        throw new Error('ไม่สามารถอัปเดตโปรไฟล์ขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
       }
 
       window.currentUser.display_name = newName;
@@ -735,16 +762,34 @@
 
     if (typeof window.showLoading === 'function') window.showLoading();
     try {
+      const isDesktop = typeof window.isDesktopApp === 'function' && window.isDesktopApp();
+      const isOnline = Boolean(window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline());
+      if (!isDesktop && !isOnline) {
+        throw new Error('ไม่สามารถเปลี่ยนรหัสผ่านขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
+      }
+      const isVirtualAdmin = ['desktop-admin', 'admin-fallback', 'offline-admin'].includes(String(window.currentUser?.id || ''));
       let userCheck = null;
-      if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
-        const res = await window.desktopDB.select('app_users', ['password', 'username'], { id: window.currentUser.id });
+      let resolvedLocalUserId = window.currentUser.id;
+      if (isDesktop) {
+        const res = isVirtualAdmin
+          ? (window.currentUser?.username
+              ? await window.desktopDB.query('SELECT id, password, username FROM app_users WHERE LOWER(username) = LOWER(?) LIMIT 1', [window.currentUser.username])
+              : [])
+          : await window.desktopDB.select('app_users', ['id', 'password', 'username'], { id: window.currentUser.id });
         userCheck = res && res.length > 0 ? res[0] : null;
-      } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-        const { data } = await window.sb.from('app_users')
-          .select('password, username')
-          .eq('id', window.currentUser.id)
-          .single();
+        if (userCheck && userCheck.id !== undefined) resolvedLocalUserId = userCheck.id;
+        if (isVirtualAdmin && !userCheck) {
+          throw new Error('บัญชีแอดมินฉุกเฉินไม่มีข้อมูลในฐานข้อมูล กรุณาจัดการผู้ใช้จริงในเมนู "จัดการผู้ใช้"');
+        }
+      } else if (isOnline) {
+        const q = isVirtualAdmin
+          ? window.sb.from('app_users').select('id, password, username').eq('username', window.currentUser.username || '').maybeSingle()
+          : window.sb.from('app_users').select('id, password, username').eq('id', window.currentUser.id).maybeSingle();
+        const { data } = await q;
         userCheck = data;
+        if (isVirtualAdmin && !userCheck) {
+          throw new Error('บัญชีแอดมินฉุกเฉินไม่มีข้อมูลในระบบ กรุณาจัดการผู้ใช้จริงในเมนู "จัดการผู้ใช้"');
+        }
       }
 
       const verifyOld = await window.verifyPassword(oldPass, userCheck ? userCheck.password : '', window.currentUser.username);
@@ -756,10 +801,8 @@
 
       const hashedNew = await window.hashPassword(newPass, window.currentUser.username);
 
-      const isDesktop = typeof window.isDesktopApp === 'function' && window.isDesktopApp();
-      const isOnline = Boolean(window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline());
       if (isDesktop) {
-        await window.desktopDB.update('app_users', { password: hashedNew }, { id: window.currentUser.id });
+        await window.desktopDB.update('app_users', { password: hashedNew }, { id: resolvedLocalUserId });
         let cloudOk = false;
         if (isOnline && window.currentUser.username) {
           try {
@@ -772,13 +815,15 @@
             table_name: 'app_users',
             action: 'UPDATE',
             row_data: JSON.stringify({ username: window.currentUser.username, password: hashedNew }),
-            local_id: window.currentUser.id
+            local_id: resolvedLocalUserId
           });
         }
       } else if (isOnline) {
-        const { error } = await window.sb.from('app_users').update({
-          password: hashedNew
-        }).eq('id', window.currentUser.id);
+        const targetId = userCheck.id || window.currentUser.id;
+        const updQ = isVirtualAdmin
+          ? window.sb.from('app_users').update({ password: hashedNew }).eq('username', window.currentUser.username)
+          : window.sb.from('app_users').update({ password: hashedNew }).eq('id', targetId);
+        const { error } = await updQ;
         if (error) throw error;
       }
 

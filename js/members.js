@@ -103,8 +103,12 @@
         }
       }
 
-      if (!tbody) return;
+      if (!tbody) {
+        if (typeof window.hideLoading === 'function') window.hideLoading();
+        return;
+      }
 
+      const escHtml = typeof window.escapeHTML === 'function' ? window.escapeHTML : (v => String(v ?? ''));
       if (members.length === 0) {
         tbody.innerHTML = '';
         if (emptyState) emptyState.style.display = 'block';
@@ -117,20 +121,20 @@
 
         tbody.innerHTML = members.map(m => `
           <tr>
-            <td><span class="badge badge-green" style="font-family:'Inter',monospace;font-size:0.85rem;">${m.code}</span></td>
-            <td>${m.name}</td>
-            <td>${m.phone || '-'}</td>
-            <td>${m.account_no || '-'}</td>
+            <td><span class="badge badge-green" style="font-family:'Inter',monospace;font-size:0.85rem;">${escHtml(m.code)}</span></td>
+            <td>${escHtml(m.name)}</td>
+            <td>${escHtml(m.phone || '-')}</td>
+            <td>${escHtml(m.account_no || '-')}</td>
             <td>
-              <button class="btn btn-secondary btn-sm" onclick="showMemberSalesHistory('${m.code}')">
+              <button class="btn btn-secondary btn-sm" onclick="showMemberSalesHistory('${escHtml(String(m.code || '').replace(/'/g, "\\'"))}')">
                 ${window.uiIcon('chart', 'lucide-sm')} ประวัติขาย
               </button>
             </td>
-            <td>${window.formatDate ? window.formatDate(m.created_at) : (m.created_at || '-')}</td>
+            <td>${window.formatDate ? window.formatDate(m.created_at) : escHtml(m.created_at || '-')}</td>
             <td>
-              <button class="btn btn-secondary btn-sm btn-icon" onclick="openMemberModal('${m.id}')" title="แก้ไขข้อมูล"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
-              <button class="btn btn-warning btn-sm btn-icon" onclick="openAdminResetMemberPasswordModal('${m.id}')" title="รีเซ็ตรหัสผ่าน" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg></button>
-              <button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteMember('${m.id}', '${m.code}', '${(m.name || '').replace(/'/g, "\\'")}')" title="ลบสมาชิก" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
+              <button class="btn btn-secondary btn-sm btn-icon" onclick="openMemberModal('${escHtml(m.id)}')" title="แก้ไขข้อมูล"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
+              <button class="btn btn-warning btn-sm btn-icon" onclick="openAdminResetMemberPasswordModal('${escHtml(m.id)}')" title="รีเซ็ตรหัสผ่าน" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg></button>
+              <button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteMember('${escHtml(m.id)}', '${escHtml(String(m.code || '').replace(/'/g, "\\'"))}', '${escHtml(String(m.name || '').replace(/'/g, "\\'"))}')" title="ลบสมาชิก" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
             </td>
           </tr>
         `).join('');
@@ -522,17 +526,18 @@
           const renderLimit = 100;
           const paginatedTx = transactions.slice(0, renderLimit);
 
+          const escHtml = typeof window.escapeHTML === 'function' ? window.escapeHTML : (v => String(v ?? ''));
           let rowsHtml = paginatedTx.map(t => `
             <tr>
-              <td>${window.formatDateTime ? window.formatDateTime(t.date) : (t.date || '-')}</td>
-              <td><span class="badge badge-green">${roundTitleMap[t.round_id] || 'นอกรอบ'}</span></td>
-              <td>${window.getRubberTypeBadge ? window.getRubberTypeBadge(t.rubber_type) : (t.rubber_type || '-')}</td>
+              <td>${window.formatDateTime ? window.formatDateTime(t.date) : escHtml(t.date || '-')}</td>
+              <td><span class="badge badge-green">${escHtml(roundTitleMap[t.round_id] || 'นอกรอบ')}</span></td>
+              <td>${window.getRubberTypeBadge ? window.getRubberTypeBadge(t.rubber_type) : escHtml(t.rubber_type || '-')}</td>
               <td>${t.trip_count || 1}</td>
               <td>${window.formatNumber ? window.formatNumber(t.final_weight || t.net_weight) : (t.final_weight || t.net_weight)} กก.</td>
               <td style="font-weight:600; color:var(--gold);">${window.formatNumber ? window.formatNumber(t.total_price) : t.total_price} ฿</td>
-              <td><span class="badge badge-gray">${t.created_by_name || 'ผู้ดูแลระบบ'}</span></td>
+              <td><span class="badge badge-gray">${escHtml(t.created_by_name || 'ผู้ดูแลระบบ')}</span></td>
               <td>
-                <button class="btn btn-secondary btn-sm btn-icon" onclick="showReceiptFromHistory('${t.id}')" title="ใบเสร็จ">${window.uiIcon('receipt', 'lucide-sm')}</button>
+                <button class="btn btn-secondary btn-sm btn-icon" onclick="showReceiptFromHistory('${escHtml(t.id)}')" title="ใบเสร็จ">${window.uiIcon('receipt', 'lucide-sm')}</button>
               </td>
             </tr>
           `).join('');
@@ -540,7 +545,7 @@
           if (transactions.length > renderLimit) {
             rowsHtml += `
               <tr>
-                <td colspan="8" style="text-align:center; padding:10px 14px; background:rgba(59, 130, 246, 0.08); color:var(--text-accent, #60a5fa); font-size:0.8rem; font-weight:500; border-top:1px solid rgba(255,255,255,0.08);">
+                <td colspan="8" style="text-align:center; padding:10px 14px; background:rgba(59, 130, 246, 0.08); color:var(--text-accent, #60a5fa); font-size:0.8rem; font-weight:500; border-top:1px solid var(--border);">
                   แสดงข้อมูลล่าสุด 100 รายการ จากทั้งหมด ${txCount} ครั้ง (กรุณาพิมพ์ค้นหาหากต้องการดูข้อมูลที่เก่ากว่านี้)
                 </td>
               </tr>
