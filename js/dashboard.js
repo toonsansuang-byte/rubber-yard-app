@@ -32,7 +32,7 @@ async function renderDashboard(showSpinner = true, newTransaction = null) {
     } else {
       if (sb && !isAppOffline()) {
         const { data: txList } = await fetchAllSupabaseRows(() =>
-          sb.from('transactions').select('*').order('date', { ascending: false }).order('id', { ascending: false })
+          sb.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false })
         );
         allTx = txList || [];
         recentTx = allTx.slice(0, 10);
@@ -113,7 +113,7 @@ async function renderDashboard(showSpinner = true, newTransaction = null) {
           <td>${t.trip_count || 1}</td>
           <td>${formatNumber(t.final_weight || t.net_weight)} กก.</td>
           <td style="font-weight:600; color: var(--gold);">${formatNumber(t.total_price)} ฿</td>
-          <td><span class="badge" style="background:rgba(255,255,255,0.08);">${t.created_by_name || 'ผู้ดูแลระบบ'}</span></td>
+          <td><span class="badge badge-gray">${t.created_by_name || 'ผู้ดูแลระบบ'}</span></td>
         </tr>
       `;
       }).join('');
@@ -127,10 +127,8 @@ async function renderDashboard(showSpinner = true, newTransaction = null) {
 }
 
 // ========== DASHBOARD LEADERBOARD & TABS ==========
-let currentDashboardView = 'leaderboard';
-
 function switchDashboardView(viewName) {
-  currentDashboardView = viewName;
+  window.currentDashboardView = viewName;
   const tabLeaderboard = document.getElementById('dashboard-tab-leaderboard');
   const tabRecent = document.getElementById('dashboard-tab-recent');
   const viewLeaderboard = document.getElementById('dashboard-view-leaderboard');
@@ -172,7 +170,7 @@ async function populateDashboardScopeFilter() {
     if (isDesktopApp()) {
       rounds = await window.desktopDB.query('SELECT id, title, start_date, closed_at, status FROM purchase_rounds ORDER BY id DESC LIMIT 20') || [];
     } else if (sb && !isAppOffline()) {
-      const { data } = await sb.from('purchase_rounds').select('id, title, start_date, closed_at, status').order('id', { ascending: false }).limit(20);
+      const { data } = await sb.from('purchase_rounds').select('id, title, start_date, closed_at, status').order('created_at', { ascending: false }).limit(20);
       rounds = data || [];
     }
   } catch (e) {
@@ -234,9 +232,22 @@ async function renderDashboardLeaderboard() {
           txs = await window.desktopDB.query('SELECT * FROM transactions ORDER BY id DESC LIMIT 50') || [];
         }
       } else if (scope === 'season') {
-        txs = await window.desktopDB.query('SELECT * FROM transactions WHERE date >= ?', [startOfYear]) || [];
-        if (txs.length === 0) {
-          txs = await window.desktopDB.select('transactions', ['*']) || [];
+        const activeSeasonId = window.currentActiveSeason ? window.currentActiveSeason.id : null;
+        const activeSeasonSupaId = window.currentActiveSeason?.supabase_id || null;
+        if (activeSeasonId) {
+          const sRounds = activeSeasonSupaId
+            ? await window.desktopDB.query('SELECT id, supabase_id FROM purchase_rounds WHERE season_id = ? OR season_id = ?', [activeSeasonId, activeSeasonSupaId]) || []
+            : await window.desktopDB.query('SELECT id, supabase_id FROM purchase_rounds WHERE season_id = ?', [activeSeasonId]) || [];
+          const rIds = [];
+          sRounds.forEach(r => { if (r.id) rIds.push(String(r.id)); if (r.supabase_id) rIds.push(String(r.supabase_id)); });
+          if (rIds.length > 0) {
+            const ph = rIds.map(() => '?').join(',');
+            txs = await window.desktopDB.query(`SELECT * FROM transactions WHERE round_id IN (${ph})`, rIds) || [];
+          } else {
+            txs = [];
+          }
+        } else {
+          txs = await window.desktopDB.query('SELECT * FROM transactions WHERE date >= ?', [startOfYear]) || [];
         }
       } else if (scope.startsWith('round_')) {
         const targetRoundId = scope.replace('round_', '');
@@ -260,23 +271,38 @@ async function renderDashboardLeaderboard() {
         if (targetRound) {
           const tId = targetRound.supabase_id || targetRound.id;
           const { data } = await fetchAllSupabaseRows(() =>
-            sb.from('transactions').select('*').or(`round_id.eq.${tId},round_id.eq.${targetRound.id}`).order('id', { ascending: true })
+            sb.from('transactions').select('*').or(`round_id.eq.${tId},round_id.eq.${targetRound.id}`).order('created_at', { ascending: true })
           );
           txs = data || [];
         } else {
-          const { data } = await sb.from('transactions').select('*').order('id', { ascending: false }).limit(50);
+          const { data } = await sb.from('transactions').select('*').order('created_at', { ascending: false }).limit(50);
           txs = data || [];
         }
       } else if (scope === 'season') {
-        const { data } = await fetchAllSupabaseRows(() =>
-          sb.from('transactions').select('*').gte('date', startOfYear).order('id', { ascending: true })
-        );
-        txs = data || [];
-        if (txs.length === 0) {
-          const { data: allData } = await fetchAllSupabaseRows(() =>
-            sb.from('transactions').select('*').order('id', { ascending: true })
+        const activeSeasonId = window.currentActiveSeason ? window.currentActiveSeason.id : null;
+        let usedSeasonFilter = false;
+        if (activeSeasonId) {
+          try {
+            const rRes = await sb.from('purchase_rounds').select('id').eq('season_id', activeSeasonId);
+            if (!rRes.error) {
+              usedSeasonFilter = true;
+              const rIds = (rRes.data || []).map(r => r.id);
+              if (rIds.length > 0) {
+                const { data } = await fetchAllSupabaseRows(() =>
+                  sb.from('transactions').select('*').in('round_id', rIds).order('created_at', { ascending: true })
+                );
+                txs = data || [];
+              } else {
+                txs = [];
+              }
+            }
+          } catch (e) {}
+        }
+        if (!usedSeasonFilter) {
+          const { data } = await fetchAllSupabaseRows(() =>
+            sb.from('transactions').select('*').gte('date', startOfYear).order('created_at', { ascending: true })
           );
-          txs = allData || [];
+          txs = data || [];
         }
       } else if (scope.startsWith('round_')) {
         const targetRoundId = scope.replace('round_', '');
@@ -284,7 +310,7 @@ async function renderDashboardLeaderboard() {
         const rObj = (rList || []).find(r => String(r.id) === String(targetRoundId) || String(r.supabase_id) === String(targetRoundId));
         const sId = rObj?.supabase_id || targetRoundId;
         const { data } = await fetchAllSupabaseRows(() =>
-          sb.from('transactions').select('*').or(`round_id.eq.${sId},round_id.eq.${targetRoundId}`).order('id', { ascending: true })
+          sb.from('transactions').select('*').or(`round_id.eq.${sId},round_id.eq.${targetRoundId}`).order('created_at', { ascending: true })
         );
         txs = data || [];
       }
@@ -333,35 +359,35 @@ async function renderDashboardLeaderboard() {
           rank: 1,
           trophy: '#1',
           title: 'อันดับ 1 (ถ้วยทอง)',
-          borderColor: 'rgba(234, 179, 8, 0.6)',
-          bgGradient: 'linear-gradient(135deg, rgba(234, 179, 8, 0.18) 0%, rgba(202, 138, 4, 0.06) 100%)',
-          textColor: '#fbbf24'
+          borderColor: 'rgba(217, 119, 6, 0.55)',
+          bgGradient: 'linear-gradient(135deg, rgba(234, 179, 8, 0.16) 0%, rgba(202, 138, 4, 0.05) 100%)',
+          rankClass: 'podium-rank-1'
         },
         {
           rank: 2,
           trophy: '#2',
           title: 'อันดับ 2 (ถ้วยเงิน)',
-          borderColor: 'rgba(203, 213, 225, 0.5)',
-          bgGradient: 'linear-gradient(135deg, rgba(203, 213, 225, 0.14) 0%, rgba(148, 163, 184, 0.05) 100%)',
-          textColor: '#e2e8f0'
+          borderColor: 'rgba(100, 116, 139, 0.45)',
+          bgGradient: 'linear-gradient(135deg, rgba(148, 163, 184, 0.15) 0%, rgba(100, 116, 139, 0.05) 100%)',
+          rankClass: 'podium-rank-2'
         },
         {
           rank: 3,
           trophy: '#3',
           title: 'อันดับ 3 (ถ้วยทองแดง)',
-          borderColor: 'rgba(217, 119, 6, 0.5)',
-          bgGradient: 'linear-gradient(135deg, rgba(217, 119, 6, 0.14) 0%, rgba(180, 83, 9, 0.05) 100%)',
-          textColor: '#f59e0b'
+          borderColor: 'rgba(194, 65, 12, 0.45)',
+          bgGradient: 'linear-gradient(135deg, rgba(217, 119, 6, 0.14) 0%, rgba(180, 83, 9, 0.04) 100%)',
+          rankClass: 'podium-rank-3'
         }
       ];
 
       podiumEl.innerHTML = top3.map((m, idx) => {
         const conf = podiumConfig[idx] || podiumConfig[0];
         return `
-          <div style="background:${conf.bgGradient}; border:1.5px solid ${conf.borderColor}; border-radius:var(--radius-lg); padding:16px 18px; position:relative; box-shadow:0 4px 16px rgba(0,0,0,0.15); display:flex; flex-direction:column; justify-content:space-between;">
+          <div style="background:${conf.bgGradient}; border:1.5px solid ${conf.borderColor}; border-radius:var(--radius-lg); padding:16px 18px; position:relative; box-shadow:0 2px 8px rgba(0,0,0,0.06); display:flex; flex-direction:column; justify-content:space-between;">
             <div>
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <span style="font-size:1.05rem; font-weight:800; color:${conf.textColor};">${conf.trophy} ${conf.title}</span>
+                <span class="${conf.rankClass}" style="font-size:1.05rem; font-weight:800;">${conf.trophy} ${conf.title}</span>
                 <span class="badge badge-green" style="font-size:0.85rem; padding:3px 8px;">${m.code}</span>
               </div>
               <div style="font-size:1.15rem; font-weight:700; color:var(--text-primary); margin-bottom:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
@@ -369,12 +395,12 @@ async function renderDashboardLeaderboard() {
               </div>
             </div>
 
-            <div style="background:rgba(0,0,0,0.25); border-radius:var(--radius-md); padding:10px 14px; border:1px solid rgba(255,255,255,0.06);">
+            <div style="background:var(--bg-tertiary); border-radius:var(--radius-md); padding:10px 14px; border:1px solid var(--border);">
               <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
                 <span style="font-size:0.8rem; color:var(--text-secondary);">น้ำหนักยางรวม:</span>
-                <strong style="font-size:1.3rem; font-weight:900; color:${conf.textColor};">${formatNumber(m.total_weight)} <span style="font-size:0.85rem; font-weight:600;">กก.</span></strong>
+                <strong class="${conf.rankClass}" style="font-size:1.3rem; font-weight:900;">${formatNumber(m.total_weight)} <span style="font-size:0.85rem; font-weight:600;">กก.</span></strong>
               </div>
-              <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.85rem; color:var(--text-secondary); border-top:1px dashed rgba(255,255,255,0.1); padding-top:4px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.85rem; color:var(--text-secondary); border-top:1px dashed var(--border); padding-top:4px;">
                 <span>ยอดเงินรวม:</span>
                 <span style="font-weight:700; color:var(--gold);">${formatNumber(m.total_price)} ฿</span>
               </div>
@@ -393,16 +419,16 @@ async function renderDashboardLeaderboard() {
         let rankBadge = '';
         let rowStyle = '';
         if (idx === 0) {
-          rankBadge = `<span style="font-size:1.15rem;" title="อันดับ 1">#1 1</span>`;
+          rankBadge = `<span class="badge badge-gold" style="font-size:0.9rem; font-weight:800;" title="อันดับ 1">#1</span>`;
           rowStyle = 'background:rgba(234, 179, 8, 0.08); font-weight:600;';
         } else if (idx === 1) {
-          rankBadge = `<span style="font-size:1.15rem;" title="อันดับ 2">#2 2</span>`;
-          rowStyle = 'background:rgba(203, 213, 225, 0.06); font-weight:600;';
+          rankBadge = `<span class="badge badge-gray" style="font-size:0.9rem; font-weight:800;" title="อันดับ 2">#2</span>`;
+          rowStyle = 'background:rgba(148, 163, 184, 0.08); font-weight:600;';
         } else if (idx === 2) {
-          rankBadge = `<span style="font-size:1.15rem;" title="อันดับ 3">#3 3</span>`;
+          rankBadge = `<span class="badge badge-warning" style="font-size:0.9rem; font-weight:800;" title="อันดับ 3">#3</span>`;
           rowStyle = 'background:rgba(217, 119, 6, 0.06); font-weight:600;';
         } else {
-          rankBadge = `<span class="badge" style="background:rgba(255,255,255,0.06); font-size:0.9rem; padding:2px 8px;">${idx + 1}</span>`;
+          rankBadge = `<span class="badge badge-gray" style="font-size:0.85rem; padding:2px 8px;">${idx + 1}</span>`;
         }
 
         return `

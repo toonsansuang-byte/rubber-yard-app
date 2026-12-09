@@ -100,9 +100,15 @@
         const local = await window.desktopDB.select('store_products', ['*']);
         products = local || [];
 
-        // If online, sync down any new cloud products
+        // If online, sync down any new cloud products (NEVER overwrite products with pending offline sync_queue changes)
         if (isOnline) {
           try {
+            let pendingProdIds = new Set();
+            try {
+              const qRows = await window.desktopDB.query("SELECT local_id FROM sync_queue WHERE table_name = 'store_products'");
+              (qRows || []).forEach(r => { if (r.local_id !== null && r.local_id !== undefined) pendingProdIds.add(String(r.local_id)); });
+            } catch (qe) {}
+
             const { data: cloudProducts, error } = await sb.from('store_products').select('*');
             if (!error && cloudProducts && cloudProducts.length > 0) {
               for (const cp of cloudProducts) {
@@ -118,15 +124,17 @@
                     [String(cp.id), cpNameTrim]
                   );
                   if (existingDb && existingDb.length > 0) {
-                    await window.desktopDB.update('store_products', {
-                      name: cp.name,
-                      unit: cp.unit || 'ชิ้น',
-                      price: cp.price,
-                      cost_price: cp.cost_price || 0,
-                      stock_quantity: cp.stock_quantity || 0,
-                      is_active: cp.is_active ? 1 : 0,
-                      supabase_id: String(cp.id)
-                    }, { id: existingDb[0].id });
+                    if (!pendingProdIds.has(String(existingDb[0].id))) {
+                      await window.desktopDB.update('store_products', {
+                        name: cp.name,
+                        unit: cp.unit || 'ชิ้น',
+                        price: cp.price,
+                        cost_price: cp.cost_price || 0,
+                        stock_quantity: cp.stock_quantity || 0,
+                        is_active: cp.is_active ? 1 : 0,
+                        supabase_id: String(cp.id)
+                      }, { id: existingDb[0].id });
+                    }
                   } else {
                     const ins = await window.desktopDB.insert('store_products', {
                       name: cp.name,
@@ -140,7 +148,7 @@
                     });
                     if (ins) products.push(ins);
                   }
-                } else {
+                } else if (!pendingProdIds.has(String(match.id))) {
                   match.name = cp.name;
                   match.unit = cp.unit || 'ชิ้น';
                   match.price = cp.price;
@@ -344,7 +352,7 @@
     const item = window.posCart.find(i => String(i.product_id) === String(productId));
     if (!item) return;
 
-    const newQty = item.quantity + delta;
+    const newQty = Math.round((parseFloat(item.quantity || 0) + delta) * 100) / 100;
     if (newQty <= 0) {
       removeFromPosCart(productId);
       return;
@@ -361,13 +369,19 @@
   }
 
   function setPosCartQuantity(productId, newQty) {
-    const qty = parseInt(newQty, 10);
+    const qty = Math.round(parseFloat(newQty) * 100) / 100;
     if (isNaN(qty) || qty <= 0) {
       removeFromPosCart(productId);
       return;
     }
     const item = window.posCart.find(i => String(i.product_id) === String(productId));
     if (!item) return;
+
+    if (qty > item.stock_quantity && item.stock_quantity > 0) {
+      if (typeof showToast === 'function') {
+        showToast(`สต๊อกคงเหลือเพียง ${formatStock(item.stock_quantity)} ${item.unit}`, 'warning');
+      }
+    }
 
     item.quantity = qty;
     renderPosCart();
@@ -494,9 +508,10 @@
         );
         members = res || [];
       } else if (typeof sb !== 'undefined' && sb && (typeof isAppOffline !== 'function' || !isAppOffline())) {
+        const escQ = window.escapePostgrestVal ? window.escapePostgrestVal(q) : q;
         const { data } = await sb.from('members')
           .select('*')
-          .or(`code.ilike.%${q}%,name.ilike.%${q}%`)
+          .or(`code.ilike.%${escQ}%,name.ilike.%${escQ}%`)
           .order('code')
           .limit(8);
         members = data || [];
@@ -688,19 +703,39 @@
   // 7. SUBMIT SALE & DEDUCT STOCK
   // ==========================================
 
+  let isSubmittingPosSale = false;
+
   async function submitPosSale() {
+    if (isSubmittingPosSale) return;
     const cart = window.posCart || [];
     if (cart.length === 0) {
       if (typeof showToast === 'function') showToast('กรุณาเลือกสินค้าใส่ตะกร้าก่อนบันทึกการขาย', 'warning');
       return;
     }
 
-    const totalAmount = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    // ตรวจสอบสต๊อกก่อนขาย เพื่อป้องกันการขายเกินสต๊อกและสต๊อกงอกตอนคืนสต๊อก
+    for (const item of cart) {
+      const prod = (window.currentStoreProducts || []).find(p => String(p.id) === String(item.product_id));
+      const availableStock = prod ? Math.round(parseFloat(prod.stock_quantity || 0) * 100) / 100 : 0;
+      const reqQty = Math.round(parseFloat(item.quantity || 0) * 100) / 100;
+      if (reqQty <= 0) {
+        if (typeof showToast === 'function') showToast(`จำนวนสินค้า "${item.name}" ไม่ถูกต้อง`, 'warning');
+        return;
+      }
+      if (reqQty > availableStock) {
+        if (typeof showToast === 'function') {
+          showToast(`ไม่สามารถขายเกินสต๊อกได้: "${item.name}" คงเหลือ ${formatStock(availableStock)} ${item.unit || 'ชิ้น'} (ขอขาย ${formatStock(reqQty)})`, 'error');
+        }
+        return;
+      }
+    }
+
+    const totalAmount = Math.round(cart.reduce((sum, item) => sum + (item.price * item.quantity), 0) * 100) / 100;
     const cashInput = document.getElementById('pos-cash-received');
-    const cash = parseFloat(cashInput?.value || '0');
+    const cash = Math.round(parseFloat(cashInput?.value || '0') * 100) / 100;
 
     if (isNaN(cash) || cash < totalAmount) {
-      const deficit = totalAmount - (isNaN(cash) ? 0 : cash);
+      const deficit = Math.round((totalAmount - (isNaN(cash) ? 0 : cash)) * 100) / 100;
       const defStr = typeof formatNumber === 'function' ? formatNumber(deficit) : deficit.toFixed(2);
       if (typeof showToast === 'function') {
         showToast(`ยอดเงินสดที่รับมาไม่เพียงพอ (ยังขาดอีก ${defStr} บาท)`, 'warning');
@@ -709,7 +744,14 @@
       return;
     }
 
-    const changeAmount = Math.max(0, cash - totalAmount);
+    const changeAmount = Math.round(Math.max(0, cash - totalAmount) * 100) / 100;
+
+    const isDesktop = typeof isDesktopApp === 'function' && isDesktopApp() && window.desktopDB;
+    const isOnline = typeof sb !== 'undefined' && sb && (typeof isAppOffline !== 'function' || !isAppOffline());
+    if (!isDesktop && !isOnline) {
+      if (typeof showToast === 'function') showToast('ไม่สามารถบันทึกการขายขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต', 'error');
+      return;
+    }
 
     // Customer & Member resolution
     let memberCode = '';
@@ -729,12 +771,13 @@
       creatorName = currentUser.display_name || currentUser.username || 'ผู้ดูแลระบบ';
     }
 
+    isSubmittingPosSale = true;
+    const submitBtn = document.getElementById('btn-submit-pos-sale');
+    if (submitBtn) submitBtn.disabled = true;
     if (typeof showLoading === 'function') showLoading();
 
     try {
       const now = new Date();
-      const isDesktop = typeof isDesktopApp === 'function' && isDesktopApp() && window.desktopDB;
-      const isOnline = typeof sb !== 'undefined' && sb && (typeof isAppOffline !== 'function' || !isAppOffline());
 
       // 1. Generate Receipt No: INV-YYYYMMDD-XXXX
       const yyyy = now.getFullYear();
@@ -743,37 +786,51 @@
       const datePrefix = `INV-${yyyy}${mm}${dd}`;
 
       let seqNo = 1;
+      const parseMaxReceiptSeq = (rows) => {
+        let maxSeq = 0;
+        (rows || []).forEach(r => {
+          const parts = String(r.receipt_no || '').split('-');
+          const num = parseInt(parts[parts.length - 1], 10);
+          if (!isNaN(num) && num > maxSeq) maxSeq = num;
+        });
+        return maxSeq;
+      };
       if (isDesktop) {
         try {
-          const countRes = await window.desktopDB.query(
-            "SELECT COUNT(*) as cnt FROM store_transactions WHERE receipt_no LIKE ?",
+          const seqRows = await window.desktopDB.query(
+            "SELECT receipt_no FROM store_transactions WHERE receipt_no LIKE ?",
             [`${datePrefix}-%`]
           );
-          if (countRes && countRes[0] && countRes[0].cnt) {
-            seqNo = countRes[0].cnt + 1;
-          }
+          seqNo = parseMaxReceiptSeq(seqRows) + 1;
         } catch (e) {}
       } else if (isOnline) {
         try {
-          const { count } = await sb.from('store_transactions')
-            .select('*', { count: 'exact', head: true })
+          const { data: seqRows } = await sb.from('store_transactions')
+            .select('receipt_no')
             .ilike('receipt_no', `${datePrefix}-%`);
-          if (count) seqNo = count + 1;
+          seqNo = parseMaxReceiptSeq(seqRows) + 1;
         } catch (e) {}
       }
 
       const receiptNo = `${datePrefix}-${String(seqNo).padStart(4, '0')}`;
 
-      // 2. Prepare items snapshot
-      const cartItemsSnapshot = cart.map(i => ({
-        product_id: i.product_id,
-        name: i.name,
-        unit: i.unit,
-        cost_price: i.cost_price,
-        price: i.price,
-        quantity: i.quantity,
-        total: (i.price * i.quantity)
-      }));
+      // 2. Prepare items snapshot (record exact stock_deducted so bill delete restore never inflates stock)
+      const cartItemsSnapshot = cart.map(i => {
+        const prod = (window.currentStoreProducts || []).find(p => String(p.id) === String(i.product_id));
+        const avail = prod ? Math.max(0, parseFloat(prod.stock_quantity || 0)) : 0;
+        const qtyVal = Math.round(parseFloat(i.quantity || 0) * 100) / 100;
+        const deducted = Math.round(Math.min(avail, qtyVal) * 100) / 100;
+        return {
+          product_id: i.product_id,
+          name: i.name,
+          unit: i.unit,
+          cost_price: i.cost_price,
+          price: i.price,
+          quantity: qtyVal,
+          stock_deducted: deducted,
+          total: Math.round((i.price * qtyVal) * 100) / 100
+        };
+      });
 
       const txPayload = {
         receipt_no: receiptNo,
@@ -805,10 +862,11 @@
         }
 
         // B. Deduct stock in SQLite & sync_queue (deduplicated if direct cloud succeeds)
-        for (const item of cart) {
+        for (const item of cartItemsSnapshot) {
           const prod = (window.currentStoreProducts || []).find(p => String(p.id) === String(item.product_id));
           if (prod) {
-            const newStock = Math.max(0, (parseInt(prod.stock_quantity || 0, 10) - item.quantity));
+            const currentQty = parseFloat(prod.stock_quantity || 0);
+            const newStock = Math.round(Math.max(0, currentQty - item.stock_deducted) * 100) / 100;
             await window.desktopDB.update('store_products', { stock_quantity: newStock }, { id: prod.id });
             prod.stock_quantity = newStock;
 
@@ -856,12 +914,13 @@
         if (cloudTx) insertedTxId = cloudTx.id;
 
         // Deduct stock in Supabase
-        for (const item of cart) {
+        for (const item of cartItemsSnapshot) {
           const prod = (window.currentStoreProducts || []).find(p => String(p.id) === String(item.product_id));
           if (prod) {
-            const newStock = Math.max(0, (parseInt(prod.stock_quantity || 0, 10) - item.quantity));
-            await sb.from('store_products').update({ stock_quantity: newStock }).eq('id', prod.id);
-            prod.stock_quantity = newStock;
+            const currentQty = parseFloat(prod.stock_quantity || 0);
+            const newStock = Math.round(Math.max(0, currentQty - item.stock_deducted) * 100) / 100;
+            const { error: stErr } = await sb.from('store_products').update({ stock_quantity: newStock }).eq('id', prod.id);
+            if (!stErr) prod.stock_quantity = newStock;
           }
         }
       }
@@ -897,6 +956,8 @@
         showToast('เกิดข้อผิดพลาดในการบันทึกการขาย: ' + err.message, 'error');
       }
     } finally {
+      isSubmittingPosSale = false;
+      if (submitBtn) submitBtn.disabled = false;
       if (typeof hideLoading === 'function') hideLoading();
     }
   }
@@ -1119,6 +1180,15 @@
             width: 100%;
             border-collapse: collapse;
           }
+          .lucide {
+            width: 13px;
+            height: 13px;
+            stroke: currentColor;
+            stroke-width: 1.85;
+            fill: none;
+            display: inline-block;
+            vertical-align: -2px;
+          }
         </style>
       </head>
       <body>
@@ -1304,9 +1374,13 @@
         }
       }
 
-      // 3. Date filter (YYYY-MM-DD)
+      // 3. Date filter (YYYY-MM-DD in Thai UTC+7 timezone)
       if (dateFilter) {
-        const txDate = (tx.created_at || '').substring(0, 10);
+        if (!tx.created_at) return false;
+        const dObj = new Date(tx.created_at);
+        const txDate = isNaN(dObj.getTime())
+          ? String(tx.created_at).substring(0, 10)
+          : new Date(dObj.getTime() + 7 * 3600 * 1000).toISOString().substring(0, 10);
         if (txDate !== dateFilter) return false;
       }
 
@@ -1325,7 +1399,7 @@
       else if (typeof tx.items === 'string') {
         try { items = JSON.parse(tx.items); } catch(e){}
       }
-      items.forEach(i => totalItems += parseInt(i.quantity || 0, 10));
+      items.forEach(i => totalItems = Math.round((totalItems + (parseFloat(i.quantity || 0) || 0)) * 100) / 100);
     });
 
     const kpiAmt = document.getElementById('store-kpi-total-amount');
@@ -1468,7 +1542,7 @@
         <div><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> <strong>สินค้า:</strong> ${itemsCount} รายการ</div>
       </div>
       <div style="text-align:left; background:rgba(59, 130, 246, 0.08); border:1px solid rgba(59, 130, 246, 0.25); border-radius:8px; padding:10px 14px; margin-bottom:10px;">
-        <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:0.88rem; font-weight:600; color:var(--text, #1f2937); margin:0;">
+        <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:0.88rem; font-weight:600; color:var(--text-primary); margin:0;">
           <input type="checkbox" id="confirm-restore-stock-checkbox" checked style="width:18px; height:18px; margin-top:2px; cursor:pointer; accent-color:#2563eb;" onchange="window.updateDeleteConfirmButtonText && window.updateDeleteConfirmButtonText()">
           <div>
             <span>คืนจำนวนสินค้ากลับเข้าคลัง (${itemsCount} รายการ)</span>
@@ -1512,6 +1586,9 @@
     try {
       const isDesktop = typeof isDesktopApp === 'function' && isDesktopApp() && window.desktopDB;
       const isOnline = typeof sb !== 'undefined' && sb && (typeof isAppOffline !== 'function' || !isAppOffline());
+      if (!isDesktop && !isOnline) {
+        throw new Error('ไม่สามารถลบบิลขายขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
+      }
 
       // Parse items to restore stock if requested
       let itemsArr = [];
@@ -1520,10 +1597,13 @@
         try { itemsArr = JSON.parse(tx.items); } catch(e){}
       }
 
-      // 1. Restore Stock for each product (ONLY if restoreStock is true)
+      // 1. Restore Stock for each product (ONLY if restoreStock is true — use exact stock_deducted if recorded!)
       if (restoreStock) {
         for (const item of itemsArr) {
-          const qtyToRestore = parseFloat(item.quantity) || 0;
+          const rawRestore = (item.stock_deducted !== undefined && item.stock_deducted !== null)
+            ? parseFloat(item.stock_deducted)
+            : parseFloat(item.quantity);
+          const qtyToRestore = Math.round((rawRestore || 0) * 100) / 100;
           if (qtyToRestore <= 0) continue;
 
           let prod = (window.currentStoreProducts || []).find(p => 
@@ -1611,7 +1691,10 @@
           }
         }
       } else if (isOnline) {
-        await sb.from('store_transactions').delete().eq('id', tx.id);
+        const { error: delErr } = await sb.from('store_transactions').delete().eq('id', tx.id);
+        if (delErr) throw delErr;
+      } else {
+        throw new Error('ไม่สามารถลบบิลขายขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
       }
 
       // 3. Update memory list & re-render
@@ -1685,11 +1768,11 @@
     }
   }
 
-  async function renderStoreProducts() {
+  async function renderStoreProducts(silent = false) {
     const tableBody = document.getElementById('store-products-table-body');
     if (!tableBody) return;
 
-    if (typeof showLoading === 'function') showLoading();
+    if (!silent && typeof showLoading === 'function') showLoading();
 
     try {
       const products = await loadStoreProductsData();
@@ -1697,7 +1780,7 @@
     } catch (err) {
       console.error('renderStoreProducts error:', err);
     } finally {
-      if (typeof hideLoading === 'function') hideLoading();
+      if (!silent && typeof hideLoading === 'function') hideLoading();
     }
   }
 
@@ -1881,33 +1964,53 @@
       if (editingProductId) {
         if (isDesktop) {
           await window.desktopDB.update('store_products', payload, { id: editingProductId });
-          await window.desktopDB.insert('sync_queue', {
-            table_name: 'store_products',
-            action: 'UPDATE',
-            row_data: JSON.stringify({ ...payload, is_active: isActive }),
-            local_id: Number(editingProductId)
-          });
-
+          await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "store_products" AND action = "UPDATE" AND local_id = ?', [Number(editingProductId)]);
+          let cloudOk = false;
           if (isOnline) {
             try {
               const current = (window.currentStoreProducts || []).find(p => String(p.id) === editingProductId);
+              let res;
               if (current && current.supabase_id) {
-                await sb.from('store_products').update({ ...payload, is_active: isActive }).eq('id', current.supabase_id);
+                res = await sb.from('store_products').update({ ...payload, is_active: isActive }).eq('id', current.supabase_id).select();
               } else {
-                await sb.from('store_products').update({ ...payload, is_active: isActive }).eq('name', name);
+                res = await sb.from('store_products').update({ ...payload, is_active: isActive }).eq('name', name).select();
+              }
+              if (res && !res.error && res.data && res.data.length > 0) {
+                cloudOk = true;
+                await window.desktopDB.update('store_products', { synced: 1, supabase_id: String(res.data[0].id) }, { id: editingProductId });
               }
             } catch (e) {}
+          }
+          if (!cloudOk) {
+            await window.desktopDB.insert('sync_queue', {
+              table_name: 'store_products',
+              action: 'UPDATE',
+              row_data: JSON.stringify({ ...payload, is_active: isActive }),
+              local_id: Number(editingProductId)
+            });
           }
         } else if (isOnline) {
           const { error } = await sb.from('store_products').update({ ...payload, is_active: isActive }).eq('id', editingProductId);
           if (error) throw error;
+        } else {
+          throw new Error('ไม่สามารถบันทึกการแก้ไขสินค้าขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
         }
 
         if (typeof showToast === 'function') showToast('บันทึกการแก้ไขสินค้าสำเร็จ!', 'success');
       } else {
         if (isDesktop) {
           const inserted = await window.desktopDB.insert('store_products', payload);
-          if (inserted && inserted.id) {
+          let cloudOk = false;
+          if (isOnline && inserted && inserted.id) {
+            try {
+              const { data: cloudRes, error: insErr } = await sb.from('store_products').insert({ ...payload, is_active: isActive }).select();
+              if (!insErr && cloudRes && cloudRes.length > 0) {
+                cloudOk = true;
+                await window.desktopDB.update('store_products', { supabase_id: String(cloudRes[0].id), synced: 1 }, { id: inserted.id });
+              }
+            } catch (e) {}
+          }
+          if (!cloudOk && inserted && inserted.id) {
             await window.desktopDB.insert('sync_queue', {
               table_name: 'store_products',
               action: 'INSERT',
@@ -1915,18 +2018,11 @@
               local_id: inserted.id
             });
           }
-
-          if (isOnline) {
-            try {
-              const { data: cloudRes } = await sb.from('store_products').insert({ ...payload, is_active: isActive }).select();
-              if (cloudRes && cloudRes.length > 0 && inserted) {
-                await window.desktopDB.update('store_products', { supabase_id: String(cloudRes[0].id), synced: 1 }, { id: inserted.id });
-              }
-            } catch (e) {}
-          }
         } else if (isOnline) {
           const { error } = await sb.from('store_products').insert({ ...payload, is_active: isActive });
           if (error) throw error;
+        } else {
+          throw new Error('ไม่สามารถเพิ่มสินค้าใหม่ขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
         }
 
         if (typeof showToast === 'function') showToast('เพิ่มสินค้าใหม่เรียบร้อยแล้ว!', 'success');
@@ -1958,17 +2054,28 @@
 
       if (isDesktop) {
         await window.desktopDB.update('store_products', { is_active: newStatus ? 1 : 0 }, { id: productId });
-        await window.desktopDB.insert('sync_queue', {
-          table_name: 'store_products',
-          action: 'UPDATE',
-          row_data: JSON.stringify({ name: prod.name, is_active: newStatus }),
-          local_id: Number(productId)
-        });
+        let cloudOk = false;
         if (isOnline && prod.supabase_id) {
-          try { await sb.from('store_products').update({ is_active: newStatus }).eq('id', prod.supabase_id); } catch(e){}
+          try {
+            const { error: tErr } = await sb.from('store_products').update({ is_active: newStatus }).eq('id', prod.supabase_id);
+            if (!tErr) cloudOk = true;
+          } catch(e){}
+        }
+        if (cloudOk) {
+          await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "store_products" AND action = "UPDATE" AND local_id = ?', [Number(productId)]);
+        } else {
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'store_products',
+            action: 'UPDATE',
+            row_data: JSON.stringify({ name: prod.name, is_active: newStatus, supabase_id: prod.supabase_id }),
+            local_id: Number(productId)
+          });
         }
       } else if (isOnline) {
-        await sb.from('store_products').update({ is_active: newStatus }).eq('id', productId);
+        const { error: tErr } = await sb.from('store_products').update({ is_active: newStatus }).eq('id', productId);
+        if (tErr) throw tErr;
+      } else {
+        throw new Error('ไม่สามารถเปลี่ยนสถานะสินค้าขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
       }
 
       prod.is_active = newStatus ? 1 : 0;
@@ -1977,6 +2084,7 @@
       if (typeof showToast === 'function') showToast(newStatus ? 'เปิดขายสินค้าแล้ว' : 'พักจำหน่ายสินค้าแล้ว', 'info');
     } catch (err) {
       console.error('toggleProductStatus error:', err);
+      if (typeof showToast === 'function') showToast('เปลี่ยนสถานะสินค้าไม่สำเร็จ: ' + err.message, 'error');
     } finally {
       if (typeof hideLoading === 'function') hideLoading();
     }
@@ -2020,20 +2128,27 @@
 
       if (isDesktop) {
         await window.desktopDB.delete('store_products', { id: productId });
-        if (prod && prod.supabase_id) {
+        await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "store_products" AND local_id = ?', [Number(productId)]);
+        let cloudDeleted = false;
+        if (isOnline && prod && prod.supabase_id) {
+          try {
+            const { error: delErr } = await sb.from('store_products').delete().eq('id', prod.supabase_id);
+            if (!delErr) cloudDeleted = true;
+          } catch(e){}
+        }
+        if (!cloudDeleted && prod && (prod.supabase_id || prod.name)) {
           await window.desktopDB.insert('sync_queue', {
             table_name: 'store_products',
             action: 'DELETE',
-            row_data: JSON.stringify({ id: prod.supabase_id, name: prod.name }),
+            row_data: JSON.stringify({ id: prod.supabase_id, supabase_id: prod.supabase_id, name: prod.name }),
             local_id: Number(productId)
           });
-        }
-        if (isOnline && prod && prod.supabase_id) {
-          try { await sb.from('store_products').delete().eq('id', prod.supabase_id); } catch(e){}
         }
       } else if (isOnline) {
         const { error } = await sb.from('store_products').delete().eq('id', productId);
         if (error) throw error;
+      } else {
+        throw new Error('ไม่สามารถลบสินค้าขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
       }
 
       if (typeof showToast === 'function') showToast('ลบสินค้าสำเร็จเรียบร้อยแล้ว!');
@@ -2057,9 +2172,11 @@
     const storeSec = document.getElementById('section-store-inventory');
     if (!storeSec || !storeSec.classList.contains('active')) return;
 
-    // F9 key: Submit POS Sale
+    // F9 key: Submit POS Sale (guard against double-submit & open modals)
     if (e.key === 'F9') {
       e.preventDefault();
+      if (isSubmittingPosSale) return;
+      if (document.querySelector('.modal-overlay.show')) return;
       if (activeStoreTab === 'pos') {
         submitPosSale();
       }
@@ -2101,11 +2218,12 @@
   window.openProductModal = openProductModal;
   window.closeProductModal = closeProductModal;
   window.saveProduct = saveProduct;
+  window.toggleProductStatus = toggleProductStatus;
   window.calculateProductProfit = calculateProductProfit;
   window.confirmDeleteProduct = confirmDeleteProduct;
   window.deleteProduct = deleteProduct;
 
-  // Automatic background refresh for Store (History & Stock)
+  // Automatic background refresh for Store (History & Stock) — always silent, never flashes showLoading()
   let storeAutoSyncTimer = null;
   function startStoreAutoSync() {
     if (storeAutoSyncTimer) return;
@@ -2114,13 +2232,14 @@
         const storeSection = document.getElementById('section-store-inventory');
         const isVisible = storeSection && storeSection.classList.contains('active');
         const isOnline = typeof sb !== 'undefined' && sb && (typeof isAppOffline !== 'function' || !isAppOffline());
-        if (isVisible && isOnline) {
+        if (isVisible && isOnline && !window.isSyncingData && !isSubmittingPosSale) {
           if (activeStoreTab === 'history') {
             await renderStoreSalesHistory(true);
           } else if (activeStoreTab === 'inventory') {
-            await renderStoreProducts();
+            await renderStoreProducts(true);
           } else if (activeStoreTab === 'pos') {
             await loadStoreProductsData();
+            renderPosProducts();
           }
         }
       } catch (e) {}

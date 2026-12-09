@@ -72,12 +72,12 @@ function renderHistoryRows() {
     const isEdited = rawConfirmed && rawConfirmed.includes('(');
     const authorHtml = isEdited
       ? `<div style="display:inline-flex; flex-direction:column; align-items:flex-start; gap:3px;">
-           <span class="badge" style="background:rgba(255,255,255,0.08); font-size:0.8rem;">${createdBy}</span>
-           <span style="font-size:0.72rem; color:#fbbf24; font-weight:500; display:inline-flex; align-items:center; gap:2px; background:rgba(245,158,11,0.12); padding:2px 6px; border-radius:4px; border:1px solid rgba(245,158,11,0.25);" title="แก้ไขโดย: ${rawConfirmed}">
+           <span class="badge badge-gray" style="font-size:0.8rem;">${createdBy}</span>
+           <span style="font-size:0.72rem; color:#d97706; font-weight:500; display:inline-flex; align-items:center; gap:2px; background:rgba(245,158,11,0.12); padding:2px 6px; border-radius:4px; border:1px solid rgba(245,158,11,0.25);" title="แก้ไขโดย: ${rawConfirmed}">
              ${rawConfirmed}
            </span>
          </div>`
-      : `<span class="badge" style="background:rgba(255,255,255,0.08); font-size:0.8rem;">${createdBy}</span>`;
+      : `<span class="badge badge-gray" style="font-size:0.8rem;">${createdBy}</span>`;
 
     const rawTruck = (t.truck_number || '').trim();
     const cleanTruck = decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
@@ -395,7 +395,7 @@ async function filterHistory(silent = false) {
     if (unassignedCountBadge) unassignedCountBadge.textContent = unassignedCount;
 
     let displayList = filtered || [];
-    if (historyFilterOnlyUnassigned) {
+    if (window.historyFilterOnlyUnassigned) {
       displayList = displayList.filter(t => {
         const rawTruck = (t.truck_number || '').trim();
         const clean = decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
@@ -411,7 +411,7 @@ async function filterHistory(silent = false) {
 
     const countSummaryEl = document.getElementById('summary-count');
     if (countSummaryEl) {
-      const filterNote = historyFilterOnlyUnassigned ? ' <span style="color:#f59e0b; font-weight:700;">(เฉพาะยังไม่ระบุรถ)</span>' : '';
+      const filterNote = window.historyFilterOnlyUnassigned ? ' <span style="color:#d97706; font-weight:700;">(เฉพาะยังไม่ระบุรถ)</span>' : '';
       countSummaryEl.innerHTML = `${totalCount}${filterNote} <span style="font-size:0.8rem; font-weight:400; color:var(--text-muted); display:block; margin-top:2px;">(ซิงค์แล้ว ${syncedCount} | รอซิงค์ ${pendingCount})</span>`;
     }
     document.getElementById('summary-weight').innerHTML = `${formatNumber(totalWeight)} <span class="unit">กก.</span>`;
@@ -502,8 +502,13 @@ async function deleteSelectedHistory(ids) {
       if (sb && !isAppOffline() && txRows && txRows.length > 0) {
         try {
           const cloudIds = txRows.map(r => r.supabase_id).filter(Boolean);
+          let cloudDelFailed = false;
           if (cloudIds.length > 0) {
-            await sb.from('transactions').delete().in('id', cloudIds);
+            const { error: cErr } = await sb.from('transactions').delete().in('id', cloudIds);
+            if (cErr) {
+              console.warn('Cloud batch delete error:', cErr);
+              cloudDelFailed = true;
+            }
           }
           for (const tx of txRows) {
             if (!tx.supabase_id && tx.member_code && tx.total_price && tx.date) {
@@ -512,6 +517,22 @@ async function deleteSelectedHistory(ids) {
                 total_price: tx.total_price,
                 date: tx.date
               });
+            }
+          }
+          if (cloudDelFailed) {
+            for (const tx of txRows) {
+              if (tx.supabase_id) {
+                try {
+                  await window.desktopDB.insert('sync_queue', {
+                    table_name: 'transactions',
+                    local_id: tx.id,
+                    action: 'DELETE',
+                    row_data: JSON.stringify({ supabase_id: tx.supabase_id, member_code: tx.member_code, date: tx.date, total_price: tx.total_price }),
+                    retry_count: 0,
+                    created_at: new Date().toISOString()
+                  });
+                } catch (qErr) {}
+              }
             }
           }
         } catch (cloudErr) {
@@ -537,6 +558,8 @@ async function deleteSelectedHistory(ids) {
     } else if (sb && !isAppOffline()) {
       const { error } = await sb.from('transactions').delete().in('id', ids);
       if (error) throw error;
+    } else {
+      throw new Error('ไม่สามารถลบรายการได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
 
     closeConfirmModal();
@@ -585,8 +608,13 @@ async function deleteAllFilteredHistory() {
       if (sb && !isAppOffline() && txRows && txRows.length > 0) {
         try {
           const cloudIds = txRows.map(r => r.supabase_id).filter(Boolean);
+          let cloudDelFailed = false;
           if (cloudIds.length > 0) {
-            await sb.from('transactions').delete().in('id', cloudIds);
+            const { error: cErr } = await sb.from('transactions').delete().in('id', cloudIds);
+            if (cErr) {
+              console.warn('Cloud deleteAllFilteredHistory error:', cErr);
+              cloudDelFailed = true;
+            }
           }
           for (const tx of txRows) {
             if (!tx.supabase_id && tx.member_code && tx.total_price && tx.date) {
@@ -595,6 +623,22 @@ async function deleteAllFilteredHistory() {
                 total_price: tx.total_price,
                 date: tx.date
               });
+            }
+          }
+          if (cloudDelFailed) {
+            for (const tx of txRows) {
+              if (tx.supabase_id) {
+                try {
+                  await window.desktopDB.insert('sync_queue', {
+                    table_name: 'transactions',
+                    local_id: tx.id,
+                    action: 'DELETE',
+                    row_data: JSON.stringify({ supabase_id: tx.supabase_id, member_code: tx.member_code, date: tx.date, total_price: tx.total_price }),
+                    retry_count: 0,
+                    created_at: new Date().toISOString()
+                  });
+                } catch (qErr) {}
+              }
             }
           }
         } catch (cloudErr) {
@@ -619,6 +663,8 @@ async function deleteAllFilteredHistory() {
     } else if (sb && !isAppOffline()) {
       const { error } = await sb.from('transactions').delete().in('id', ids);
       if (error) throw error;
+    } else {
+      throw new Error('ไม่สามารถลบรายการได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
 
     closeConfirmModal();
@@ -729,10 +775,9 @@ async function renderTruckWeights(targetRoundId = null) {
       const wt = Number(t.final_weight || t.net_weight || 0);
       const rawTruck = (t.truck_number || '').trim();
       const decoded = decodeTripsFromTruckNumber(rawTruck);
-      let cleanTruckNum = decoded.cleanTruckNumber;
-      if (cleanTruckNum === 'NEW') cleanTruckNum = 'คันที่ 4';
+      const cleanTruckNum = decoded.cleanTruckNumber;
 
-      if (!cleanTruckNum || cleanTruckNum === '-- ไม่ระบุ --') {
+      if (!cleanTruckNum || cleanTruckNum === '-- ไม่ระบุ --' || cleanTruckNum === 'NEW') {
         unassignedWeight += wt;
       } else {
         if (!truckGroups[cleanTruckNum]) {
@@ -825,24 +870,22 @@ async function renderTruckWeights(targetRoundId = null) {
 }
 
 async function showTruckMembersModal(truckNum) {
-  let cleanTruckNum = decodeTripsFromTruckNumber(truckNum).cleanTruckNumber;
-  if (cleanTruckNum === 'NEW') cleanTruckNum = 'คันที่ 4';
+  const cleanTruckNum = decodeTripsFromTruckNumber(truckNum).cleanTruckNumber;
   showLoading();
   try {
     let list = [];
     if (isDesktopApp()) {
-      const pattern = `%${cleanTruckNum}%`;
-      const extraPattern = cleanTruckNum === 'คันที่ 4' ? '%NEW%' : pattern;
+      const pattern = `${cleanTruckNum}%`;
       if (currentTruckWeightsRoundId && currentTruckWeightsRoundId !== 'all') {
         const rObj = (await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE id = ? OR supabase_id = ?', [currentTruckWeightsRoundId, String(currentTruckWeightsRoundId)]))?.[0];
         const sId = rObj?.supabase_id || null;
         const localId = rObj?.id || null;
         list = await window.desktopDB.query(
-          'SELECT * FROM transactions WHERE (truck_number LIKE ? OR truck_number LIKE ?) AND (round_id = ? OR round_id = ? OR round_id = ? OR round_id = ?)',
-          [pattern, extraPattern, String(localId), String(sId), String(currentTruckWeightsRoundId), currentTruckWeightsRoundId]
+          'SELECT * FROM transactions WHERE truck_number LIKE ? AND (round_id = ? OR round_id = ? OR round_id = ? OR round_id = ?) ORDER BY date DESC',
+          [pattern, String(localId), String(sId), String(currentTruckWeightsRoundId), currentTruckWeightsRoundId]
         ) || [];
       } else {
-        list = await window.desktopDB.query('SELECT * FROM transactions WHERE truck_number LIKE ? OR truck_number LIKE ? ORDER BY date DESC', [pattern, extraPattern]) || [];
+        list = await window.desktopDB.query('SELECT * FROM transactions WHERE truck_number LIKE ? ORDER BY date DESC', [pattern]) || [];
       }
     } else if (sb && !isAppOffline()) {
       let targetId = currentTruckWeightsRoundId;
@@ -861,6 +904,9 @@ async function showTruckMembersModal(truckNum) {
       if (error) throw error;
       list = data || [];
     }
+
+    // กรองชื่อรถแบบตรงตัว (Exact Match) เพื่อไม่ให้ "คันที่ 1" ไปติด "คันที่ 10" หรือ "คันที่ 11"
+    list = (list || []).filter(t => decodeTripsFromTruckNumber((t.truck_number || '').trim()).cleanTruckNumber === cleanTruckNum);
 
     hideLoading();
     const modal = document.getElementById('truck-members-modal');
@@ -994,7 +1040,7 @@ async function printTruckWeightsReport() {
       const decoded = decodeTripsFromTruckNumber(rawTruck);
       const cleanTruckNum = decoded.cleanTruckNumber;
 
-      if (!cleanTruckNum || cleanTruckNum === '-- ไม่ระบุ --') {
+      if (!cleanTruckNum || cleanTruckNum === '-- ไม่ระบุ --' || cleanTruckNum === 'NEW') {
         unassignedWeight += wt;
       } else {
         if (!truckGroups[cleanTruckNum]) {
@@ -1023,13 +1069,22 @@ async function printTruckWeightsReport() {
     const sumTotalTruckWeight = truckList.reduce((s, t) => s + t.total_weight, 0);
     const discrepancy = unassignedWeight;
 
-    // 2. Resolve President name for dynamic signature
+    // 2. Resolve President name for dynamic signature (with offline Desktop SQLite fallback)
     let presidentName = '';
     try {
-      const { data: users } = await sb.from('app_users').select('display_name, position').order('created_at');
-      if (users && users.length > 0) {
-        const presUser = users.find(u => u.position && u.position.includes('ประธาน'));
-        presidentName = presUser ? presUser.display_name : users[0].display_name;
+      if (sb && !isAppOffline()) {
+        const { data: users } = await sb.from('app_users').select('display_name, position').order('created_at');
+        if (users && users.length > 0) {
+          const presUser = users.find(u => u.position && u.position.includes('ประธาน'));
+          presidentName = presUser ? presUser.display_name : users[0].display_name;
+        }
+      }
+      if (!presidentName && isDesktopApp() && window.desktopDB) {
+        const localUsers = await window.desktopDB.query('SELECT display_name, position FROM app_users ORDER BY created_at ASC');
+        if (localUsers && localUsers.length > 0) {
+          const presUser = localUsers.find(u => u.position && u.position.includes('ประธาน'));
+          presidentName = presUser ? presUser.display_name : (localUsers[0].display_name || '');
+        }
       }
     } catch (e) { /* ignore */ }
 
@@ -1194,13 +1249,11 @@ async function printTruckWeightsReport() {
   hideLoading();
 }
 
-let historyFilterOnlyUnassigned = false;
-
 function toggleHistoryOnlyUnassignedTruck() {
-  historyFilterOnlyUnassigned = !historyFilterOnlyUnassigned;
+  window.historyFilterOnlyUnassigned = !window.historyFilterOnlyUnassigned;
   const btn = document.getElementById('history-unassigned-truck-btn');
   if (btn) {
-    if (historyFilterOnlyUnassigned) {
+    if (window.historyFilterOnlyUnassigned) {
       btn.className = 'btn btn-warning';
       btn.style.background = '#f59e0b';
       btn.style.color = '#000';
@@ -1215,13 +1268,40 @@ function toggleHistoryOnlyUnassignedTruck() {
   filterHistory();
 }
 
-function goToHistoryForUnassignedTruck(roundId) {
-  navigateTo('history');
+async function goToHistoryForUnassignedTruck(roundId) {
+  // เปลี่ยนหน้าแล้วรอ renderHistory() เติม option ใน #history-round-filter ให้เสร็จก่อนค่อยตั้งค่ารอบและกรอง
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  const target = document.getElementById('section-history');
+  if (target) target.classList.add('active');
+  document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
+  const link = document.getElementById('nav-history');
+  if (link) link.classList.add('active');
+  if (typeof window.currentSection !== 'undefined') window.currentSection = 'history';
+
+  await renderHistory();
+
   if (roundId && roundId !== 'all') {
     const roundSelect = document.getElementById('history-round-filter');
-    if (roundSelect) roundSelect.value = roundId;
+    if (roundSelect) {
+      let matchedVal = '';
+      // Match directly or resolve local id -> supabase_id on Desktop
+      if (Array.from(roundSelect.options).some(o => String(o.value) === String(roundId))) {
+        matchedVal = String(roundId);
+      } else if (isDesktopApp()) {
+        try {
+          const rRows = await window.desktopDB.query('SELECT id, supabase_id FROM purchase_rounds WHERE id = ? OR supabase_id = ? LIMIT 1', [roundId, String(roundId)]);
+          if (rRows && rRows[0]) {
+            const candidate = String(rRows[0].supabase_id || rRows[0].id);
+            if (Array.from(roundSelect.options).some(o => String(o.value) === candidate)) {
+              matchedVal = candidate;
+            }
+          }
+        } catch (e) {}
+      }
+      if (matchedVal) roundSelect.value = matchedVal;
+    }
   }
-  historyFilterOnlyUnassigned = true;
+  window.historyFilterOnlyUnassigned = true;
   const btn = document.getElementById('history-unassigned-truck-btn');
   if (btn) {
     btn.className = 'btn btn-warning';
@@ -1229,7 +1309,7 @@ function goToHistoryForUnassignedTruck(roundId) {
     btn.style.color = '#000';
     btn.style.fontWeight = '700';
   }
-  filterHistory();
+  await filterHistory();
 }
 
 function clearHistoryFilter() {
@@ -1239,7 +1319,7 @@ function clearHistoryFilter() {
   document.getElementById('history-member-filter').value = '';
   const rubberTypeFilterEl = document.getElementById('history-rubber-type-filter');
   if (rubberTypeFilterEl) rubberTypeFilterEl.value = '';
-  historyFilterOnlyUnassigned = false;
+  window.historyFilterOnlyUnassigned = false;
   const unassignedBtn = document.getElementById('history-unassigned-truck-btn');
   if (unassignedBtn) {
     unassignedBtn.className = 'btn btn-secondary';
@@ -1251,11 +1331,9 @@ function clearHistoryFilter() {
 }
 
 // ========== QUICK ASSIGN TRUCK (MODAL IN HISTORY) ==========
-let quickAssignTargetTxId = null;
-
 async function openQuickAssignTruckModal(txId) {
   if (!txId) return;
-  quickAssignTargetTxId = txId;
+  window.quickAssignTargetTxId = txId;
   showLoading();
   try {
     let tx = null;
@@ -1294,7 +1372,7 @@ async function openQuickAssignTruckModal(txId) {
       if (currentClean && currentClean !== 'NEW' && trucks.includes(currentClean)) {
         truckSelect.value = currentClean;
       } else {
-        truckSelect.value = 'คันที่ 4';
+        truckSelect.value = trucks[0] || 'คันที่ 1';
       }
     }
 
@@ -1314,11 +1392,11 @@ async function openQuickAssignTruckModal(txId) {
 function closeQuickAssignTruckModal() {
   const modal = document.getElementById('quick-assign-truck-modal');
   if (modal) modal.classList.remove('show');
-  quickAssignTargetTxId = null;
+  window.quickAssignTargetTxId = null;
 }
 
 async function confirmQuickAssignTruck() {
-  if (!quickAssignTargetTxId) return;
+  if (!window.quickAssignTargetTxId) return;
   const truckSelect = document.getElementById('qat-truck-number');
   const trailerSelect = document.getElementById('qat-trailer-type');
   const chosenTruck = truckSelect?.value?.trim();
@@ -1333,10 +1411,10 @@ async function confirmQuickAssignTruck() {
   try {
     let tx = null;
     if (isDesktopApp()) {
-      const res = await window.desktopDB.select('transactions', ['*'], { id: quickAssignTargetTxId });
+      const res = await window.desktopDB.select('transactions', ['*'], { id: window.quickAssignTargetTxId });
       tx = res && res.length > 0 ? res[0] : null;
     } else if (sb && !isAppOffline()) {
-      const { data } = await sb.from('transactions').select('*').eq('id', quickAssignTargetTxId).single();
+      const { data } = await sb.from('transactions').select('*').eq('id', window.quickAssignTargetTxId).single();
       tx = data;
     }
     if (!tx) throw new Error('ไม่พบข้อมูลรายการ');
@@ -1420,11 +1498,14 @@ async function confirmQuickAssignTruck() {
         }
       }
     } else if (sb && !isAppOffline()) {
-      await sb.from('transactions').update({
+      const { error: webUpdErr } = await sb.from('transactions').update({
         truck_number: newEncodedTruck,
         trailer_type: chosenTrailer,
         confirmed_by_display_name: editorLabel
       }).eq('id', tx.id);
+      if (webUpdErr) throw webUpdErr;
+    } else {
+      throw new Error('ไม่สามารถเปลี่ยนรถพ่วงได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
 
     closeQuickAssignTruckModal();
@@ -1466,9 +1547,11 @@ async function deleteTransaction(id) {
       await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "transactions" AND local_id = ?', [id]);
 
       if (sb && !isAppOffline() && tx) {
+        let cloudDelFailed = false;
         try {
           if (tx.supabase_id) {
-            await sb.from('transactions').delete().eq('id', tx.supabase_id);
+            const { error: cErr } = await sb.from('transactions').delete().eq('id', tx.supabase_id);
+            if (cErr) cloudDelFailed = true;
           } else if (tx.id) {
             await sb.from('transactions').delete().eq('id', tx.id);
           }
@@ -1481,6 +1564,19 @@ async function deleteTransaction(id) {
           }
         } catch (cloudErr) {
           console.warn('Cloud deleteTransaction error:', cloudErr);
+          cloudDelFailed = true;
+        }
+        if (cloudDelFailed && tx.supabase_id) {
+          try {
+            await window.desktopDB.insert('sync_queue', {
+              table_name: 'transactions',
+              local_id: id,
+              action: 'DELETE',
+              row_data: JSON.stringify({ supabase_id: tx.supabase_id, member_code: tx.member_code, date: tx.date, total_price: tx.total_price }),
+              retry_count: 0,
+              created_at: new Date().toISOString()
+            });
+          } catch (qErr) {}
         }
       } else if (isAppOffline() && tx && tx.supabase_id) {
         // FIX C2: Queue DELETE for cloud sync when back online (prevent resurrection)
@@ -1500,6 +1596,8 @@ async function deleteTransaction(id) {
     } else if (sb && !isAppOffline()) {
       const { data, error } = await sb.from('transactions').delete().eq('id', id).select();
       if (error) throw error;
+    } else {
+      throw new Error('ไม่สามารถลบรายการได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
 
     closeConfirmModal();

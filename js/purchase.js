@@ -360,7 +360,12 @@ function onTripInput(index, value) {
   const itemEl = document.getElementById(`trip-item-${index}`);
   if (itemEl) itemEl.classList.toggle('trip-item-direct', isDirectRubber);
   const netEl = document.getElementById(`trip-net-${index}`);
-  if (netEl) netEl.classList.toggle('direct-net', isDirectRubber);
+  if (netEl) {
+    netEl.classList.toggle('direct-net', isDirectRubber);
+    netEl.textContent = isDirectRubber
+      ? `สุทธิ: ${formatNumber(net)} กก. (ชั่งเฉพาะยาง)`
+      : `สุทธิ: ${formatNumber(net)} กก.`;
+  }
   const boxEl = document.getElementById(`trip-direct-box-${index}`);
   if (boxEl) {
     boxEl.style.display = isDirectRubber ? 'block' : 'none';
@@ -413,9 +418,10 @@ async function executeSearchPurchaseMember(q) {
         }
       }
     } else if (sb && !isAppOffline()) {
+      const escQ = window.escapePostgrestVal ? window.escapePostgrestVal(q) : q;
       const { data } = await sb.from('members')
         .select('*')
-        .or(`code.ilike.%${q}%,name.ilike.%${q}%`)
+        .or(`code.ilike.%${escQ}%,name.ilike.%${escQ}%`)
         .order('code')
         .limit(8);
       members = data || [];
@@ -667,6 +673,13 @@ function calculatePrice() {
           <span class="value">${formatNumber(net)} กก.</span>
         </div>
       `);
+    } else {
+      trip.netWeight = 0;
+      const netEl = document.getElementById(`trip-net-${i}`);
+      if (netEl) {
+        netEl.classList.remove('direct-net');
+        netEl.textContent = 'สุทธิ: 0.00 กก.';
+      }
     }
   });
 
@@ -960,6 +973,8 @@ async function saveTransaction(confirmOpts = {}) {
       } else if (sb && !isAppOffline()) {
         const res = await runCloudUpdateWithRetry(originalEditingTx.id, updateDataCloud);
         if (res.error) throw res.error;
+      } else {
+        throw new Error('ไม่สามารถบันทึกการแก้ไขได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่');
       }
 
       const receiptObj = {
@@ -971,7 +986,7 @@ async function saveTransaction(confirmOpts = {}) {
       if (!window._transactionTripsCache) window._transactionTripsCache = {};
       if (receiptObj.id) window._transactionTripsCache[String(receiptObj.id)] = tripDetails;
 
-      // Reset edit mode & clear form cleanly so stale edited data never lingers on Purchase screen
+      // Reset edit mode & clear form cleanly so stale edited data (cart_weight/price/rubber_type) never lingers on Purchase screen
       editingTransaction = null;
       const banner = document.getElementById('purchase-edit-banner');
       const saveBtn = document.getElementById('save-transaction-btn');
@@ -982,9 +997,18 @@ async function saveTransaction(confirmOpts = {}) {
         saveBtn.style.borderColor = '';
       }
       clearSelectedMember();
+      const cartEl = document.getElementById('cart-weight');
+      if (cartEl) cartEl.value = cachedSettings?.default_cart_weight || '';
+      const stickyRubberType = localStorage.getItem('last_selected_rubber_type') || 'cup';
+      selectRubberType(stickyRubberType, false);
+      const truckResetEl = document.getElementById('purchase-truck-number');
+      if (truckResetEl) truckResetEl.value = '';
+      const trailerResetEl = document.getElementById('purchase-trailer-type');
+      if (trailerResetEl) trailerResetEl.value = 'head';
       trips = [{ grossWeight: 0 }];
       renderTrips();
       calculatePrice();
+      updatePurchaseTruckIndicator();
 
       hideLoading();
       showToast('บันทึกการแก้ไขธุรกรรมสำเร็จ!', 'success');
@@ -1000,17 +1024,39 @@ async function saveTransaction(confirmOpts = {}) {
 
   const currentAuctionBuyer = cachedSettings?.auction_buyer || localStorage.getItem('setting_auction_buyer') || 'เฮียต้อม ยางพารา';
 
+  // Guard Web App offline BEFORE creating sequence/payload so it NEVER fakes a success toast
+  if (!isDesktopApp() && (!sb || isAppOffline())) {
+    hideLoading();
+    showToast('ไม่สามารถบันทึกได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'error');
+    return;
+  }
+
   let nextSeqNo = 1;
   try {
     const targetRoundId = currentRound ? currentRound.id : null;
     if (isDesktopApp()) {
-      const count = await window.desktopDB.count('transactions', targetRoundId ? { round_id: targetRoundId } : {});
-      nextSeqNo = (count || 0) + 1;
+      const seqRows = targetRoundId
+        ? await window.desktopDB.query(
+            'SELECT MAX(COALESCE(sequence_no, 0)) as max_seq, COUNT(*) as cnt FROM transactions WHERE round_id = ? OR round_id = ?',
+            [targetRoundId, currentRound?.supabase_id || String(targetRoundId)]
+          )
+        : await window.desktopDB.query('SELECT MAX(COALESCE(sequence_no, 0)) as max_seq, COUNT(*) as cnt FROM transactions');
+      const r0 = (seqRows && seqRows[0]) ? seqRows[0] : {};
+      nextSeqNo = Math.max(Number(r0.max_seq || 0), Number(r0.cnt || 0)) + 1;
     } else if (sb && !isAppOffline()) {
+      let maxSeq = 0;
+      try {
+        let qMax = sb.from('transactions').select('sequence_no').order('sequence_no', { ascending: false }).limit(1);
+        if (targetRoundId) qMax = qMax.eq('round_id', targetRoundId);
+        const { data: maxRows, error: maxErr } = await qMax;
+        if (!maxErr && maxRows && maxRows.length > 0) {
+          maxSeq = Number(maxRows[0].sequence_no || 0);
+        }
+      } catch (e) {}
       let seqQuery = sb.from('transactions').select('id', { count: 'exact', head: true });
       if (targetRoundId) seqQuery = seqQuery.eq('round_id', targetRoundId);
       const { count } = await seqQuery;
-      nextSeqNo = (count || 0) + 1;
+      nextSeqNo = Math.max(maxSeq, Number(count || 0)) + 1;
     }
   } catch (e) {
     nextSeqNo = 1;
@@ -1068,7 +1114,6 @@ async function saveTransaction(confirmOpts = {}) {
               }
               delete cloudPayload.id;
               delete cloudPayload.trips_detail;
-              delete cloudPayload.sequence_no;
               delete cloudPayload.seq_no;
               delete cloudPayload.queue_no;
               delete cloudPayload.buyer_name;
@@ -1076,7 +1121,16 @@ async function saveTransaction(confirmOpts = {}) {
               if (typeof cloudPayload.trips !== 'string') {
                 cloudPayload.trips = JSON.stringify(cloudPayload.trips || []);
               }
-              const res = await sb.from('transactions').insert(cloudPayload).select().single();
+              let res = await sb.from('transactions').insert(cloudPayload).select().single();
+              while (res && res.error && res.error.message && res.error.message.includes('column')) {
+                const match = res.error.message.match(/Could not find the '([^']+)' column/);
+                if (match && match[1] && cloudPayload[match[1]] !== undefined) {
+                  delete cloudPayload[match[1]];
+                  res = await sb.from('transactions').insert(cloudPayload).select().single();
+                } else {
+                  break;
+                }
+              }
               if (!res.error && res.data) {
                 cloudSaved = true;
                 supabaseId = res.data.id;
@@ -1155,24 +1209,14 @@ async function saveTransaction(confirmOpts = {}) {
           console.error('Desktop transaction save error, emergency fallback:', err);
           data = await saveOfflineTransaction(payload);
         }
-      } else if (isAppOffline()) {
-        try {
-          const pendingCount = await getOfflinePendingCount();
-          payload.sequence_no = nextSeqNo + pendingCount;
-          payload.seq_no = payload.sequence_no;
-          payload.id = 'off_tx_' + Date.now();
-          data = await saveOfflineTransaction(payload);
-          showToast('บันทึกออฟไลน์สำเร็จ! (รอซิงค์)');
-        } catch (err) {
-          error = err;
-        }
+      } else if (isAppOffline() || !sb) {
+        throw new Error('ไม่สามารถบันทึกได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่');
       } else {
         try {
-          // Strip ONLY local-only Desktop columns (preserve trips, cart_weight, auction_price, yard_fee!)
+          // Strip ONLY local-only Desktop columns (preserve trips, cart_weight, auction_price, yard_fee, sequence_no!)
           const webCloudPayload = { ...payload };
           delete webCloudPayload.id;
           delete webCloudPayload.trips_detail;
-          delete webCloudPayload.sequence_no;
           delete webCloudPayload.seq_no;
           delete webCloudPayload.queue_no;
           delete webCloudPayload.buyer_name;
@@ -1194,8 +1238,7 @@ async function saveTransaction(confirmOpts = {}) {
           data = res.data;
           error = res.error;
         } catch (fetchErr) {
-          console.warn('Online save failed, falling back to local:', fetchErr);
-          data = await saveOfflineTransaction(payload);
+          error = new Error('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อบันทึกบิลได้: ' + (fetchErr.message || fetchErr));
         }
       }
 
@@ -1378,8 +1421,13 @@ function buildReceiptCopyHTML(tx, plantName) {
     tripGridCellsHtml += `<td style="border:1px solid #000; padding:3px 2px; width:12.5%; text-align:center; font-size:13px; font-weight:bold;">${displayVal}</td>`;
   }
 
-  const totalGross = tripsArr.reduce((s, t) => s + Number(t.gross_weight || t.gross || t.net_weight || 0), 0);
-  const totalCart = tripsArr.reduce((s, t) => s + Number(t.cart_weight || 0), 0);
+  const totalGross = tripsArr.reduce((s, t) => {
+    if (typeof t === 'number') return s + (isNaN(t) ? 0 : t);
+    if (typeof t === 'string') return s + (parseFloat(t) || 0);
+    if (t && typeof t === 'object') return s + Number(t.gross_weight ?? t.grossWeight ?? t.gross ?? t.net_weight ?? t.netWeight ?? 0);
+    return s;
+  }, 0);
+  const totalCart = tripsArr.reduce((s, t) => s + ((t && typeof t === 'object') ? Number(t.cart_weight || 0) : 0), 0);
   const finalNetWeight = Number(tx.final_weight !== undefined && tx.final_weight !== null ? tx.final_weight : (tx.net_weight !== undefined && tx.net_weight !== null ? tx.net_weight : Math.max(0, totalGross - totalCart)));
 
   const showPayer = cachedSettings?.show_payer_name !== false;
@@ -1774,9 +1822,11 @@ async function editTransactionOnPurchasePage(txId) {
     }
     if (cartEl) cartEl.value = perTripCart;
 
-    trips = tripsArr.map(t => ({
-      grossWeight: Number(t.gross_weight || t.grossWeight || t.gross || t.net_weight || 0)
-    }));
+    trips = tripsArr.map(t => {
+      if (typeof t === 'number') return { grossWeight: isNaN(t) ? 0 : t };
+      if (typeof t === 'string') return { grossWeight: parseFloat(t) || 0 };
+      return { grossWeight: Number(t?.gross_weight ?? t?.grossWeight ?? t?.gross ?? t?.net_weight ?? t?.netWeight ?? 0) };
+    });
 
     renderTrips();
     calculatePrice();
@@ -1814,6 +1864,33 @@ async function editTransactionOnPurchasePage(txId) {
   }
 }
 
+function resetPurchaseStateOnLeave() {
+  if (!editingTransaction) return;
+  editingTransaction = null;
+  window.returnToHistoryAfterEdit = false;
+  const banner = document.getElementById('purchase-edit-banner');
+  const saveBtn = document.getElementById('save-transaction-btn');
+  if (banner) banner.style.display = 'none';
+  if (saveBtn) {
+    saveBtn.innerHTML = `${UI_ICON_SAVE} <span>บันทึกธุรกรรม (Ctrl+Enter)</span>`;
+    saveBtn.style.background = '';
+    saveBtn.style.borderColor = '';
+  }
+  clearSelectedMember();
+  const cartEl = document.getElementById('cart-weight');
+  if (cartEl) cartEl.value = cachedSettings?.default_cart_weight || '';
+  const stickyRubberType = localStorage.getItem('last_selected_rubber_type') || 'cup';
+  selectRubberType(stickyRubberType, false);
+  const truckEl = document.getElementById('purchase-truck-number');
+  if (truckEl) truckEl.value = '';
+  const trailerEl = document.getElementById('purchase-trailer-type');
+  if (trailerEl) trailerEl.value = 'head';
+  trips = [{ grossWeight: 0 }];
+  renderTrips();
+  calculatePrice();
+  updatePurchaseTruckIndicator();
+}
+
 function cancelEditTransaction() {
   editingTransaction = null;
   window.returnToHistoryAfterEdit = false;
@@ -1825,6 +1902,13 @@ function cancelEditTransaction() {
     saveBtn.style.background = '';
     saveBtn.style.borderColor = '';
   }
+  // Reset DOM fields BEFORE initPurchase(true) so stale edited rubber-type & truck never persist
+  const rubberTypeEl = document.getElementById('rubber-type');
+  if (rubberTypeEl) rubberTypeEl.value = localStorage.getItem('last_selected_rubber_type') || 'cup';
+  const truckEl = document.getElementById('purchase-truck-number');
+  if (truckEl) truckEl.value = '';
+  const trailerEl = document.getElementById('purchase-trailer-type');
+  if (trailerEl) trailerEl.value = 'head';
   initPurchase(true);
   navigateTo('history');
   showToast('ยกเลิกการแก้ไขรายการแล้ว');
@@ -1878,6 +1962,7 @@ async function showReceiptFromHistory(txId) {
   window.closeReceiptModal = closeReceiptModal;
   window.printReceipt = printReceipt;
   window.editTransactionOnPurchasePage = editTransactionOnPurchasePage;
+  window.resetPurchaseStateOnLeave = resetPurchaseStateOnLeave;
   window.cancelEditTransaction = cancelEditTransaction;
   window.showReceiptFromHistory = showReceiptFromHistory;
 

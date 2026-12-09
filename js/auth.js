@@ -199,16 +199,20 @@
           }
         }
 
-        // Default Admin User fallback in Desktop mode
+        // Default Admin User fallback ONLY when app_users table is completely empty (prevents backdoor after real users exist!)
         if (!loggedUser) {
-          const isDefaultAdmin = (username.toUpperCase() === 'SANSUANG' || username.toLowerCase() === 'admin');
-          if (isDefaultAdmin && (password === 'admin' || password === 'SANSUANG')) {
-            loggedUser = {
-              id: 'desktop-admin',
-              username: username,
-              display_name: 'ผู้ดูแลระบบ (Admin)',
-              role: 'admin'
-            };
+          let existingUserCount = 0;
+          try { existingUserCount = await window.desktopDB.count('app_users'); } catch (e) {}
+          if (existingUserCount === 0) {
+            const isDefaultAdmin = (username.toUpperCase() === 'SANSUANG' || username.toLowerCase() === 'admin');
+            if (isDefaultAdmin && (password === 'admin' || password === 'SANSUANG')) {
+              loggedUser = {
+                id: 'desktop-admin',
+                username: username,
+                display_name: 'ผู้ดูแลระบบ (Admin)',
+                role: 'admin'
+              };
+            }
           }
         }
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
@@ -226,6 +230,21 @@
                 if (verifyRes.needsRehash && verifyRes.newHash) {
                   await window.sb.from('app_users').update({ password: verifyRes.newHash }).eq('id', u.id);
                 }
+                // Cache hashed user locally for Web App offline login
+                try {
+                  const cachedList = JSON.parse(localStorage.getItem('cached_app_users') || '[]');
+                  const userSnap = {
+                    id: u.id,
+                    username: u.username,
+                    password: verifyRes.newHash || u.password,
+                    display_name: u.display_name || u.username,
+                    role: u.role || 'staff'
+                  };
+                  const idx = cachedList.findIndex(x => String(x.username || '').toLowerCase() === String(u.username || '').toLowerCase());
+                  if (idx >= 0) cachedList[idx] = userSnap;
+                  else cachedList.push(userSnap);
+                  localStorage.setItem('cached_app_users', JSON.stringify(cachedList));
+                } catch (ce) {}
                 break;
               }
             }
@@ -267,8 +286,9 @@
         }
       }
 
-      // 3. Offline Authentication Fallback: Check local cache
-      if (!loggedUser) {
+      // 3. Offline Authentication Fallback (Web App ONLY — Desktop already checked SQLite app_users above!)
+      const isDesktopMode = typeof window.isDesktopApp === 'function' && window.isDesktopApp();
+      if (!loggedUser && !isDesktopMode) {
         try {
           const cachedUsers = JSON.parse(localStorage.getItem('cached_app_users') || '[]');
           for (const u of cachedUsers) {
@@ -283,14 +303,18 @@
         } catch (e) {}
 
         if (!loggedUser) {
-          const isDefaultAdminUser = (username.toUpperCase() === 'SANSUANG' || username.toLowerCase() === 'admin');
-          if (isDefaultAdminUser && (password === 'admin' || password === 'SANSUANG')) {
-            loggedUser = {
-              id: 'offline-admin',
-              username: username,
-              display_name: 'ผู้ดูแลระบบ (Admin)',
-              role: 'admin'
-            };
+          let cachedUsersCount = 0;
+          try { cachedUsersCount = JSON.parse(localStorage.getItem('cached_app_users') || '[]').length; } catch (e) {}
+          if (cachedUsersCount === 0 && typeof window.isAppOffline === 'function' && window.isAppOffline()) {
+            const isDefaultAdminUser = (username.toUpperCase() === 'SANSUANG' || username.toLowerCase() === 'admin');
+            if (isDefaultAdminUser && (password === 'admin' || password === 'SANSUANG')) {
+              loggedUser = {
+                id: 'offline-admin',
+                username: username,
+                display_name: 'ผู้ดูแลระบบ (Admin)',
+                role: 'admin'
+              };
+            }
           }
         }
       }
@@ -338,6 +362,7 @@
     }
     sessionStorage.removeItem('rb_session');
     sessionStorage.removeItem('rb_user');
+    localStorage.removeItem('rb_user');
     window.currentUser = null;
 
     const appEl = document.getElementById('app');
@@ -407,7 +432,10 @@
    * ใช้รหัสผ่านจากฐานข้อมูล (Supabase/SQLite) เป็นแหล่งข้อมูลหลักเพียงแหล่งเดียว
    * เพื่อไม่ให้รหัสผ่านเก่าจาก Cache เครื่องอื่นใช้งานได้หลังเปลี่ยนรหัส
    */
+  let _isMemberLoggingIn = false;
+
   async function handleMemberLogin() {
+    if (_isMemberLoggingIn) return;
     const rawCode = document.getElementById('member-login-code').value.trim();
     const rawPassword = document.getElementById('member-login-password').value.trim();
     const errorEl = document.getElementById('login-error');
@@ -420,9 +448,12 @@
       return;
     }
 
+    _isMemberLoggingIn = true;
     if (typeof window.showLoading === 'function') window.showLoading('กำลังเข้าสู่ระบบสมาชิก...');
     try {
       const codeNormalized = window.normalizeMemberCodeStr ? window.normalizeMemberCodeStr(rawCode) : rawCode;
+      const escNorm = window.escapePostgrestVal ? window.escapePostgrestVal(codeNormalized) : codeNormalized;
+      const escRaw = window.escapePostgrestVal ? window.escapePostgrestVal(rawCode) : rawCode;
       const isOnline = Boolean(window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline());
 
       // ค้นหาข้อมูลสมาชิกจาก Supabase (เมื่อออนไลน์) / Desktop SQLite / Offline Cache
@@ -434,7 +465,7 @@
         try {
           const { data: cloudMembers, error } = await window.sb.from('members')
             .select('*')
-            .or(`code.eq.${codeNormalized},code.eq.${rawCode}`);
+            .or(`code.eq.${escNorm},code.eq.${escRaw}`);
 
           if (!error && cloudMembers && cloudMembers.length > 0) {
             memberMatch = cloudMembers[0];
@@ -566,7 +597,9 @@
           }
           if (isOnline) {
             try {
-              await window.sb.from('members').update({ password: newSaltedHash }).or(`code.eq.${memberMatch.code},code.eq.${codeNorm}`);
+              const escCode = window.escapePostgrestVal ? window.escapePostgrestVal(memberMatch.code) : memberMatch.code;
+              const escNorm = window.escapePostgrestVal ? window.escapePostgrestVal(codeNorm) : codeNorm;
+              await window.sb.from('members').update({ password: newSaltedHash }).or(`code.eq.${escCode},code.eq.${escNorm}`);
             } catch (e) {}
           }
         }
@@ -599,8 +632,10 @@
         errorEl.textContent = 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ: ' + (err.message || err);
         errorEl.classList.add('show');
       }
+    } finally {
+      _isMemberLoggingIn = false;
+      if (typeof window.hideLoading === 'function') window.hideLoading();
     }
-    if (typeof window.hideLoading === 'function') window.hideLoading();
   }
 
   /**
@@ -643,9 +678,26 @@
 
     if (typeof window.showLoading === 'function') window.showLoading();
     try {
-      if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
+      const isDesktop = typeof window.isDesktopApp === 'function' && window.isDesktopApp();
+      const isOnline = Boolean(window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline());
+      if (isDesktop) {
         await window.desktopDB.update('app_users', { display_name: newName }, { id: window.currentUser.id });
-      } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
+        let cloudOk = false;
+        if (isOnline && window.currentUser.username) {
+          try {
+            const { error: cErr } = await window.sb.from('app_users').update({ display_name: newName }).eq('username', window.currentUser.username);
+            if (!cErr) cloudOk = true;
+          } catch (e) {}
+        }
+        if (!cloudOk && window.currentUser.username) {
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'app_users',
+            action: 'UPDATE',
+            row_data: JSON.stringify({ username: window.currentUser.username, display_name: newName }),
+            local_id: window.currentUser.id
+          });
+        }
+      } else if (isOnline) {
         const { error } = await window.sb.from('app_users').update({
           display_name: newName
         }).eq('id', window.currentUser.id);
@@ -704,9 +756,26 @@
 
       const hashedNew = await window.hashPassword(newPass, window.currentUser.username);
 
-      if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
+      const isDesktop = typeof window.isDesktopApp === 'function' && window.isDesktopApp();
+      const isOnline = Boolean(window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline());
+      if (isDesktop) {
         await window.desktopDB.update('app_users', { password: hashedNew }, { id: window.currentUser.id });
-      } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
+        let cloudOk = false;
+        if (isOnline && window.currentUser.username) {
+          try {
+            const { error: cErr } = await window.sb.from('app_users').update({ password: hashedNew }).eq('username', window.currentUser.username);
+            if (!cErr) cloudOk = true;
+          } catch (e) {}
+        }
+        if (!cloudOk && window.currentUser.username) {
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'app_users',
+            action: 'UPDATE',
+            row_data: JSON.stringify({ username: window.currentUser.username, password: hashedNew }),
+            local_id: window.currentUser.id
+          });
+        }
+      } else if (isOnline) {
         const { error } = await window.sb.from('app_users').update({
           password: hashedNew
         }).eq('id', window.currentUser.id);
@@ -788,11 +857,13 @@
 
       let member = null;
       let loadedFromDB = false;
+      const escCode = window.escapePostgrestVal ? window.escapePostgrestVal(code) : code;
+      const escCodeNorm = window.escapePostgrestVal ? window.escapePostgrestVal(codeNorm) : codeNorm;
       if (isOnline) {
         try {
           const { data: memberData } = await window.sb.from('members')
             .select('*')
-            .or(`code.eq.${code},code.eq.${codeNorm}`)
+            .or(`code.eq.${escCode},code.eq.${escCodeNorm}`)
             .maybeSingle();
           if (memberData) {
             member = memberData;
@@ -850,7 +921,7 @@
       if (isOnline) {
         const { data: updatedRows, error: cloudErr } = await window.sb.from('members')
           .update({ password: hashedNewPwd })
-          .or(`code.eq.${code},code.eq.${codeNorm}`)
+          .or(`code.eq.${escCode},code.eq.${escCodeNorm}`)
           .select('code');
 
         if (cloudErr) {
@@ -913,9 +984,12 @@
         const rows = await window.desktopDB.query('SELECT * FROM members WHERE id = ? OR code = ?', [memberIdOrCode, memberIdOrCode]);
         if (rows && rows.length > 0) member = rows[0];
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
+        const escVal = window.escapePostgrestVal ? window.escapePostgrestVal(memberIdOrCode) : memberIdOrCode;
+        const isNum = /^\d+$/.test(String(memberIdOrCode));
+        const orFilter = isNum ? `id.eq.${escVal},code.eq.${escVal}` : `code.eq.${escVal}`;
         const { data } = await window.sb.from('members')
           .select('*')
-          .or(`id.eq.${memberIdOrCode},code.eq.${memberIdOrCode}`)
+          .or(orFilter)
           .maybeSingle();
         member = data;
       }
@@ -989,9 +1063,11 @@
       let cloudUpdated = false;
       // 1. อัปเดตใน Supabase members table โดยจับคู่ด้วย code (เพราะ SQLite id ไม่ตรงกับ Supabase id)
       if (isOnline) {
+        const escMemCode = window.escapePostgrestVal ? window.escapePostgrestVal(member.code) : member.code;
+        const escMemNorm = window.escapePostgrestVal ? window.escapePostgrestVal(codeNorm) : codeNorm;
         const { data: updatedRows, error: cloudErr } = await window.sb.from('members')
           .update({ password: hashedPwd })
-          .or(`code.eq.${member.code},code.eq.${codeNorm}`)
+          .or(`code.eq.${escMemCode},code.eq.${escMemNorm}`)
           .select('code');
 
         if (cloudErr) {
@@ -1027,14 +1103,47 @@
       setStoredMemberPassword(member.code, hashedPwd);
 
       const staffName = window.currentUser?.display_name || window.currentUser?.username || 'เจ้าหน้าที่';
+      const logDetail = `รีเซ็ตรหัสผ่านสมาชิก ${member.code} (${member.name})`;
+      const logNow = new Date().toISOString();
+      if (isDesktop) {
+        try {
+          await window.desktopDB.insert('activity_logs', {
+            action: 'reset_member_password',
+            detail: logDetail,
+            user_name: staffName,
+            created_at: logNow
+          });
+        } catch (e) {}
+      }
       try {
+        let logSavedCloud = false;
         if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-          await window.sb.from('activity_logs').insert({
+          let { error: logErr } = await window.sb.from('activity_logs').insert({
             action: 'reset_member_password',
             user_name: staffName,
-            details: `รีเซ็ตรหัสผ่านสมาชิก ${member.code} (${member.name})`,
-            created_at: new Date().toISOString()
+            detail: logDetail,
+            created_at: logNow
           });
+          if (logErr && logErr.message && logErr.message.includes('detail')) {
+            const retryRes = await window.sb.from('activity_logs').insert({
+              action: 'reset_member_password',
+              user_name: staffName,
+              details: logDetail,
+              created_at: logNow
+            });
+            logErr = retryRes.error;
+          }
+          if (!logErr) logSavedCloud = true;
+        }
+        if (!logSavedCloud) {
+          const logs = JSON.parse(localStorage.getItem('audit_logs_cache') || '[]');
+          logs.unshift({
+            action: 'reset_member_password',
+            staff: staffName,
+            target_member: `${member.code} - ${member.name}`,
+            reset_at: logNow
+          });
+          localStorage.setItem('audit_logs_cache', JSON.stringify(logs));
         }
       } catch (e) {
         const logs = JSON.parse(localStorage.getItem('audit_logs_cache') || '[]');
@@ -1042,7 +1151,7 @@
           action: 'reset_member_password',
           staff: staffName,
           target_member: `${member.code} - ${member.name}`,
-          reset_at: new Date().toISOString()
+          reset_at: logNow
         });
         localStorage.setItem('audit_logs_cache', JSON.stringify(logs));
       }
@@ -1125,7 +1234,7 @@
           <tr>
             <td><strong>${u.username}</strong></td>
             <td>${u.display_name}</td>
-            <td><span class="badge" style="background:rgba(255,255,255,0.08);">${u.position || '-'}</span></td>
+            <td><span class="badge badge-gray">${u.position || '-'}</span></td>
             <td>
               ${u.role === 'admin' 
                 ? '<span class="badge badge-admin">แอดมิน (Admin)</span>' 
@@ -1235,38 +1344,48 @@
             updatePayload.password = await window.hashPassword(password, username);
           }
           await window.desktopDB.update('app_users', updatePayload, { id: hiddenId });
-          await window.desktopDB.insert('sync_queue', {
-            table_name: 'app_users',
-            action: 'UPDATE',
-            row_data: JSON.stringify({ id: hiddenId, username, ...updatePayload }),
-            local_id: hiddenId
-          });
 
+          let cloudOk = false;
           if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
             try {
-              await window.sb.from('app_users').update(updatePayload).eq('username', username);
+              const { error: cErr } = await window.sb.from('app_users').update(updatePayload).eq('username', username);
+              if (!cErr) cloudOk = true;
             } catch (cloudErr) {
               console.warn('[auth.js] Direct cloud update user error:', cloudErr);
             }
+          }
+          if (cloudOk) {
+            await window.desktopDB.run("DELETE FROM sync_queue WHERE table_name = 'app_users' AND local_id = ?", [hiddenId]);
+          } else {
+            await window.desktopDB.insert('sync_queue', {
+              table_name: 'app_users',
+              action: 'UPDATE',
+              row_data: JSON.stringify({ id: hiddenId, username, ...updatePayload }),
+              local_id: hiddenId
+            });
           }
           if (typeof window.showToast === 'function') window.showToast('แก้ไขข้อมูลผู้ใช้งานสำเร็จ!', 'success');
         } else {
           const hashedPass = await window.hashPassword(password, username);
           const insertPayload = { username, display_name, position, password: hashedPass, role };
           const inserted = await window.desktopDB.insert('app_users', insertPayload);
-          await window.desktopDB.insert('sync_queue', {
-            table_name: 'app_users',
-            action: 'INSERT',
-            row_data: JSON.stringify(insertPayload),
-            local_id: inserted.id
-          });
 
+          let cloudOk = false;
           if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
             try {
-              await window.sb.from('app_users').upsert(insertPayload, { onConflict: 'username' });
+              const { error: cErr } = await window.sb.from('app_users').upsert(insertPayload, { onConflict: 'username' });
+              if (!cErr) cloudOk = true;
             } catch (cloudErr) {
               console.warn('[auth.js] Direct cloud insert user error:', cloudErr);
             }
+          }
+          if (!cloudOk) {
+            await window.desktopDB.insert('sync_queue', {
+              table_name: 'app_users',
+              action: 'INSERT',
+              row_data: JSON.stringify(insertPayload),
+              local_id: inserted.id
+            });
           }
           if (typeof window.showToast === 'function') window.showToast('เพิ่มผู้ใช้งานใหม่สำเร็จ!', 'success');
         }

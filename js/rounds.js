@@ -15,6 +15,12 @@
     is_active: 1
   };
 
+  function getDefaultYardFee() {
+    return (typeof cachedSettings !== 'undefined' && cachedSettings && cachedSettings.yard_fee !== undefined && cachedSettings.yard_fee !== null && !isNaN(Number(cachedSettings.yard_fee)))
+      ? Number(cachedSettings.yard_fee)
+      : 0.50;
+  }
+
 // ========== PURCHASE ROUNDS MANAGEMENT ==========
 async function loadCurrentRound() {
   try {
@@ -22,44 +28,42 @@ async function loadCurrentRound() {
     if (isDesktopApp()) {
       if (sb && !isAppOffline()) {
         try {
-          const res = await sb.from('purchase_rounds').select('*').eq('status', 'open').order('created_at', { ascending: false }).limit(1);
-          if (res.data && res.data.length > 0) {
-            const r = res.data[0];
-            const existing = await window.desktopDB.query('SELECT id FROM purchase_rounds WHERE supabase_id = ? OR title = ?', [String(r.id), r.title || '']);
-            if (!existing || existing.length === 0) {
-              await window.desktopDB.insert('purchase_rounds', {
-                title: r.title || '',
-                status: 'open',
-                start_date: r.start_date || new Date().toISOString(),
-                supabase_id: String(r.id)
-              });
-            } else {
-              await window.desktopDB.update('purchase_rounds', {
-                status: 'open',
-                title: r.title || '',
-                start_date: r.start_date || new Date().toISOString(),
-                supabase_id: String(r.id)
-              }, { id: existing[0].id });
-            }
-            // Always load the local SQLite row so currentRound.id is the local integer ID and currentRound.supabase_id is the cloud UUID!
-            const localRoundRows = await window.desktopDB.query(
-              'SELECT * FROM purchase_rounds WHERE supabase_id = ? OR title = ? ORDER BY id DESC LIMIT 1',
-              [String(r.id), r.title || '']
-            );
-            data = (localRoundRows && localRoundRows.length > 0) ? localRoundRows : [{ ...r, supabase_id: String(r.id) }];
+          const pendingRoundSync = await window.desktopDB.query(
+            'SELECT COUNT(*) as cnt FROM sync_queue WHERE table_name = "purchase_rounds"'
+          );
+          const hasPending = pendingRoundSync && pendingRoundSync[0] && pendingRoundSync[0].cnt > 0;
+          if (hasPending) {
+            // ห้ามเอาสถานะจาก Cloud มาทับขณะยังมีคิวเปิด/ปิดรอบรอส่ง (กันรอบที่ปิดออฟไลน์โดนเปิดกลับ)
+            data = await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE status = "open" ORDER BY created_at DESC LIMIT 1');
           } else {
-            // FIX C7: Check if there are pending round syncs before force-closing
-            const pendingRoundSync = await window.desktopDB.query(
-              'SELECT COUNT(*) as cnt FROM sync_queue WHERE table_name = "purchase_rounds"'
-            );
-            const hasPending = pendingRoundSync && pendingRoundSync[0] && pendingRoundSync[0].cnt > 0;
-            if (!hasPending) {
-              // Cloud has NO active open rounds and no pending sync → safe to close local
+            const res = await sb.from('purchase_rounds').select('*').eq('status', 'open').order('created_at', { ascending: false }).limit(1);
+            if (res.data && res.data.length > 0) {
+              const r = res.data[0];
+              const existing = await window.desktopDB.query('SELECT id FROM purchase_rounds WHERE supabase_id = ? OR title = ?', [String(r.id), r.title || '']);
+              if (!existing || existing.length === 0) {
+                await window.desktopDB.insert('purchase_rounds', {
+                  title: r.title || '',
+                  status: 'open',
+                  start_date: r.start_date || new Date().toISOString(),
+                  supabase_id: String(r.id)
+                });
+              } else {
+                await window.desktopDB.update('purchase_rounds', {
+                  status: 'open',
+                  title: r.title || '',
+                  start_date: r.start_date || new Date().toISOString(),
+                  supabase_id: String(r.id)
+                }, { id: existing[0].id });
+              }
+              const localRoundRows = await window.desktopDB.query(
+                'SELECT * FROM purchase_rounds WHERE supabase_id = ? OR title = ? ORDER BY id DESC LIMIT 1',
+                [String(r.id), r.title || '']
+              );
+              data = (localRoundRows && localRoundRows.length > 0) ? localRoundRows : [{ ...r, supabase_id: String(r.id) }];
+            } else {
               await window.desktopDB.run('UPDATE purchase_rounds SET status = "closed" WHERE status = "open"');
+              data = null;
             }
-            data = hasPending ? 
-              await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE status = "open" ORDER BY created_at DESC LIMIT 1') : 
-              null;
           }
         } catch (e) {
           console.warn('Sync loadCurrentRound error:', e);
@@ -163,11 +167,14 @@ async function saveStartNewRound() {
           delete closePayload.closed_by_name;
           await sb.from('purchase_rounds').update(closePayload).eq('id', cloudCloseId);
         }
-        // FIX C6: Also close the round in local SQLite
+        // FIX C6: Also close the round in local SQLite (standardize closed_at + end_date)
         if (isDesktopApp()) {
           try {
-            await window.desktopDB.run('UPDATE purchase_rounds SET status = "closed", end_date = ? WHERE id = ? OR supabase_id = ?', 
-              [closePayload.end_date, currentRound.id, String(cloudCloseId)]);
+            const closedTs = closePayload.closed_at || closePayload.end_date || new Date().toISOString();
+            await window.desktopDB.run(
+              'UPDATE purchase_rounds SET status = "closed", closed_at = ?, end_date = ?, closed_by_name = ? WHERE id = ? OR supabase_id = ?',
+              [closedTs, closedTs, closePayload.closed_by_name || '', currentRound.id, String(cloudCloseId)]
+            );
           } catch (e) { console.warn('Close round in SQLite failed:', e); }
         }
       }
@@ -290,11 +297,14 @@ async function closeRound(roundId) {
         res = await sb.from('purchase_rounds').update(updatePayload).eq('id', cloudCloseId);
         error = res.error;
       }
-      // FIX C6: Also update local SQLite when closing round online
+      // FIX C6: Also update local SQLite when closing round online (standardize closed_at + end_date)
       if (!error && isDesktopApp()) {
         try {
-          await window.desktopDB.run('UPDATE purchase_rounds SET status = "closed", end_date = ? WHERE id = ? OR supabase_id = ?',
-            [updatePayload.end_date, roundId, String(cloudCloseId)]);
+          const closedTs = updatePayload.closed_at || updatePayload.end_date || new Date().toISOString();
+          await window.desktopDB.run(
+            'UPDATE purchase_rounds SET status = "closed", closed_at = ?, end_date = ?, closed_by_name = ? WHERE id = ? OR supabase_id = ?',
+            [closedTs, closedTs, updatePayload.closed_by_name || '', roundId, String(cloudCloseId)]
+          );
         } catch (e) { console.warn('Close round in SQLite failed:', e); }
       }
     }
@@ -358,16 +368,16 @@ async function renderRounds() {
         }
       } catch (e) { /* ignore if table missing */ }
 
-      const sumHeadWeight = truckDeliveries.reduce((s, t) => s + Number(t.head_weight || 0), 0);
-      const sumTrailerWeight = truckDeliveries.reduce((s, t) => s + Number(t.trailer_weight || 0), 0);
-      const sumTotalTruckWeight = truckDeliveries.reduce((s, t) => s + Number(t.total_weight || 0), 0);
+      const sumHeadWeight = truckDeliveries.reduce((s, t) => s + Number(t.head_weight ?? t.gross_weight ?? 0), 0);
+      const sumTrailerWeight = truckDeliveries.reduce((s, t) => s + Number(t.trailer_weight ?? t.tare_weight ?? 0), 0);
+      const sumTotalTruckWeight = truckDeliveries.reduce((s, t) => s + Number(t.total_weight ?? t.net_weight ?? 0), 0);
       const discrepancy = totalPurchasedWeight - sumTotalTruckWeight;
 
       let discrepancyBadge = '';
       let discrepancyText = '';
 
       if (sumTotalTruckWeight === 0 && totalPurchasedWeight === 0) {
-        discrepancyBadge = '<span class="badge" style="background:rgba(255,255,255,0.08); font-size:0.85rem;">ยังไม่มีรายการ</span>';
+        discrepancyBadge = '<span class="badge badge-gray" style="font-size:0.85rem;">ยังไม่มีรายการ</span>';
         discrepancyText = 'ยังไม่มีข้อมูลการรับซื้อหรือจัดขึ้นรถ';
       } else if (Math.abs(discrepancy) < 0.01) {
         discrepancyBadge = '<span class="badge badge-green" style="font-size:0.85rem; padding:4px 12px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#10B981" stroke="none"/></svg> ยอดตรงกัน 100%</span>';
@@ -394,13 +404,14 @@ async function renderRounds() {
                   <th><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> พ่วงตัวลูก (กก.)</th>
                   <th><svg class="lucide lucide-sm" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg> รวมทั้งคัน (กก.)</th>
                   <th><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg> เป้าหมายคันนี้</th>
-                  <th>จัดการ</th>
                 </tr>
               </thead>
               <tbody>
                 ${truckDeliveries.map(t => {
                   const target = Number(t.target_weight || 0);
-                  const total = Number(t.total_weight || 0);
+                  const headWt = Number(t.head_weight ?? t.gross_weight ?? 0);
+                  const trailerWt = Number(t.trailer_weight ?? t.tare_weight ?? 0);
+                  const total = Number(t.total_weight ?? t.net_weight ?? 0);
                   let targetText = '-';
                   if (target > 0) {
                     const pct = Math.round((total / target) * 100);
@@ -408,15 +419,11 @@ async function renderRounds() {
                   }
                   return `
                     <tr>
-                      <td><strong style="color:var(--gold); font-size:0.95rem;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> ${t.truck_number}</strong></td>
-                      <td>${formatNumber(t.head_weight || 0)} กก.</td>
-                      <td>${formatNumber(t.trailer_weight || 0)} กก.</td>
-                      <td style="font-weight:700; color:var(--green);">${formatNumber(t.total_weight || 0)} กก.</td>
+                      <td><strong style="color:var(--gold); font-size:0.95rem;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> ${escapeHTML(t.truck_number)}</strong></td>
+                      <td>${formatNumber(headWt)} กก.</td>
+                      <td>${formatNumber(trailerWt)} กก.</td>
+                      <td style="font-weight:700; color:var(--green);">${formatNumber(total)} กก.</td>
                       <td>${targetText}</td>
-                      <td>
-                        <button class="btn btn-secondary btn-sm" onclick="openEditTruckDeliveryModal('${t.id}', '${t.truck_number}', ${t.head_weight || 0}, ${t.trailer_weight || 0}, ${t.target_weight || 0})" style="font-size:0.75rem; padding:3px 8px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg> แก้ไข</button>
-                        <button class="btn btn-danger btn-sm" onclick="confirmDeleteTruckDelivery('${t.id}', '${t.truck_number}')" style="font-size:0.75rem; padding:3px 8px; margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> ลบ</button>
-                      </td>
                     </tr>
                   `;
                 }).join('')}
@@ -507,32 +514,37 @@ async function renderRounds() {
     if (isDesktopApp()) {
       if (sb && !isAppOffline()) {
         try {
-          const { data: cloudRounds } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false });
-          if (cloudRounds && cloudRounds.length > 0) {
-            const cloudIds = cloudRounds.map(c => String(c.id));
-            const placeholders = cloudIds.map(() => '?').join(',');
-            await window.desktopDB.run(`DELETE FROM purchase_rounds WHERE supabase_id IS NOT NULL AND supabase_id != '' AND supabase_id NOT IN (${placeholders})`, cloudIds);
+          const pendingRoundSync = await window.desktopDB.query('SELECT id FROM sync_queue WHERE table_name = "purchase_rounds" LIMIT 1');
+          if (!pendingRoundSync || pendingRoundSync.length === 0) {
+            const { data: cloudRounds } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false });
+            if (cloudRounds && cloudRounds.length > 0) {
+              const cloudIds = cloudRounds.map(c => String(c.id));
+              const placeholders = cloudIds.map(() => '?').join(',');
+              await window.desktopDB.run(`DELETE FROM purchase_rounds WHERE supabase_id IS NOT NULL AND supabase_id != '' AND supabase_id NOT IN (${placeholders})`, cloudIds);
 
-            for (const cr of cloudRounds) {
-              const existing = await window.desktopDB.query('SELECT id FROM purchase_rounds WHERE supabase_id = ? OR title = ?', [String(cr.id), cr.title || '']);
-              if (existing && existing.length > 0) {
-                await window.desktopDB.update('purchase_rounds', {
-                  title: cr.title || '',
-                  status: cr.status,
-                  start_date: cr.start_date,
-                  closed_at: cr.closed_at,
-                  closed_by_name: cr.closed_by_name || '',
-                  supabase_id: String(cr.id)
-                }, { id: existing[0].id });
-              } else {
-                await window.desktopDB.insert('purchase_rounds', {
-                  title: cr.title || '',
-                  status: cr.status || 'open',
-                  start_date: cr.start_date || new Date().toISOString(),
-                  closed_at: cr.closed_at || null,
-                  closed_by_name: cr.closed_by_name || '',
-                  supabase_id: String(cr.id)
-                });
+              for (const cr of cloudRounds) {
+                const existing = await window.desktopDB.query('SELECT id FROM purchase_rounds WHERE supabase_id = ? OR title = ?', [String(cr.id), cr.title || '']);
+                if (existing && existing.length > 0) {
+                  await window.desktopDB.update('purchase_rounds', {
+                    title: cr.title || '',
+                    status: cr.status,
+                    start_date: cr.start_date,
+                    closed_at: cr.closed_at || cr.end_date || null,
+                    end_date: cr.closed_at || cr.end_date || null,
+                    closed_by_name: cr.closed_by_name || '',
+                    supabase_id: String(cr.id)
+                  }, { id: existing[0].id });
+                } else {
+                  await window.desktopDB.insert('purchase_rounds', {
+                    title: cr.title || '',
+                    status: cr.status || 'open',
+                    start_date: cr.start_date || new Date().toISOString(),
+                    closed_at: cr.closed_at || cr.end_date || null,
+                    end_date: cr.closed_at || cr.end_date || null,
+                    closed_by_name: cr.closed_by_name || '',
+                    supabase_id: String(cr.id)
+                  });
+                }
               }
             }
           }
@@ -567,10 +579,10 @@ async function renderRounds() {
           <td>
             ${r.status === 'open' 
               ? '<span class="badge badge-green"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg> เปิดรับซื้ออยู่</span>' 
-              : '<span class="badge" style="background:rgba(148,163,184,0.2);color:#cbd5e1;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> ปิดรอบแล้ว</span>'}
+              : '<span class="badge badge-gray"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> ปิดรอบแล้ว</span>'}
           </td>
           <td>${formatDateTime(r.start_date)}</td>
-          <td>${r.end_date ? formatDateTime(r.end_date) : '-'}</td>
+          <td>${(r.closed_at || r.end_date) ? formatDateTime(r.closed_at || r.end_date) : '-'}</td>
           <td>${r.closed_by_name || '-'}</td>
           <td>
             <button class="btn btn-secondary btn-sm" onclick="showRoundReport('${r.id}')" title="ดูสรุปรอบ">
@@ -767,7 +779,7 @@ function renderRoundReportContent(round, transactions, format) {
               const seq = t.sequence_no || t.seq_no || t.queue_no || (idx + 1);
               const wt = Number(t.final_weight || t.net_weight || 0);
               const netRate = Number(t.price_per_kg || 0);
-              const yardFeeRate = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : 0.50;
+              const yardFeeRate = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : getDefaultYardFee();
               const auctionRate = (t.auction_price !== undefined && t.auction_price !== null && !isNaN(Number(t.auction_price)) && Number(t.auction_price) > 0) ? Number(t.auction_price) : (netRate + yardFeeRate);
               const grossAmt = Math.round((wt * auctionRate) * 100) / 100;
               const netAmt = Math.round(Number(t.total_price !== undefined && t.total_price !== null ? t.total_price : (wt * netRate)) * 100) / 100;
@@ -909,6 +921,8 @@ function renderRoundReportContent(round, transactions, format) {
 
 function closeRoundReportModal() {
   document.getElementById('round-report-modal').classList.remove('show');
+  currentReportRound = null;
+  currentReportTxList = [];
 }
 
 async function exportRoundToExcel(roundId = null) {
@@ -984,7 +998,7 @@ async function exportRoundToExcel(roundId = null) {
       const code = t.member_code;
       const wt = Number(t.final_weight || t.net_weight || 0);
       const netRate = Number(t.price_per_kg || 0);
-      const yardFeeRate = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : 0.50;
+      const yardFeeRate = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : getDefaultYardFee();
       const auctionRate = (t.auction_price !== undefined && t.auction_price !== null && !isNaN(Number(t.auction_price)) && Number(t.auction_price) > 0) ? Number(t.auction_price) : (netRate + yardFeeRate);
       const grossAmt = Math.round((wt * auctionRate) * 100) / 100;
       const amt = Math.round(Number(t.total_price !== undefined && t.total_price !== null ? t.total_price : (wt * netRate)) * 100) / 100;
@@ -1056,7 +1070,7 @@ async function exportRoundToExcel(roundId = null) {
         const seq = t.sequence_no || t.seq_no || t.queue_no || (idx + 1);
         const wt = Number(t.final_weight || t.net_weight || 0);
         const netRate = Number(t.price_per_kg || 0);
-        const yardFeeRate = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : 0.50;
+        const yardFeeRate = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : getDefaultYardFee();
         const auctionRate = (t.auction_price !== undefined && t.auction_price !== null && !isNaN(Number(t.auction_price)) && Number(t.auction_price) > 0) ? Number(t.auction_price) : (netRate + yardFeeRate);
         const grossAmt = Math.round((wt * auctionRate) * 100) / 100;
         const netAmt = Math.round(Number(t.total_price !== undefined && t.total_price !== null ? t.total_price : (wt * netRate)) * 100) / 100;
@@ -1066,8 +1080,8 @@ async function exportRoundToExcel(roundId = null) {
         return `
           <tr ${rowClass}>
             <td class="text-center" style="font-weight:bold;">${seq}</td>
-            <td class="member-code">${t.member_code}</td>
-            <td class="text-left"><b>${t.member_name}</b></td>
+            <td class="member-code">${escapeHTML(t.member_code)}</td>
+            <td class="text-left"><b>${escapeHTML(t.member_name)}</b></td>
             <td class="text-center" style="font-weight:600; color:${t.rubber_type === 'overnight' ? '#1d4ed8' : '#b45309'};">${t.rubber_type === 'overnight' ? 'ยางพักคืน' : 'ยางก้อนถ้วย'}</td>
             <td class="num-format">${wt.toFixed(2)}</td>
             <td class="num-format">${auctionRate.toFixed(2)}</td>
@@ -1100,9 +1114,9 @@ async function exportRoundToExcel(roundId = null) {
         return `
           <tr ${rowClass}>
             <td class="text-center">${idx + 1}</td>
-            <td class="member-code">${m.code}</td>
-            <td class="text-left"><b>${m.name}</b></td>
-            <td class="bank-acc">${m.account_no}</td>
+            <td class="member-code">${escapeHTML(m.code)}</td>
+            <td class="text-left"><b>${escapeHTML(m.name)}</b></td>
+            <td class="bank-acc">${escapeHTML(m.account_no)}</td>
             <td class="num-format">${m.totalWeight.toFixed(2)}</td>
             <td class="num-format">${m.auctionPrice.toFixed(2)}</td>
             <td class="num-format" style="font-weight:600; color:#1e293b;">${m.grossAmount.toFixed(2)}</td>
@@ -1186,19 +1200,19 @@ async function exportRoundToExcel(roundId = null) {
               <td colspan="6" style="background:#f8fafc; border:1px solid #94a3b8;"></td>
             </tr>
             <tr>
-              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/></svg> น้ำหนักยางส่งมอบรวมทั้งรอบ:</td>
+              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px;">น้ำหนักยางส่งมอบรวมทั้งรอบ:</td>
               <td colspan="6" class="num-format" style="border:1px solid #cbd5e1; font-weight:bold; color:#0f172a;">${grandTotalWeight.toFixed(2)} กิโลกรัม</td>
             </tr>
             <tr>
-              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> ยอดเงินรวมก่อนหักค่าจัดการ (ยอดขายยางรวม):</td>
+              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px;">ยอดเงินรวมก่อนหักค่าจัดการ (ยอดขายยางรวม):</td>
               <td colspan="6" class="num-format" style="border:1px solid #cbd5e1; font-weight:bold; color:#1e293b;">${grandTotalGross.toFixed(2)} บาท</td>
             </tr>
             <tr>
-              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px; background:#fef3c7;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg> <b>เงินค่าจัดการคงเหลือเข้ากลุ่ม (รายได้กลุ่มเกษตรกร):</b></td>
+              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px; background:#fef3c7;"><b>เงินค่าจัดการคงเหลือเข้ากลุ่ม (รายได้กลุ่มเกษตรกร):</b></td>
               <td colspan="6" class="num-format" style="border:1px solid #cbd5e1; font-weight:bold; color:#b45309; background:#fef3c7;">${grandTotalYardFee.toFixed(2)} บาท</td>
             </tr>
             <tr>
-              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px; background:#d1fae5;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> <b>ยอดเงินสุทธิจ่ายสมาชิกทุกคน:</b></td>
+              <td colspan="4" style="border:1px solid #cbd5e1; padding:6px 12px; background:#d1fae5;"><b>ยอดเงินสุทธิจ่ายสมาชิกทุกคน:</b></td>
               <td colspan="6" class="num-format" style="border:1px solid #cbd5e1; font-weight:bold; color:#047857; background:#d1fae5;">${grandTotalAmount.toFixed(2)} บาท</td>
             </tr>
           </tbody>
@@ -1229,13 +1243,23 @@ async function printRoundReport(roundId = null) {
   let round = currentReportRound;
   let transactions = currentReportTxList;
 
-  if (roundId && (!round || round.id !== roundId)) {
+  if (roundId && (!round || (String(round.id) !== String(roundId) && String(round.supabase_id || '') !== String(roundId)))) {
     showLoading();
     try {
       if (isDesktopApp()) {
         const r = await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE id = ? OR supabase_id = ?', [roundId, String(roundId)]);
         if (r && r.length > 0) round = r[0];
-        transactions = await window.desktopDB.query('SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ?) ORDER BY sequence_no ASC, id ASC', [roundId, String(round?.supabase_id || roundId), String(roundId)]) || [];
+        transactions = await window.desktopDB.query(
+          'SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ?) ORDER BY sequence_no ASC, id ASC',
+          [String(roundId), String(round?.supabase_id || roundId), String(roundId), roundId]
+        ) || [];
+        if ((!transactions || transactions.length === 0) && sb && !isAppOffline() && round) {
+          const targetRId = round.supabase_id || round.id;
+          const { data: txList } = await fetchAllSupabaseRows(() =>
+            sb.from('transactions').select('*').eq('round_id', targetRId).order('created_at', { ascending: true })
+          );
+          if (txList && txList.length > 0) transactions = txList;
+        }
       } else if (sb && !isAppOffline()) {
         const { data: rData } = await sb.from('purchase_rounds').select('*').eq('id', roundId).single();
         const { data: tData } = await fetchAllSupabaseRows(() =>
@@ -1285,7 +1309,7 @@ async function printRoundReport(roundId = null) {
     const code = t.member_code;
     const weight = Number(t.final_weight || t.net_weight || 0);
     const netRate = Number(t.price_per_kg || 0);
-    const yardFeeRate = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : 0.50;
+    const yardFeeRate = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : getDefaultYardFee();
     const auctionRate = (t.auction_price !== undefined && t.auction_price !== null && !isNaN(Number(t.auction_price)) && Number(t.auction_price) > 0) ? Number(t.auction_price) : (netRate + yardFeeRate);
     const grossAmt = Math.round((weight * auctionRate) * 100) / 100;
     const amount = Math.round(Number(t.total_price !== undefined && t.total_price !== null ? t.total_price : (weight * netRate)) * 100) / 100;
@@ -1333,12 +1357,16 @@ async function printRoundReport(roundId = null) {
 
   const memberRows = Object.values(memberSummary).sort((a, b) => a.code.localeCompare(b.code));
 
-  // Resolve President name for dynamic signature
+  // Resolve President name for dynamic signature (with offline Desktop SQLite fallback)
   let presidentName = '';
   try {
-    if (sb) {
+    if (sb && !isAppOffline()) {
       const { data: presUser } = await sb.from('app_users').select('display_name').eq('position', 'ประธานกรรมการ').limit(1);
       if (presUser && presUser.length > 0) presidentName = presUser[0].display_name;
+    }
+    if (!presidentName && isDesktopApp() && window.desktopDB) {
+      const localPres = await window.desktopDB.query("SELECT display_name FROM app_users WHERE position LIKE '%ประธาน%' ORDER BY created_at ASC LIMIT 1");
+      if (localPres && localPres.length > 0) presidentName = localPres[0].display_name || '';
     }
   } catch (e) { /* ignore */ }
 
@@ -1369,7 +1397,7 @@ async function printRoundReport(roundId = null) {
               const seq = t.sequence_no || t.seq_no || t.queue_no || (idx + 1);
               const wt = Number(t.final_weight || t.net_weight || 0);
               const netRate = Number(t.price_per_kg || 0);
-              const yardFeeRate = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : 0.50;
+              const yardFeeRate = (t.yard_fee !== undefined && t.yard_fee !== null && !isNaN(Number(t.yard_fee))) ? Number(t.yard_fee) : getDefaultYardFee();
               const auctionRate = (t.auction_price !== undefined && t.auction_price !== null && !isNaN(Number(t.auction_price)) && Number(t.auction_price) > 0) ? Number(t.auction_price) : (netRate + yardFeeRate);
               const grossAmt = Math.round((wt * auctionRate) * 100) / 100;
               const netAmt = Math.round(Number(t.total_price !== undefined && t.total_price !== null ? t.total_price : (wt * netRate)) * 100) / 100;
@@ -1424,9 +1452,9 @@ async function printRoundReport(roundId = null) {
             memberRows.map((m, idx) => `
               <tr>
                 <td style="text-align:center;">${idx + 1}</td>
-                <td style="text-align:center;"><span class="code-badge">${m.code}</span></td>
-                <td><strong>${m.name}</strong></td>
-                <td style="text-align:center; font-family:monospace; font-weight:bold; color:#1e293b;">${m.account_no}</td>
+                <td style="text-align:center;"><span class="code-badge">${escapeHTML(m.code)}</span></td>
+                <td><strong>${escapeHTML(m.name)}</strong></td>
+                <td style="text-align:center; font-family:monospace; font-weight:bold; color:#1e293b;">${escapeHTML(m.account_no)}</td>
                 <td style="text-align:right; font-weight:600;">${formatNumber(m.totalWeight)}</td>
                 <td style="text-align:right;">${formatNumber(m.auctionPrice)}</td>
                 <td style="text-align:right; font-weight:600;">${formatNumber(m.grossAmount)}</td>
@@ -1523,6 +1551,7 @@ async function printRoundReport(roundId = null) {
         .sig-line { margin-top: 25px; border-bottom: 1px dotted #0f172a; display: inline-block; width: 75%; }
         .sig-name { margin-top: 5px; font-size: 10.5px; color: #334155; }
         .sig-role { font-size: 11px; font-weight: bold; color: #0f172a; margin-bottom: 2px; }
+        .lucide { width: 13px; height: 13px; stroke: currentColor; stroke-width: 1.85; fill: none; display: inline-block; vertical-align: -2px; }
       </style>
     </head>
     <body>
@@ -1587,7 +1616,13 @@ async function deleteRound(roundId) {
       const r = await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE id = ? OR supabase_id = ?', [roundId, String(roundId)]);
       const roundObj = r && r.length > 0 ? r[0] : null;
       const targetLocalId = roundObj ? roundObj.id : roundId;
-      const targetCloudId = roundObj ? roundObj.supabase_id : roundId;
+      const targetCloudId = roundObj ? roundObj.supabase_id : (typeof roundId === 'string' && roundId.includes('-') ? roundId : null);
+
+      const roundTxRows = await window.desktopDB.query(
+        'SELECT id FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = ?',
+        [String(targetLocalId), String(targetCloudId || ''), String(roundId)]
+      ) || [];
+      const deletedTxIdSet = new Set(roundTxRows.map(x => String(x.id)));
 
       await window.desktopDB.run(
         'DELETE FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = ?',
@@ -1601,23 +1636,62 @@ async function deleteRound(roundId) {
         'DELETE FROM purchase_rounds WHERE id = ? OR supabase_id = ? OR id = ?',
         [targetLocalId, String(targetCloudId || ''), roundId]
       );
-      await window.desktopDB.run(
-        'DELETE FROM sync_queue WHERE (table_name = "transactions" OR table_name = "purchase_rounds" OR table_name = "truck_deliveries") AND (local_id = ? OR local_id = ? OR row_data LIKE ? OR row_data LIKE ?)',
-        [targetLocalId, roundId, `%${targetLocalId}%`, `%${targetCloudId || roundId}%`]
-      );
 
+      // ลบเฉพาะรายการ sync_queue ที่ตรงกับรอบนี้จริงๆ (ห้ามใช้ LIKE '%1%' ที่จะไปลบคิวอื่นมั่ว!)
+      try {
+        const qRows = await window.desktopDB.query(
+          "SELECT id, table_name, local_id, row_data FROM sync_queue WHERE table_name IN ('transactions', 'purchase_rounds', 'truck_deliveries')"
+        ) || [];
+        const matchRoundSet = new Set([String(targetLocalId), String(roundId)]);
+        if (targetCloudId) matchRoundSet.add(String(targetCloudId));
+        for (const qr of qRows) {
+          let shouldDelete = false;
+          if (qr.table_name === 'purchase_rounds' && matchRoundSet.has(String(qr.local_id))) {
+            shouldDelete = true;
+          } else if (qr.table_name === 'transactions' && deletedTxIdSet.has(String(qr.local_id))) {
+            shouldDelete = true;
+          } else if (qr.row_data) {
+            try {
+              const parsed = JSON.parse(qr.row_data);
+              if (qr.table_name === 'purchase_rounds' && (matchRoundSet.has(String(parsed.id || '')) || matchRoundSet.has(String(parsed.supabase_id || '')))) {
+                shouldDelete = true;
+              } else if ((qr.table_name === 'transactions' || qr.table_name === 'truck_deliveries') && matchRoundSet.has(String(parsed.round_id || ''))) {
+                shouldDelete = true;
+              }
+            } catch (pe) {}
+          }
+          if (shouldDelete) {
+            await window.desktopDB.run('DELETE FROM sync_queue WHERE id = ?', [qr.id]);
+          }
+        }
+      } catch (qCleanErr) {
+        console.warn('Safe sync_queue cleanup error:', qCleanErr);
+      }
+
+      let cloudDeleted = false;
       if (sb && !isAppOffline() && targetCloudId) {
         try {
           await sb.from('transactions').delete().eq('round_id', targetCloudId);
           await sb.from('truck_deliveries').delete().eq('round_id', targetCloudId);
-          await sb.from('purchase_rounds').delete().eq('id', targetCloudId);
+          const { error: rDelErr } = await sb.from('purchase_rounds').delete().eq('id', targetCloudId);
+          if (!rDelErr) cloudDeleted = true;
         } catch (e) {}
+      }
+      if (!cloudDeleted && targetCloudId) {
+        await window.desktopDB.insert('sync_queue', {
+          table_name: 'purchase_rounds',
+          action: 'DELETE',
+          row_data: JSON.stringify({ id: targetCloudId, supabase_id: targetCloudId }),
+          local_id: targetLocalId
+        });
       }
     } else if (sb && !isAppOffline()) {
       await sb.from('transactions').delete().eq('round_id', roundId);
       await sb.from('truck_deliveries').delete().eq('round_id', roundId);
       const { data, error } = await sb.from('purchase_rounds').delete().eq('id', roundId).select();
       if (error) throw error;
+    } else {
+      throw new Error('ไม่สามารถลบรอบได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
 
     closeConfirmModal();
@@ -1655,22 +1729,24 @@ async function saveOfflineRound(roundData, actionType) {
       });
       roundData.id = inserted.id;
     } else if (actionType === 'round_close') {
+      const closedTs = roundData.closed_at || roundData.end_date || new Date().toISOString();
       await window.desktopDB.update('purchase_rounds', {
         status: 'closed',
-        closed_at: roundData.closed_at || new Date().toISOString(),
+        closed_at: closedTs,
+        end_date: closedTs,
         closed_by_name: roundData.closed_by_name || ''
       }, { id: roundData.id });
 
       await window.desktopDB.insert('sync_queue', {
         table_name: 'purchase_rounds',
         action: 'UPDATE',
-        row_data: JSON.stringify(roundData),
+        row_data: JSON.stringify({ ...roundData, closed_at: closedTs, end_date: closedTs }),
         local_id: roundData.id
       });
     }
     return roundData;
   }
-  return roundData;
+  throw new Error('ไม่สามารถจัดการรอบรับซื้อขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
 }
 
 // ========== MARKET DELIVERY WEIGHT NOTICE (รายงานแจ้งน้ำหนักส่งมอบยาง ตลาดกลาง) ==========

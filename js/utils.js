@@ -187,16 +187,32 @@ function getRubberTypeBadge(type) {
 }
 
 /**
- * จัดการแปลงรหัสสมาชิกให้เป็นตัวเลข 3 หลักเสมอ (เช่น '1' -> '001', 'ก00052' -> '052')
+ * จัดการแปลงรหัสสมาชิกให้เป็นตัวเลข 3 หลักเสมอ (เช่น '1' -> '001', 'ก00089' -> '089')
  */
 function normalizeMemberCodeStr(codeRaw) {
   if (!codeRaw) return '';
   let str = String(codeRaw).trim();
   const digits = str.replace(/\D/g, '');
   if (digits) {
+    const num = parseInt(digits, 10);
+    if (!isNaN(num)) {
+      return String(num).padStart(3, '0');
+    }
     return digits.padStart(3, '0');
   }
   return str;
+}
+
+/**
+ * ป้องกันอักขระพิเศษในค่าที่ส่งเข้า PostgREST .or(...) filter
+ */
+function escapePostgrestVal(val) {
+  const s = String(val ?? '').trim();
+  if (!s) return '""';
+  if (/[,"()\\]/.test(s)) {
+    return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+  }
+  return s;
 }
 
 // ========================================================
@@ -224,9 +240,10 @@ async function hashPasswordLegacy(text) {
  * @returns {Promise<string>} Salted SHA-256 Hex String
  */
 async function hashPassword(text, identifier = '') {
-  if (!text) return '';
+  const cleanText = String(text || '').trim();
+  if (!cleanText) return '';
   const normalizedId = String(identifier || '').trim().toLowerCase();
-  const saltedPayload = `${APP_SECRET_SALT}::${normalizedId}::${String(text)}`;
+  const saltedPayload = `${APP_SECRET_SALT}::${normalizedId}::${cleanText}`;
   
   const msgUint8 = new TextEncoder().encode(saltedPayload);
   const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
@@ -297,6 +314,7 @@ window.formatTime = formatTime;
 window.formatDateTime = formatDateTime;
 window.getRubberTypeBadge = getRubberTypeBadge;
 window.normalizeMemberCodeStr = normalizeMemberCodeStr;
+window.escapePostgrestVal = escapePostgrestVal;
 window.hashPasswordLegacy = hashPasswordLegacy;
 window.hashPassword = hashPassword;
 window.verifyPassword = verifyPassword;

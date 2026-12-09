@@ -20,33 +20,36 @@
     try {
       let members = [];
       if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
-        // ซิงค์สมาชิกจาก Cloud ลง SQLite ถ้าออนไลน์และไม่ได้ค้นหา
+        // ซิงค์สมาชิกจาก Cloud ลง SQLite ถ้าออนไลน์และไม่ได้ค้นหา (ข้ามเมื่อมีคิว members ค้างส่ง)
         if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline() && !filter) {
           try {
-            const { data: cloudMembers } = await window.sb.from('members').select('*').order('code');
-            if (cloudMembers && cloudMembers.length > 0) {
-              for (const cm of cloudMembers) {
-                const existing = await window.desktopDB.select('members', ['id'], { code: cm.code });
-                if (existing && existing.length > 0) {
-                  const updateFields = {
-                    name: cm.name,
-                    phone: cm.phone || '',
-                    account_no: cm.account_no || '',
-                    created_at: cm.created_at || new Date().toISOString()
-                  };
-                  if (Object.prototype.hasOwnProperty.call(cm, 'password')) {
-                    updateFields.password = cm.password || '';
+            const pendingMemQueue = await window.desktopDB.query("SELECT id FROM sync_queue WHERE table_name = 'members' LIMIT 1");
+            if (!pendingMemQueue || pendingMemQueue.length === 0) {
+              const { data: cloudMembers } = await window.sb.from('members').select('*').order('code');
+              if (cloudMembers && cloudMembers.length > 0) {
+                for (const cm of cloudMembers) {
+                  const existing = await window.desktopDB.select('members', ['id'], { code: cm.code });
+                  if (existing && existing.length > 0) {
+                    const updateFields = {
+                      name: cm.name,
+                      phone: cm.phone || '',
+                      account_no: cm.account_no || '',
+                      created_at: cm.created_at || new Date().toISOString()
+                    };
+                    if (Object.prototype.hasOwnProperty.call(cm, 'password')) {
+                      updateFields.password = cm.password || '';
+                    }
+                    await window.desktopDB.update('members', updateFields, { code: cm.code });
+                  } else {
+                    await window.desktopDB.insert('members', {
+                      code: cm.code,
+                      name: cm.name,
+                      phone: cm.phone || '',
+                      account_no: cm.account_no || '',
+                      password: cm.password || '',
+                      created_at: cm.created_at || new Date().toISOString()
+                    });
                   }
-                  await window.desktopDB.update('members', updateFields, { code: cm.code });
-                } else {
-                  await window.desktopDB.insert('members', {
-                    code: cm.code,
-                    name: cm.name,
-                    phone: cm.phone || '',
-                    account_no: cm.account_no || '',
-                    password: cm.password || '',
-                    created_at: cm.created_at || new Date().toISOString()
-                  });
                 }
               }
             }
@@ -73,7 +76,8 @@
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
         let query = window.sb.from('members').select('*').order('code');
         if (filter) {
-          query = query.or(`code.ilike.%${filter}%,name.ilike.%${filter}%`);
+          const escF = window.escapePostgrestVal ? window.escapePostgrestVal(filter) : filter;
+          query = query.or(`code.ilike.%${escF}%,name.ilike.%${escF}%`);
         }
         const { data, error } = await query;
         if (error) throw error;
@@ -174,7 +178,10 @@
       if (nameInput) nameInput.value = member.name;
       if (phoneInput) phoneInput.value = member.phone || '';
       if (accountInput) accountInput.value = member.account_no || '';
-      if (passwordInput) passwordInput.value = member.password || '';
+      if (passwordInput) {
+        passwordInput.value = '';
+        passwordInput.placeholder = 'เว้นว่างหากไม่เปลี่ยนรหัสผ่าน';
+      }
     } else {
       if (titleEl) titleEl.textContent = 'เพิ่มสมาชิกใหม่';
       if (hiddenId) hiddenId.value = '';
@@ -242,41 +249,69 @@
 
     if (typeof window.showLoading === 'function') window.showLoading();
     try {
+      const hashedPassword = password && typeof window.hashPassword === 'function'
+        ? await window.hashPassword(password, code)
+        : password;
       const payload = { code, name, phone, account_no };
-      if (password) payload.password = password;
+      if (hashedPassword) payload.password = hashedPassword;
       const cloudPayload = { code, name, phone, account_no };
+      if (hashedPassword) cloudPayload.password = hashedPassword;
+
+      const runCloudMemberOp = async (fn) => {
+        const p = { ...cloudPayload };
+        let res = await fn(p);
+        if (res && res.error && res.error.message && res.error.message.includes('password') && p.password !== undefined) {
+          delete p.password;
+          res = await fn(p);
+        }
+        return res;
+      };
 
       if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
         if (hiddenId) {
+          let origCode = code;
+          try {
+            const origRows = await window.desktopDB.select('members', ['code'], { id: hiddenId });
+            if (origRows && origRows[0] && origRows[0].code) origCode = origRows[0].code;
+          } catch (e) {}
           await window.desktopDB.update('members', payload, { id: hiddenId });
-          await window.desktopDB.insert('sync_queue', {
-            table_name: 'members',
-            action: 'UPDATE',
-            row_data: JSON.stringify(cloudPayload),
-            local_id: hiddenId
-          });
+          await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "members" AND action = "UPDATE" AND local_id = ?', [hiddenId]);
+          let cloudOk = false;
           if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
             try {
-              await window.sb.from('members').update(cloudPayload).eq('code', code);
+              const res = await runCloudMemberOp((p) => window.sb.from('members').update(p).eq('code', origCode).select());
+              if (res && !res.error && res.data && res.data.length > 0) cloudOk = true;
             } catch (cloudErr) {
               console.warn('[members.js] Direct cloud update member error:', cloudErr);
             }
           }
+          if (!cloudOk) {
+            await window.desktopDB.insert('sync_queue', {
+              table_name: 'members',
+              action: 'UPDATE',
+              row_data: JSON.stringify({ ...cloudPayload, orig_code: origCode }),
+              local_id: hiddenId
+            });
+          }
           if (typeof window.showToast === 'function') window.showToast('แก้ไขข้อมูลสมาชิกสำเร็จ!', 'success');
         } else {
           const inserted = await window.desktopDB.insert('members', payload);
-          await window.desktopDB.insert('sync_queue', {
-            table_name: 'members',
-            action: 'INSERT',
-            row_data: JSON.stringify(cloudPayload),
-            local_id: inserted.id
-          });
+          let cloudOk = false;
           if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
             try {
-              await window.sb.from('members').upsert(cloudPayload, { onConflict: 'code' });
+              const res = await runCloudMemberOp((p) => window.sb.from('members').upsert(p, { onConflict: 'code' }));
+              if (res && !res.error) cloudOk = true;
             } catch (cloudErr) {
               console.warn('[members.js] Direct cloud insert member error:', cloudErr);
             }
+          }
+          if (!cloudOk && inserted && inserted.id) {
+            await window.desktopDB.insert('sync_queue', {
+              table_name: 'members',
+              action: 'INSERT',
+              row_data: JSON.stringify(cloudPayload),
+              local_id: inserted.id
+            });
           }
           if (typeof window.showToast === 'function') window.showToast('เพิ่มสมาชิกใหม่สำเร็จ!', 'success');
         }
@@ -289,14 +324,16 @@
 
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
         if (hiddenId) {
-          const { error } = await window.sb.from('members').update(cloudPayload).eq('id', hiddenId);
+          const { error } = await runCloudMemberOp((p) => window.sb.from('members').update(p).eq('id', hiddenId));
           if (error) throw error;
           if (typeof window.showToast === 'function') window.showToast('แก้ไขข้อมูลสมาชิกสำเร็จ!', 'success');
         } else {
-          const { error } = await window.sb.from('members').upsert(cloudPayload, { onConflict: 'code' });
+          const { error } = await runCloudMemberOp((p) => window.sb.from('members').upsert(p, { onConflict: 'code' }));
           if (error) throw error;
           if (typeof window.showToast === 'function') window.showToast('เพิ่มสมาชิกใหม่สำเร็จ!', 'success');
         }
+      } else {
+        throw new Error('ไม่สามารถบันทึกข้อมูลสมาชิกขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
       }
       closeMemberModal();
       await renderMembers();
@@ -337,12 +374,22 @@
         await window.desktopDB.delete('members', { id });
         await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "members" AND local_id = ?', [id]);
 
+        let cloudDeleted = false;
         if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline() && member) {
           try {
-            await window.sb.from('members').delete().eq('code', member.code);
+            const { error: delErr } = await window.sb.from('members').delete().eq('code', member.code);
+            if (!delErr) cloudDeleted = true;
           } catch (e) {
             console.warn('[members.js] Cloud delete member error:', e);
           }
+        }
+        if (!cloudDeleted && member) {
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'members',
+            action: 'DELETE',
+            row_data: JSON.stringify({ code: member.code }),
+            local_id: id
+          });
         }
 
         try {
@@ -353,6 +400,8 @@
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
         const { error } = await window.sb.from('members').delete().eq('id', id);
         if (error) throw error;
+      } else {
+        throw new Error('ไม่สามารถลบสมาชิกขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
       }
 
       if (typeof window.closeConfirmModal === 'function') {
@@ -371,6 +420,8 @@
   }
 
   // ========== 2. MEMBER SALES HISTORY & PRINTING ==========
+  let currentMemberSalesList = [];
+  let currentMemberRoundTitleMap = {};
 
   /**
    * เปิดหน้าต่างประวัติการขายยางของสมาชิกรายคน
@@ -382,18 +433,40 @@
       let transactions = [];
       let rounds = [];
 
+      const codeRaw = String(memberCode || '').trim();
+      const codeNorm = typeof window.normalizeMemberCodeStr === 'function' ? window.normalizeMemberCodeStr(codeRaw) : codeRaw;
+      const codeNoZero = codeNorm.replace(/^0+/, '') || codeNorm;
+      const codeVariants = Array.from(new Set([codeRaw, codeNorm, codeNoZero].filter(Boolean)));
+
       if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
-        const mList = await window.desktopDB.select('members', ['*'], { code: memberCode });
+        const placeholders = codeVariants.map(() => '?').join(',');
+        const mList = await window.desktopDB.query(`SELECT * FROM members WHERE code IN (${placeholders}) LIMIT 1`, codeVariants);
         member = mList && mList.length > 0 ? mList[0] : null;
-        transactions = await window.desktopDB.query('SELECT * FROM transactions WHERE member_code = ? ORDER BY date DESC', [memberCode]) || [];
+        if (!member && codeNorm) {
+          const allM = await window.desktopDB.query('SELECT * FROM members') || [];
+          member = allM.find(m => typeof window.normalizeMemberCodeStr === 'function' && window.normalizeMemberCodeStr(m.code) === codeNorm) || null;
+        }
+        const txVariants = Array.from(new Set([...codeVariants, member?.code].filter(Boolean)));
+        const txPh = txVariants.map(() => '?').join(',');
+        transactions = await window.desktopDB.query(
+          `SELECT * FROM transactions WHERE member_code IN (${txPh}) OR (LTRIM(member_code, '0') = ? AND ? != '') ORDER BY date DESC`,
+          [...txVariants, codeNoZero, codeNoZero]
+        ) || [];
         rounds = await window.desktopDB.query('SELECT id, title, supabase_id FROM purchase_rounds') || [];
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-        const { data: mData } = await window.sb.from('members').select('*').eq('code', memberCode).single();
-        member = mData;
-        const { data: txList } = await window.sb.from('transactions')
+        const esc = typeof window.escapePostgrestVal === 'function' ? window.escapePostgrestVal : (v => String(v || '').replace(/[(),\\"]/g, ''));
+        const mOr = codeVariants.map(c => `code.eq.${esc(c)}`).join(',');
+        const { data: mList } = await window.sb.from('members').select('*').or(mOr).limit(1);
+        member = mList && mList.length > 0 ? mList[0] : null;
+        const txVariants = Array.from(new Set([...codeVariants, member?.code].filter(Boolean)));
+        const txOr = txVariants.map(c => `member_code.eq.${esc(c)}`).join(',');
+        const txFetcher = () => window.sb.from('transactions')
           .select('*')
-          .eq('member_code', memberCode)
+          .or(txOr)
           .order('date', { ascending: false });
+        const { data: txList } = typeof window.fetchAllSupabaseRows === 'function'
+          ? await window.fetchAllSupabaseRows(txFetcher)
+          : await txFetcher();
         transactions = txList || [];
         const { data: rData } = await window.sb.from('purchase_rounds').select('id, title');
         rounds = rData || [];
@@ -406,6 +479,8 @@
         if (r.id) roundTitleMap[String(r.id)] = r.title;
         if (r.supabase_id) roundTitleMap[String(r.supabase_id)] = r.title;
       });
+      currentMemberSalesList = transactions || [];
+      currentMemberRoundTitleMap = roundTitleMap;
 
       const distinctRounds = new Set(transactions.map(t => t.round_id).filter(Boolean)).size;
       const txCount = transactions.length;
@@ -455,7 +530,7 @@
               <td>${t.trip_count || 1}</td>
               <td>${window.formatNumber ? window.formatNumber(t.final_weight || t.net_weight) : (t.final_weight || t.net_weight)} กก.</td>
               <td style="font-weight:600; color:var(--gold);">${window.formatNumber ? window.formatNumber(t.total_price) : t.total_price} ฿</td>
-              <td><span class="badge" style="background:rgba(255,255,255,0.08);">${t.created_by_name || 'ผู้ดูแลระบบ'}</span></td>
+              <td><span class="badge badge-gray">${t.created_by_name || 'ผู้ดูแลระบบ'}</span></td>
               <td>
                 <button class="btn btn-secondary btn-sm btn-icon" onclick="showReceiptFromHistory('${t.id}')" title="ใบเสร็จ">${window.uiIcon('receipt', 'lucide-sm')}</button>
               </td>
@@ -538,9 +613,9 @@
       console.warn('[members.js] Could not fetch chairman name:', err);
     }
 
-    const tableBody = document.getElementById('m-history-table-body');
-    const rows = tableBody ? tableBody.querySelectorAll('tr') : [];
-    const rowCount = rows.length;
+    const esc = typeof window.escapeHTML === 'function' ? window.escapeHTML : (s) => String(s || '');
+    const allTx = Array.isArray(currentMemberSalesList) ? currentMemberSalesList : [];
+    const rowCount = allTx.length;
 
     let fontSize = '11px';
     let rowPadding = '4px 6px';
@@ -548,40 +623,45 @@
     else if (rowCount > 12) { fontSize = '10px'; rowPadding = '3px 5px'; }
 
     let tableRowsHtml = '';
-    rows.forEach((row, idx) => {
-      const cells = row.querySelectorAll('td');
-      if (cells.length >= 6) {
-        tableRowsHtml += `<tr>
-          <td style="padding:${rowPadding};">${idx + 1}</td>
-          <td style="padding:${rowPadding};">${cells[0].textContent}</td>
-          <td style="padding:${rowPadding};">${cells[1].textContent}</td>
-          <td style="padding:${rowPadding};text-align:center;">${cells[3].textContent}</td>
-          <td style="padding:${rowPadding};text-align:right;">${cells[4].textContent}</td>
-          <td style="padding:${rowPadding};text-align:right;font-weight:600;">${cells[5].textContent}</td>
+    if (allTx.length > 0) {
+      tableRowsHtml = allTx.map((t, idx) => {
+        const dtStr = window.formatDateTime ? window.formatDateTime(t.date) : (t.date || '-');
+        const rTitle = currentMemberRoundTitleMap[String(t.round_id || '')] || 'นอกรอบ';
+        const wtStr = (window.formatNumber ? window.formatNumber(t.final_weight || t.net_weight) : (t.final_weight || t.net_weight)) + ' กก.';
+        const amtStr = (window.formatNumber ? window.formatNumber(t.total_price) : t.total_price) + ' ฿';
+        return `<tr>
+          <td style="padding:${rowPadding};text-align:center;">${idx + 1}</td>
+          <td style="padding:${rowPadding};">${esc(dtStr)}</td>
+          <td style="padding:${rowPadding};">${esc(rTitle)}</td>
+          <td style="padding:${rowPadding};text-align:center;">${t.trip_count || 1}</td>
+          <td style="padding:${rowPadding};text-align:right;">${esc(wtStr)}</td>
+          <td style="padding:${rowPadding};text-align:right;font-weight:600;">${esc(amtStr)}</td>
         </tr>`;
-      }
-    });
+      }).join('');
+    } else {
+      tableRowsHtml = `<tr><td colspan="6" style="padding:10px;text-align:center;color:#666;">ไม่มีประวัติการขายยาง</td></tr>`;
+    }
 
     const singleDocHtml = `
-      <div style="page-break-inside: avoid;">
+      <div style="page-break-inside: auto;">
         <div class="header">
-          <h2><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> ${plantName}</h2>
+          <h2><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> ${esc(plantName)}</h2>
           <h3>เอกสารสรุปรายการขายยางพารา</h3>
-          <p>${codeAccount}</p>
-          <p style="font-size:13px;font-weight:600;margin-top:4px;">${name}</p>
+          <p>${esc(codeAccount)}</p>
+          <p style="font-size:13px;font-weight:600;margin-top:4px;">${esc(name)}</p>
         </div>
 
         <div class="stats">
-          <div class="stat-item"><div class="stat-label">จำนวนรอบ</div><div class="stat-value">${rounds}</div></div>
-          <div class="stat-item"><div class="stat-label">จำนวนครั้ง</div><div class="stat-value">${txCount}</div></div>
-          <div class="stat-item"><div class="stat-label">น้ำหนักรวม</div><div class="stat-value">${totalWeight}</div></div>
-          <div class="stat-item"><div class="stat-label">ยอดเงินรวม</div><div class="stat-value">${totalAmount}</div></div>
+          <div class="stat-item"><div class="stat-label">จำนวนรอบ</div><div class="stat-value">${esc(rounds)}</div></div>
+          <div class="stat-item"><div class="stat-label">จำนวนครั้ง</div><div class="stat-value">${esc(txCount)}</div></div>
+          <div class="stat-item"><div class="stat-label">น้ำหนักรวม</div><div class="stat-value">${esc(totalWeight)}</div></div>
+          <div class="stat-item"><div class="stat-label">ยอดเงินรวม</div><div class="stat-value">${esc(totalAmount)}</div></div>
         </div>
 
         <table>
           <thead>
             <tr>
-              <th style="width:30px;">#</th>
+              <th style="width:30px;text-align:center;">#</th>
               <th>วันเวลา</th>
               <th>รอบ</th>
               <th style="text-align:center;">เที่ยว</th>
@@ -595,12 +675,12 @@
         <div class="footer-sign">
           <div class="sign-box">
             <div class="dots">ลงชื่อ..................................</div>
-            <div style="margin-top:4px;">(${name})</div>
+            <div style="margin-top:4px;">(${esc(name)})</div>
             <div style="font-weight:600;margin-top:2px;">สมาชิก</div>
           </div>
           <div class="sign-box">
             <div class="dots">ลงชื่อ..................................</div>
-            <div style="margin-top:4px;">(${chairmanName})</div>
+            <div style="margin-top:4px;">(${esc(chairmanName)})</div>
             <div style="font-weight:600;margin-top:2px;">ประธานกรรมการ</div>
           </div>
         </div>
@@ -617,13 +697,15 @@
     }
 
     const printHtml = `
-      <html>
+      <!DOCTYPE html>
+      <html lang="th">
       <head>
-        <title>สรุปรายการขาย - ${name}</title>
+        <meta charset="UTF-8">
+        <title>สรุปรายการขาย - ${esc(name)}</title>
         <style>
           @page { size: A4 portrait; margin: 8mm; }
           * { box-sizing: border-box; margin: 0; padding: 0; }
-          body { font-family: 'Sarabun', sans-serif; font-size: ${fontSize}; color: #000; }
+          body { font-family: 'Sarabun', sans-serif; font-size: ${fontSize}; color: #000; background: #fff; }
           .header { text-align: center; margin-bottom: 6px; }
           .header h2 { font-size: 15px; margin-bottom: 2px; }
           .header h3 { font-size: 12px; margin-bottom: 2px; }
@@ -636,9 +718,10 @@
           th { background: #f0f0f0; font-weight: 600; padding: ${rowPadding}; border: 1px solid #ccc; text-align: left; font-size: ${fontSize}; }
           td { padding: ${rowPadding}; border: 1px solid #ddd; font-size: ${fontSize}; }
           tr:nth-child(even) { background: #fafafa; }
-          .footer-sign { display: flex; justify-content: space-around; margin-top: 14px; font-size: 10px; text-align: center; }
+          .footer-sign { display: flex; justify-content: space-around; margin-top: 14px; font-size: 10px; text-align: center; page-break-inside: avoid; }
           .sign-box { flex: 0 0 40%; }
           .sign-box .dots { margin-top: 18px; }
+          .lucide { width: 13px; height: 13px; stroke: currentColor; stroke-width: 1.85; fill: none; display: inline-block; vertical-align: -2px; }
         </style>
       </head>
       <body>
@@ -647,13 +730,27 @@
       </html>
     `;
 
-    const printWindow = window.open('', '_blank', 'width=800,height=600');
-    if (printWindow) {
-      printWindow.document.write(printHtml);
-      printWindow.document.close();
-      printWindow.focus();
-      setTimeout(() => { printWindow.print(); }, 500);
+    // พิมพ์ผ่าน hidden iframe เพื่อให้พิมพ์ข้อมูลสมาชิกครบทั้งหมดโดยไม่ติด Popup Blocker
+    let printFrame = document.getElementById('member-summary-print-iframe');
+    if (!printFrame) {
+      printFrame = document.createElement('iframe');
+      printFrame.id = 'member-summary-print-iframe';
+      printFrame.style.position = 'fixed';
+      printFrame.style.right = '0';
+      printFrame.style.bottom = '0';
+      printFrame.style.width = '0';
+      printFrame.style.height = '0';
+      printFrame.style.border = '0';
+      document.body.appendChild(printFrame);
     }
+    const frameDoc = printFrame.contentWindow.document;
+    frameDoc.open();
+    frameDoc.write(printHtml);
+    frameDoc.close();
+    setTimeout(() => {
+      printFrame.contentWindow.focus();
+      printFrame.contentWindow.print();
+    }, 250);
   }
 
   // ส่งออกฟังก์ชันไปยัง Global window scope เพื่อให้ HTML onclick และไฟล์อื่นๆ เรียกใช้ได้
