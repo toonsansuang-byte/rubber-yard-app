@@ -99,9 +99,13 @@ async function loadCurrentRound() {
 function updateRoundBanner() {
   const titleEl = document.getElementById('banner-round-title');
   const actionsEl = document.getElementById('banner-round-actions');
+  const mobileRoundEl = document.getElementById('mobile-top-round');
 
   if (currentRound) {
     titleEl.textContent = `${currentRound.title} (เริ่มเมื่อ ${formatDateTime(currentRound.start_date)})`;
+    if (mobileRoundEl) {
+      mobileRoundEl.innerHTML = `<span class="mobile-round-dot is-open"></span><span>${escapeHTML(currentRound.title)}</span>`;
+    }
     actionsEl.innerHTML = `
       <button class="btn btn-secondary btn-sm" onclick="navigateTo('rounds')">
         <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -114,6 +118,9 @@ function updateRoundBanner() {
     `;
   } else {
     titleEl.textContent = 'ยังไม่มีรอบการรับซื้อเปิดอยู่';
+    if (mobileRoundEl) {
+      mobileRoundEl.innerHTML = `<span class="mobile-round-dot"></span><span>ยังไม่เปิดรอบรับซื้อ</span>`;
+    }
     actionsEl.innerHTML = `
       <button class="btn btn-secondary btn-sm" onclick="openStartRoundModal()">
         <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>

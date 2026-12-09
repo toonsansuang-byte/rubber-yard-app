@@ -32,9 +32,11 @@ function renderHistoryRows() {
 
   const displayList = currentHistoryDisplayList || [];
   const totalCount = displayList.length;
+  const mobileCardsEl = document.getElementById('history-mobile-cards');
 
   if (totalCount === 0) {
     tbody.innerHTML = '';
+    if (mobileCardsEl) mobileCardsEl.innerHTML = '';
     if (emptyState) emptyState.style.display = 'block';
     if (tbody.closest('.table-container')) tbody.closest('.table-container').style.display = 'none';
     return;
@@ -168,6 +170,80 @@ function renderHistoryRows() {
   }
 
   tbody.innerHTML = rowsHtml;
+
+  // Clean Ledger Mobile Cards (shown on <= 768px via CSS; desktop table untouched)
+  if (mobileCardsEl) {
+    let cardsHtml = paginatedList.map(t => {
+      const isSynced = isDesktopApp() ? (t.synced === 1) : Boolean(t.id);
+      const rawTruck = (t.truck_number || '').trim();
+      const cleanTruck = decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
+      const isUnassignedTruck = !cleanTruck || cleanTruck === '-- ไม่ระบุ --' || cleanTruck === 'NEW';
+      const statusChip = isSynced
+        ? `<span class="m-chip m-chip-green">ซิงค์แล้ว</span>`
+        : `<span class="m-chip m-chip-amber">รอซิงค์</span>`;
+      const truckChip = isUnassignedTruck
+        ? `<button type="button" class="m-chip m-chip-amber" onclick="openQuickAssignTruckModal('${t.id}')">ยังไม่ระบุรถ</button>`
+        : `<button type="button" class="m-chip m-chip-green" onclick="openQuickAssignTruckModal('${t.id}')">${escapeHTML(cleanTruck)}</button>`;
+      const netWt = formatNumber(t.final_weight || t.net_weight);
+      const priceStr = formatNumber(t.total_price);
+      const rateStr = formatNumber(t.price_per_kg);
+      const safeId = String(t.id || '').replace(/'/g, "\\'");
+
+      return `
+        <article class="m-ledger-card ${isUnassignedTruck ? 'm-card-unassigned' : ''}">
+          <div class="m-card-top">
+            <div class="m-card-member">
+              <span class="badge badge-green m-code-pill">${escapeHTML(t.member_code || '-')}</span>
+              <strong class="m-member-name">${escapeHTML(t.member_name || '-')}</strong>
+            </div>
+            <div class="m-card-chips">${statusChip}</div>
+          </div>
+          <div class="m-card-meta">
+            <span>${formatDateTime(t.date)}</span>
+            <span>•</span>
+            <span>${getRubberTypeBadge(t.rubber_type)}</span>
+            ${truckChip}
+          </div>
+          <div class="m-card-numbers">
+            <div>
+              <div class="m-num-label">น้ำหนักสุทธิ (${t.trip_count || 1} เที่ยว)</div>
+              <div class="m-num-val">${netWt} <span class="m-num-unit">กก.</span></div>
+              <div class="m-num-sub">@ ${rateStr} ฿/กก.</div>
+            </div>
+            <div class="m-num-right">
+              <div class="m-num-label">ยอดจ่ายสุทธิ</div>
+              <div class="m-num-price">${priceStr} <span class="m-num-unit">฿</span></div>
+            </div>
+          </div>
+          <div class="m-card-actions">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="showReceiptFromHistory('${safeId}')">
+              ${window.uiIcon('receipt', 'lucide-sm')} ใบเสร็จ
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openQuickAssignTruckModal('${safeId}')">
+              ${window.uiIcon('truck', 'lucide-sm')} ระบุรถ
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openHistoryRowMenu(event, '${safeId}')">
+              ${window.uiIcon('more', 'lucide-sm')} เพิ่มเติม
+            </button>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    if (totalCount > HISTORY_PAGE_SIZE) {
+      cardsHtml += `
+        <div class="m-pagination-bar">
+          <div class="m-pagination-info">แสดง ${startItem}–${endItem} จาก ${totalCount} รายการ</div>
+          <div class="m-pagination-btns">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="setHistoryPage(${Math.max(1, historyCurrentPage - 1)})" ${historyCurrentPage === 1 || historyShowAll ? 'disabled' : ''}>ก่อนหน้า</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="setHistoryPage(${Math.min(totalPages, historyCurrentPage + 1)})" ${historyCurrentPage === totalPages || historyShowAll ? 'disabled' : ''}>ถัดไป</button>
+            <button type="button" class="btn ${historyShowAll ? 'btn-warning' : 'btn-primary'} btn-sm" onclick="toggleHistoryShowAll()">${historyShowAll ? 'ย่อหน้า' : 'ทั้งหมด'}</button>
+          </div>
+        </div>
+      `;
+    }
+    mobileCardsEl.innerHTML = cardsHtml;
+  }
 }
 
 // Floating Action Menu for History Table Rows (Option 2: Quick Receipt + Kebab Dropdown)
@@ -1107,11 +1183,6 @@ async function printTruckWeightsReport() {
 
     const printDateStr = formatDateTime(new Date());
 
-    let discrepancyStatusText = 'ตรงกันพอดี 100%';
-    if (discrepancy > 0) {
-      discrepancyStatusText = `ยางรับซื้อคงเหลือในลาน ${formatNumber(discrepancy)} กก.`;
-    }
-
     const tableRowsHtml = truckList.length === 0
       ? `<tr><td colspan="6" style="text-align:center; padding:15px; color:#666;">ยังไม่มีการติดป้ายรถพ่วงให้รายการรับซื้อในรอบนี้</td></tr>`
       : truckList.map((t, idx) => `
@@ -1146,19 +1217,6 @@ async function printTruckWeightsReport() {
           .header h3 { margin: 0 0 5px 0; font-size: 16px; font-weight: normal; }
           .header p { margin: 0; font-size: 13px; color: #333; }
 
-          .summary-box {
-            border: 1px solid #000;
-            padding: 12px 16px;
-            margin-bottom: 20px;
-            border-radius: 4px;
-            background: #fafafa;
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 10px;
-            font-size: 13px;
-          }
-          .summary-box div { line-height: 1.6; }
-
           table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 13px; }
           th, td { border: 1px solid #000; padding: 8px 10px; }
           th { background-color: #f0f0f0; text-align: center; font-weight: bold; }
@@ -1183,21 +1241,6 @@ async function printTruckWeightsReport() {
           <h2>${plantName}</h2>
           <h3>เอกสารสรุปน้ำหนักจัดส่งมอบยางขึ้นรถพ่วง</h3>
           <p><strong>รอบส่งมอบยาง:</strong> ${roundObj.title} | <strong>วันที่พิมพ์:</strong> ${printDateStr}</p>
-        </div>
-
-        <div class="summary-box">
-          <div>
-            <strong>ยอดรับซื้อรวมจากสมาชิก:</strong><br>
-            ${formatNumber(totalPurchasedWeight)} กก. (${formatNumber(totalPurchasedAmount)} บาท)
-          </div>
-          <div>
-            <strong>ยอดจัดขึ้นรถพ่วงรวมทุกคัน:</strong><br>
-            ${formatNumber(sumTotalTruckWeight)} กก. (ตัวแม่: ${formatNumber(sumHeadWeight)} | ตัวลูก: ${formatNumber(sumTrailerWeight)})
-          </div>
-          <div>
-            <strong>ผลต่างยาง (คงเหลือในลาน):</strong><br>
-            ${formatNumber(Math.abs(discrepancy))} กก. (${discrepancyStatusText})
-          </div>
         </div>
 
         <table>
