@@ -20,6 +20,12 @@
   --accent-hover: #059669;
   --accent-light: rgba(16, 185, 129, 0.15);
   --accent-glow: rgba(16, 185, 129, 0.25);
+  --primary-light: #10b981;
+  --primary-glow: rgba(16, 185, 129, 0.25);
+  --gradient-green: linear-gradient(135deg, #059669, #10b981);
+  --green: #10b981;
+  --bg-surface: #0a1a12;
+  --text-main: #e2e8f0;
   --gold: #d4a843;
   --gold-light: rgba(212, 168, 67, 0.15);
 
@@ -1836,7 +1842,16 @@ select.form-input option {
     break-inside: avoid !important;
   }
 
-  .modal-header, .modal-footer, .modal-close {
+  .receipt-copy {
+    page-break-inside: avoid;
+  }
+
+  .modal-overlay {
+    background: transparent !important;
+  }
+
+  .modal-header, .modal-footer, .modal-close,
+  .modal-close-btn, .modal-actions, .btn, nav, .sidebar, .navbar, .header, #loading-overlay, .toast-container {
     display: none !important;
   }
 }
@@ -2001,37 +2016,6 @@ input:checked + .slider:before {
 .btn-info:hover {
   background: #0369a1;
   box-shadow: 0 0 12px rgba(2, 132, 199, 0.4);
-}
-
-/* ===== PRINT STYLES ===== */
-@media print {
-  body * {
-    visibility: hidden;
-  }
-  #receipt-modal, #receipt-modal * {
-    visibility: visible;
-  }
-  #receipt-modal {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: auto;
-    background: #ffffff !important;
-    color: #000000 !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    box-shadow: none !important;
-  }
-  .modal-overlay {
-    background: transparent !important;
-  }
-  .modal-close-btn, .modal-actions, .btn, nav, .sidebar, .navbar, .header, #loading-overlay, .toast-container {
-    display: none !important;
-  }
-  .receipt-copy {
-    page-break-inside: avoid;
-  }
 }
 
 /* ===== MEMBER PORTAL & ROLE SWITCHER ===== */
@@ -2886,6 +2870,12 @@ body:not([data-theme="industrial-dark"]) {
   --accent-hover: #047857;
   --accent-light: #ECFDF5;
   --accent-glow: transparent;
+  --primary-light: #059669;
+  --primary-glow: rgba(5, 150, 105, 0.14);
+  --gradient-green: linear-gradient(135deg, #059669, #047857);
+  --green: #059669;
+  --bg-surface: #F8FAFC;
+  --text-main: #0F172A;
   --gold: #B45309;
   --gold-light: #FEF3C7;
 
@@ -3235,6 +3225,42 @@ body:not([data-theme="industrial-dark"]) .btn-danger {
 body:not([data-theme="industrial-dark"]) .btn-danger:hover {
   background: #FEF2F2 !important;
   border-color: #DC2626 !important;
+}
+
+.btn-warning {
+  background: #D97706;
+  border: 1px solid #D97706;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.btn-warning:hover {
+  background: #B45309;
+  border-color: #B45309;
+  color: #FFFFFF;
+}
+
+body:not([data-theme="industrial-dark"]) .btn-warning {
+  background: #D97706 !important;
+  border: 1px solid #D97706 !important;
+  color: #FFFFFF !important;
+}
+
+body:not([data-theme="industrial-dark"]) .btn-warning:hover {
+  background: #B45309 !important;
+  border-color: #B45309 !important;
+}
+
+.badge-gray {
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+body:not([data-theme="industrial-dark"]) .badge-gray {
+  background: #F1F5F9 !important;
+  color: #475569 !important;
+  border: 1px solid #CBD5E1 !important;
 }
 
 body:not([data-theme="industrial-dark"]) .table-container {
@@ -3843,6 +3869,122 @@ body[data-theme="industrial-dark"] #section-purchase .save-transaction-cta:hover
   background: #047857 !important;
   border-color: #047857 !important;
 }
+
+/* ===== v1.3.23 LIGHT/DARK CONTRAST & MOBILE POLISH ===== */
+.mp-header-user-box {
+  display: none;
+  text-align: right;
+}
+
+@media (min-width: 640px) {
+  .mp-header-user-box {
+    display: block;
+  }
+}
+
+.password-eye-btn {
+  color: var(--text-secondary) !important;
+}
+
+.password-eye-btn:hover {
+  color: var(--text-primary) !important;
+}
+
+body:not([data-theme="industrial-dark"]) .login-role-tabs {
+  background: #F1F5F9 !important;
+  border-color: #E2E8F0 !important;
+}
+
+body:not([data-theme="industrial-dark"]) .login-role-btn:not(.active) {
+  color: #475569 !important;
+}
+
+body:not([data-theme="industrial-dark"]) .member-header #mp-plantation-name,
+body:not([data-theme="industrial-dark"]) #armp-member-title {
+  color: #0F172A !important;
+}
+
+body:not([data-theme="industrial-dark"]) #pos-cart-items-container,
+body:not([data-theme="industrial-dark"]) .pos-cart-column .calc-result {
+  background: #F8FAFC !important;
+  border-color: #E2E8F0 !important;
+}
+
+body:not([data-theme="industrial-dark"]) #sync-progress-modal .modal-content {
+  background: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18) !important;
+}
+
+body:not([data-theme="industrial-dark"]) #sync-modal-title {
+  color: #0F172A !important;
+}
+
+body:not([data-theme="industrial-dark"]) #sync-modal-subtitle,
+body:not([data-theme="industrial-dark"]) #sync-modal-counts {
+  color: #475569 !important;
+}
+
+body:not([data-theme="industrial-dark"]) #sync-modal-details-card {
+  background: #F8FAFC !important;
+  border: 1px solid #E2E8F0 !important;
+}
+
+body:not([data-theme="industrial-dark"]) #sync-modal-current-item {
+  color: #0F172A !important;
+}
+
+body[data-theme="industrial-dark"] {
+  --primary-light: #10b981;
+  --primary-glow: rgba(16, 185, 129, 0.22);
+  --gradient-green: linear-gradient(135deg, #059669, #10b981);
+  --green: #10b981;
+  --bg-surface: #1E2024;
+  --text-main: #F3F4F6;
+}
+
+body[data-theme="industrial-dark"] #sync-progress-modal .modal-content {
+  background: #1A1D24 !important;
+  border: 1px solid #2E323B !important;
+}
+
+/* Mobile polish for Member Portal & Login */
+@media (max-width: 640px) {
+  .member-header {
+    padding: 10px 12px !important;
+    gap: 8px;
+  }
+  .member-header #mp-plantation-name {
+    font-size: 0.95rem !important;
+    line-height: 1.25;
+  }
+  #member-portal-page main {
+    padding: 14px 10px !important;
+  }
+  #member-portal-page .stats-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+  #member-portal-page .mp-period-btn {
+    padding: 6px 10px !important;
+    font-size: 0.78rem !important;
+  }
+}
+
+/* Zero-FOUC Dark Mode root paint & High-Contrast Dashboard Podium Ranks */
+html[data-theme="industrial-dark"],
+html[data-theme="industrial-dark"] body {
+  background-color: #121316;
+  color: #E5E7EB;
+}
+
+.podium-rank-1 { color: #B45309; }
+.podium-rank-2 { color: #475569; }
+.podium-rank-3 { color: #C2410C; }
+
+body[data-theme="industrial-dark"] .podium-rank-1 { color: #fbbf24; }
+body[data-theme="industrial-dark"] .podium-rank-2 { color: #e2e8f0; }
+body[data-theme="industrial-dark"] .podium-rank-3 { color: #f59e0b; }
 
 /* Universal Print Immunity: Force white background & black text when printing regardless of active theme */
 @media print {

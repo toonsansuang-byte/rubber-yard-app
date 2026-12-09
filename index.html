@@ -4,25 +4,32 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="ระบบจัดการลานยางพาราชุมชน - รับซื้อยาง คำนวณน้ำหนัก คำนวณราคา">
-  <meta name="theme-color" content="#060f0a">
+  <meta name="theme-color" content="#F3F4F6">
   <title>ลานยางพาราชุมชน | ระบบจัดการรับซื้อยาง</title>
   <link rel="stylesheet" href="style.css?v=2.0">
   <script>
     (function() {
       try {
-        var t = localStorage.getItem('setting_theme_mode') || 'original';
-        if (t === 'light') t = 'minimal-pos';
-        if (t && t !== 'original') {
-          document.documentElement.setAttribute('data-theme', t);
+        var t = localStorage.getItem('setting_theme_mode') || 'light';
+        var isDark = (t === 'industrial-dark' || t === 'dark');
+        if (isDark) {
+          document.documentElement.setAttribute('data-theme', 'industrial-dark');
           document.addEventListener('DOMContentLoaded', function() {
-            if (document.body) document.body.setAttribute('data-theme', t);
+            if (document.body) document.body.setAttribute('data-theme', 'industrial-dark');
           });
+        } else {
+          document.documentElement.removeAttribute('data-theme');
         }
       } catch(e) {}
     })();
   </script>
 </head>
 <body>
+  <script>
+    if (document.documentElement.getAttribute('data-theme') === 'industrial-dark') {
+      document.body.setAttribute('data-theme', 'industrial-dark');
+    }
+  </script>
 
 
 
@@ -46,7 +53,7 @@
         </div>
 
         <!-- Role Switcher Tabs -->
-        <div class="login-role-tabs mb-3" style="display: flex; gap: 6px; background: rgba(0,0,0,0.25); padding: 4px; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 20px;">
+        <div class="login-role-tabs mb-3" style="display: flex; gap: 6px; background: var(--bg-tertiary); padding: 4px; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 20px;">
           <button type="button" class="btn btn-sm login-role-btn active" id="role-btn-staff" onclick="switchLoginRole('staff')" style="flex: 1; padding: 10px 8px; font-weight: 600; font-size: 0.85rem;">
             <svg class="lucide" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg> เจ้าหน้าที่ / แอดมิน
           </button>
@@ -69,7 +76,7 @@
             <label class="form-label" for="login-password">รหัสผ่าน</label>
             <div style="position: relative;">
               <input type="password" id="login-password" class="form-input" placeholder="กรอกรหัสผ่าน" autocomplete="current-password" required style="padding-right: 48px;">
-              <button type="button" id="toggle-password-btn" onclick="event.preventDefault(); event.stopPropagation(); togglePasswordVisibility();" title="แสดง/ซ่อน รหัสผ่าน" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 6px; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.7); transition: color 0.2s;">
+              <button type="button" id="toggle-password-btn" class="password-eye-btn" onclick="event.preventDefault(); event.stopPropagation(); togglePasswordVisibility();" title="แสดง/ซ่อน รหัสผ่าน" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 6px; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); transition: color 0.2s;">
                 <svg id="eye-icon-open" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events: none;">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                   <circle cx="12" cy="12" r="3"></circle>
@@ -96,7 +103,7 @@
             <label class="form-label" for="member-login-password">รหัสผ่าน หรือ เบอร์โทรศัพท์</label>
             <div style="position: relative;">
               <input type="password" id="member-login-password" class="form-input" placeholder="รหัสผ่านเริ่มต้นคือรหัสสมาชิก (เช่น 089)" required style="padding-right: 48px;">
-              <button type="button" onclick="toggleMemberPasswordVisibility()" title="แสดง/ซ่อน รหัสผ่าน" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 6px; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.7);">
+              <button type="button" class="password-eye-btn" onclick="toggleMemberPasswordVisibility()" title="แสดง/ซ่อน รหัสผ่าน" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 6px; display: flex; align-items: center; justify-content: center; color: var(--text-secondary);">
                 <svg class="lucide" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
             </div>
@@ -1203,13 +1210,13 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">ระบบ / สถาปัตยกรรม:</span>
                   <span style="font-size:1.05rem; font-weight:700; color:var(--text-accent);">
-                    เวอร์ชัน: v1.3.22 (Dual-Mode ERP)
+                    เวอร์ชัน: v1.3.24 (Dual-Mode ERP)
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">แพ็กเกจโปรแกรม:</span>
                   <span style="font-weight:600; color:var(--text-primary);" id="app-current-version-text">
-                    เวอร์ชันปัจจุบัน: v1.3.22
+                    เวอร์ชันปัจจุบัน: v1.3.24
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -1337,7 +1344,7 @@
               </div>
 
               <!-- Cart Items List Container -->
-              <div id="pos-cart-items-container" style="max-height: 240px; overflow-y: auto; margin-bottom: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: rgba(0, 0, 0, 0.15);">
+              <div id="pos-cart-items-container" style="max-height: 240px; overflow-y: auto; margin-bottom: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-tertiary);">
                 <div id="pos-cart-items-list">
                   <!-- Dynamically rendered cart rows -->
                 </div>
@@ -1348,7 +1355,7 @@
               </div>
 
               <!-- Cart Summary & Calculation -->
-              <div class="calc-result" style="background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 14px;">
+              <div class="calc-result" style="background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 14px;">
                 <div class="calc-row" style="display:flex; justify-content:space-between; margin-bottom: 6px;">
                   <span class="label" style="font-size: 0.88rem; color: var(--text-secondary);">จำนวนสินค้า:</span>
                   <span class="value" id="pos-total-items-count" style="font-weight: 600; color: var(--text-primary);">0 ชิ้น</span>
@@ -1521,17 +1528,17 @@
 
   <!-- ===== MEMBER PORTAL PAGE ===== -->
   <div id="member-portal-page" style="display:none; min-height: 100vh; background: var(--bg-primary);">
-    <header class="member-header" style="background: rgba(15, 23, 42, 0.95); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; backdrop-filter: blur(10px);">
+    <header class="member-header" style="background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100;">
       <div style="display: flex; align-items: center; gap: 12px;">
-        <div style="font-size: 1.8rem; background: var(--gradient-green); width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(16,185,129,0.3);"><svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></div>
+        <div style="font-size: 1.8rem; background: var(--gradient-green); color: #ffffff; width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></div>
         <div>
-          <h2 id="mp-plantation-name" style="font-size: 1.1rem; font-weight: 700; margin: 0; color: #fff;">ลานยางพาราชุมชน</h2>
+          <h2 id="mp-plantation-name" style="font-size: 1.1rem; font-weight: 700; margin: 0; color: var(--text-primary);">ลานยางพาราชุมชน</h2>
           <span style="font-size: 0.78rem; color: var(--text-secondary);"><svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> ระบบตรวจสอบรายการขายสำหรับสมาชิกสวนยาง</span>
         </div>
       </div>
       <div style="display: flex; align-items: center; gap: 12px;">
-        <div style="text-align: right; display: none; sm-display: block;" id="mp-header-user-box">
-          <div id="mp-header-name" style="font-size: 0.9rem; font-weight: 600; color: #fff;">-</div>
+        <div class="mp-header-user-box" id="mp-header-user-box">
+          <div id="mp-header-name" style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary);">-</div>
           <span class="badge badge-green" id="mp-header-code" style="font-size: 0.75rem;">ก00000</span>
         </div>
         <button class="btn btn-secondary btn-sm" onclick="handleMemberLogout()" style="padding: 8px 14px;"><svg class="lucide" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg> ออกจากระบบ</button>
@@ -1540,9 +1547,9 @@
 
     <main style="max-width: 1100px; margin: 0 auto; padding: 24px 16px;">
       <!-- Member Profile Header Card -->
-      <div class="glass-card mb-4" style="padding: 20px 24px; border-left: 5px solid var(--primary-light); margin-bottom: 24px;">
+      <div class="glass-card mb-4" style="padding: 20px 24px; border-left: 4px solid var(--accent); margin-bottom: 24px;">
         <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
-          <div id="mp-avatar" style="width: 64px; height: 64px; border-radius: 50%; background: var(--gradient-green); color: #fff; font-size: 1.8rem; font-weight: bold; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(16,185,129,0.3); flex-shrink: 0;">?</div>
+          <div id="mp-avatar" style="width: 64px; height: 64px; border-radius: 50%; background: var(--gradient-green); color: #ffffff; font-size: 1.8rem; font-weight: bold; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">?</div>
           <div style="flex: 1; min-width: 240px;">
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap;">
               <span class="badge badge-green" id="mp-code-badge" style="font-size: 0.85rem; padding: 4px 10px;">ก00089</span>
@@ -1555,7 +1562,7 @@
               <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <span><svg class="lucide" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg> <strong>เบอร์โทรศัพท์:</strong> <span id="mp-phone-no" style="color: var(--text-primary); font-weight: 600;">ยังไม่ได้ระบุ</span></span>
                 <button class="btn btn-secondary btn-sm" onclick="openMemberEditPhoneModal()" style="padding: 2px 8px; font-size: 0.75rem;"><svg class="lucide" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg> แก้ไขเบอร์โทร</button>
-                <button class="btn btn-secondary btn-sm" onclick="openMemberChangePasswordModal()" style="padding: 2px 8px; font-size: 0.75rem; border-color: rgba(255,255,255,0.2);"><svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> เปลี่ยนรหัสผ่าน</button>
+                <button class="btn btn-secondary btn-sm" onclick="openMemberChangePasswordModal()" style="padding: 2px 8px; font-size: 0.75rem;"><svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> เปลี่ยนรหัสผ่าน</button>
               </div>
               <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <span><svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> <strong>เลขที่บัญชีธนาคาร:</strong> <span id="mp-account-no" style="font-family: monospace; font-weight: 600; color: var(--text-primary);">-</span></span>
@@ -2269,7 +2276,7 @@
       </div>
       <div class="modal-body">
         <p style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:16px;">
-          <svg class="lucide" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> การเปลี่ยนเลขบัญชีมีความสำคัญสูง คำขอจะถูกส่งไปให้ **แอดมินลานยาง** ตรวจสอบและกดอนุมัติก่อนอัปเดตจริงในระบบ
+          <svg class="lucide" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> การเปลี่ยนเลขบัญชีมีความสำคัญสูง คำขอจะถูกส่งไปให้ <strong>แอดมินลานยาง</strong> ตรวจสอบและกดอนุมัติก่อนอัปเดตจริงในระบบ
         </p>
 
         <div class="form-group mb-3">
@@ -2311,7 +2318,7 @@
           <p style="font-size:0.85rem; color:var(--text-secondary); margin:0;">
             ตรวจสอบคำขอเปลี่ยนเลขบัญชีจากสมาชิก แล้วกดอนุมัติเพื่ออัปเดตเข้าข้อมูลจริง
           </p>
-          <div style="display:flex; gap:6px; background:rgba(0,0,0,0.3); padding:4px; border-radius:var(--radius-md); border:1px solid var(--border);">
+          <div style="display:flex; gap:6px; background:var(--bg-tertiary); padding:4px; border-radius:var(--radius-md); border:1px solid var(--border);">
             <button class="btn btn-sm mp-period-btn active" id="abr-filter-pending" onclick="setAdminBankRequestFilter('pending')" style="padding:6px 14px; font-size:0.8rem;"><svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#F59E0B" stroke="none"/></svg> รออนุมัติ</button>
             <button class="btn btn-sm mp-period-btn" id="abr-filter-approved" onclick="setAdminBankRequestFilter('approved')" style="padding:6px 14px; font-size:0.8rem;"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg> อนุมัติแล้ว</button>
             <button class="btn btn-sm mp-period-btn" id="abr-filter-rejected" onclick="setAdminBankRequestFilter('rejected')" style="padding:6px 14px; font-size:0.8rem;"><svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg> ปฏิเสธแล้ว</button>
@@ -2381,9 +2388,9 @@
         <button class="modal-close" onclick="closeAdminResetMemberPasswordModal()">✕</button>
       </div>
       <div class="modal-body">
-        <div class="glass-card mb-3" style="padding:12px 16px; background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.3);">
+        <div class="glass-card mb-3" style="padding:12px 16px; background:var(--accent-light); border-color:var(--border-hover);">
           <div style="font-size:0.85rem; color:var(--text-secondary);">สมาชิกที่ต้องการรีเซ็ต:</div>
-          <div style="font-size:1.1rem; font-weight:bold; color:#fff;" id="armp-member-title">-</div>
+          <div style="font-size:1.1rem; font-weight:bold; color:var(--text-primary);" id="armp-member-title">-</div>
         </div>
 
         <div class="form-group mb-3">
@@ -2434,7 +2441,7 @@
             <div style="font-size: 1.4rem; font-weight: 800; color: var(--gold);" id="season-summary-amount">0.00 <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-muted);">บาท</span></div>
           </div>
           <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px;">
-            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;"><svg class="lucide" viewBox="0 0 24 24"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg> เงินกองทุนลานสะสม (0.50฿)</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;"><svg class="lucide" viewBox="0 0 24 24"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg> เงินกองทุนลานสะสม</div>
             <div style="font-size: 1.4rem; font-weight: 800; color: var(--success);" id="season-summary-fee">0.00 <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-muted);">บาท</span></div>
           </div>
           <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px;">
@@ -2624,54 +2631,54 @@
 
   <!-- ===== SYNC PROGRESS MODAL (Visual Live Counter & Zero Data Loss Shield) ===== -->
   <div class="modal-overlay" id="sync-progress-modal" style="z-index: 2500;">
-    <div class="modal-content" style="max-width: 500px; text-align: center; padding: 32px 28px; border-radius: 20px; background: linear-gradient(145deg, #162032, #0d1522); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7); backdrop-filter: blur(16px);">
+    <div class="modal-content" style="max-width: 500px; text-align: center; padding: 32px 28px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border); box-shadow: var(--shadow-lg);">
       
       <!-- Top Icon (Pulse & Spin during sync / Green Check on complete) -->
       <div id="sync-modal-icon-container" style="margin-bottom: 18px; display: flex; justify-content: center;">
-        <div id="sync-modal-spinner" style="display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 50%; background: rgba(59, 130, 246, 0.15); border: 2px solid rgba(59, 130, 246, 0.4); font-size: 2.2rem; color: #60a5fa; animation: syncPulse 2s infinite ease-in-out;">
+        <div id="sync-modal-spinner" style="display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 50%; background: rgba(59, 130, 246, 0.12); border: 2px solid rgba(59, 130, 246, 0.4); font-size: 2.2rem; color: #3b82f6; animation: syncPulse 2s infinite ease-in-out;">
           <span style="display: inline-block; animation: spin 2.5s infinite linear;"><svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></span>
         </div>
-        <div id="sync-modal-success-icon" style="display: none; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 50%; background: rgba(16, 185, 129, 0.15); border: 2px solid rgba(16, 185, 129, 0.5); font-size: 2.4rem; color: #10b981;">
+        <div id="sync-modal-success-icon" style="display: none; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 50%; background: rgba(16, 185, 129, 0.14); border: 2px solid rgba(16, 185, 129, 0.5); font-size: 2.4rem; color: #059669;">
           <svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
         </div>
       </div>
 
       <!-- Title & Subtitle -->
-      <h3 id="sync-modal-title" style="font-size: 1.35rem; font-weight: 700; color: #ffffff; margin-bottom: 6px;">
+      <h3 id="sync-modal-title" style="font-size: 1.3rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">
         กำลังซิงค์ข้อมูลขึ้นคลาวด์...
       </h3>
-      <p id="sync-modal-subtitle" style="font-size: 0.88rem; color: #94a3b8; margin-bottom: 24px; line-height: 1.5;">
+      <p id="sync-modal-subtitle" style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 24px; line-height: 1.5;">
         กรุณาอย่าเพิ่งปิดโปรแกรม ข้อมูลทุกบิลถูกบันทึกในเครื่องปลอดภัย 100%
       </p>
 
       <!-- Animated Progress Bar -->
-      <div style="background: rgba(255, 255, 255, 0.08); border-radius: 999px; height: 14px; overflow: hidden; margin-bottom: 12px; position: relative; border: 1px solid rgba(255, 255, 255, 0.06);">
-        <div id="sync-modal-progress-bar" style="height: 100%; width: 0%; background: linear-gradient(90deg, #3b82f6, #10b981); border-radius: 999px; transition: width 0.35s ease; box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);"></div>
+      <div style="background: var(--bg-tertiary); border-radius: 999px; height: 14px; overflow: hidden; margin-bottom: 12px; position: relative; border: 1px solid var(--border);">
+        <div id="sync-modal-progress-bar" style="height: 100%; width: 0%; background: linear-gradient(90deg, #3b82f6, #059669); border-radius: 999px; transition: width 0.35s ease;"></div>
       </div>
 
       <!-- Status Counts & Percent -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; font-size: 0.92rem;">
-        <span id="sync-modal-counts" style="color: #cbd5e1; font-weight: 600;">
+        <span id="sync-modal-counts" style="color: var(--text-secondary); font-weight: 600;">
           บิลทั้งหมดที่จะซิงค์: <strong id="sync-modal-total-count" style="color: var(--gold);">0</strong> รายการ
         </span>
-        <span id="sync-modal-percent" style="font-size: 1.15rem; font-weight: 700; color: #10b981;">
+        <span id="sync-modal-percent" style="font-size: 1.15rem; font-weight: 700; color: var(--accent);">
           0%
         </span>
       </div>
 
       <!-- Live Details Card -->
-      <div id="sync-modal-details-card" style="background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 22px; text-align: left;">
-        <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b; margin-bottom: 4px; font-weight: 600;">
+      <div id="sync-modal-details-card" style="background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 22px; text-align: left;">
+        <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); margin-bottom: 4px; font-weight: 600;">
           สถานะสด (Live Status)
         </div>
-        <div id="sync-modal-current-item" style="font-size: 0.92rem; color: #e2e8f0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+        <div id="sync-modal-current-item" style="font-size: 0.92rem; color: var(--text-primary); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
           กำลังเตรียมความพร้อมของข้อมูล...
         </div>
       </div>
 
       <!-- Footer Buttons -->
       <div id="sync-modal-footer" style="display: flex; justify-content: center; gap: 12px;">
-        <button type="button" id="sync-modal-close-btn" class="btn btn-primary" onclick="closeSyncProgressModal()" style="display: none; padding: 10px 32px; font-weight: 600; border-radius: 10px; font-size: 0.95rem;">
+        <button type="button" id="sync-modal-close-btn" class="btn btn-primary" onclick="closeSyncProgressModal()" style="display: none; padding: 10px 32px; font-weight: 600; border-radius: 6px; font-size: 0.95rem;">
           ตกลง
         </button>
       </div>

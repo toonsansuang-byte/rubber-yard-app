@@ -61,6 +61,7 @@ async function showApp() {
   document.getElementById('app').classList.add('active');
   updateUserSidebarUI();
   await loadSettings();
+  if (typeof loadActiveSeason === 'function') await loadActiveSeason();
   await loadCurrentRound();
   await fetchAdminPendingBankRequestsCount();
   initRealtimeSubscriptions();
@@ -68,6 +69,8 @@ async function showApp() {
 
   if (isDesktopApp()) {
     (async () => {
+      if (window.isSyncingData) return;
+      window.isSyncingData = true;
       try {
         if (typeof window.desktopDB.syncAll === 'function') {
           await window.desktopDB.syncAll();
@@ -80,7 +83,10 @@ async function showApp() {
         }
       } catch (e) {
         console.warn('Startup safe-sync error:', e);
+      } finally {
+        window.isSyncingData = false;
       }
+      if (typeof loadActiveSeason === 'function') await loadActiveSeason();
       await loadCurrentRound();
       if (currentSection === 'dashboard' && typeof renderDashboard === 'function') await renderDashboard(false);
       if (currentSection === 'history' && typeof renderHistory === 'function') await renderHistory(false);
@@ -139,6 +145,8 @@ async function fetchMemberPortalTransactions() {
 
   const code = currentMemberUser.code;
   const codeNorm = normalizeMemberCodeStr(code);
+  const escCode = window.escapePostgrestVal ? window.escapePostgrestVal(code) : code;
+  const escNorm = window.escapePostgrestVal ? window.escapePostgrestVal(codeNorm) : codeNorm;
 
   showLoading();
   try {
@@ -154,11 +162,21 @@ async function fetchMemberPortalTransactions() {
       // Also try cloud if online to get latest
       if (sb && !isAppOffline()) {
         try {
-          const { data: cloudTxs } = await sb.from('transactions')
+          const txFetcher = () => sb.from('transactions')
             .select('*')
-            .or(`member_code.eq.${code},member_code.eq.${codeNorm}`)
+            .or(`member_code.eq.${escCode},member_code.eq.${escNorm}`)
             .order('date', { ascending: false });
-          if (cloudTxs && cloudTxs.length > 0) txs = cloudTxs;
+          const { data: cloudTxs } = typeof fetchAllSupabaseRows === 'function'
+            ? await fetchAllSupabaseRows(txFetcher)
+            : await txFetcher();
+          if (cloudTxs && cloudTxs.length > 0) {
+            // Merge cloud transactions with unsynced local Desktop bills so offline bills NEVER vanish!
+            const cloudIdSet = new Set(cloudTxs.map(ct => String(ct.id)));
+            const unsyncedLocal = (txs || []).filter(lt =>
+              (!lt.supabase_id || lt.synced === 0) && !cloudIdSet.has(String(lt.supabase_id || lt.id))
+            );
+            txs = [...unsyncedLocal, ...cloudTxs].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+          }
 
           const { data: cloudRounds } = await sb.from('purchase_rounds').select('id, title');
           if (cloudRounds && cloudRounds.length > 0) {
@@ -171,10 +189,13 @@ async function fetchMemberPortalTransactions() {
         } catch (e) { /* fallback to local data */ }
       }
     } else if (sb && !isAppOffline()) {
-      const { data, error } = await sb.from('transactions')
+      const txFetcher = () => sb.from('transactions')
         .select('*')
-        .or(`member_code.eq.${code},member_code.eq.${codeNorm}`)
+        .or(`member_code.eq.${escCode},member_code.eq.${escNorm}`)
         .order('date', { ascending: false });
+      const { data, error } = typeof fetchAllSupabaseRows === 'function'
+        ? await fetchAllSupabaseRows(txFetcher)
+        : await txFetcher();
       if (error) throw error;
       txs = data || [];
 
@@ -213,11 +234,18 @@ function setMemberPortalPeriod(period) {
 function renderMemberPortalTable() {
   let filtered = [...currentMemberPortalTxList];
 
-  const now = new Date();
-  const currentMonthYearStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  // ใช้เวลาไทย UTC+7 เพื่อไม่ให้บิลช่วง 00:00-06:59 น. วันที่ 1 หลุดเดือน
+  const thaiNow = new Date(Date.now() + 7 * 3600 * 1000);
+  const currentMonthYearStr = thaiNow.toISOString().slice(0, 7);
 
   if (currentMemberPortalPeriod === 'month') {
-    filtered = filtered.filter(t => (t.date || '').startsWith(currentMonthYearStr));
+    filtered = filtered.filter(t => {
+      if (!t.date) return false;
+      const d = new Date(t.date);
+      if (isNaN(d.getTime())) return String(t.date).startsWith(currentMonthYearStr);
+      const thaiYm = new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 7);
+      return thaiYm === currentMonthYearStr;
+    });
   } else if (currentMemberPortalPeriod === 'round') {
     if (currentRound && currentRound.id) {
       const targetRoundIds = [String(currentRound.id)];
@@ -279,7 +307,7 @@ function renderMemberPortalTable() {
       return `
       <tr>
         <td>${formatDateTime(t.date)}</td>
-        <td><span class="badge ${roundTitle ? 'badge-green' : ''}" style="${!roundTitle ? 'background:rgba(255,255,255,0.08); color:var(--text-muted);' : ''}">${roundTitle || 'นอกรอบ'}</span></td>
+        <td><span class="badge ${roundTitle ? 'badge-green' : 'badge-gray'}">${escapeHTML(roundTitle || 'นอกรอบ')}</span></td>
         <td>${getRubberTypeBadge(t.rubber_type)}</td>
         <td>${t.trip_count || 1}</td>
         <td>${formatNumber(t.final_weight || t.net_weight)} กก.</td>
@@ -297,7 +325,7 @@ function renderMemberPortalTable() {
 function showReceiptFromMemberPortal(txId) {
   const tx = currentMemberPortalTxList.find(t => String(t.id) === String(txId));
   if (tx) {
-    showReceipt(tx);
+    showReceipt(tx, 'member-portal');
   }
 }
 
@@ -331,16 +359,42 @@ async function saveMemberPhone() {
   try {
     const code = currentMemberUser.code;
     const codeNorm = normalizeMemberCodeStr(code);
+    const escCode = window.escapePostgrestVal ? window.escapePostgrestVal(code) : code;
+    const escNorm = window.escapePostgrestVal ? window.escapePostgrestVal(codeNorm) : codeNorm;
+    const isDesktop = isDesktopApp();
+    const isOnline = Boolean(sb && !isAppOffline());
 
-    if (sb && !isAppOffline()) {
-      const { error } = await sb.from('members')
-        .update({ phone: newPhone })
-        .or(`code.eq.${code},code.eq.${codeNorm}`);
-      if (error) throw error;
+    if (!isDesktop && !isOnline) {
+      showToast('ไม่สามารถอัปเดตเบอร์โทรขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต', 'error');
+      hideLoading();
+      return;
     }
 
-    if (isDesktopApp()) {
+    let cloudUpdated = false;
+    if (isOnline) {
+      const { error } = await sb.from('members')
+        .update({ phone: newPhone })
+        .or(`code.eq.${escCode},code.eq.${escNorm}`);
+      if (error) {
+        if (!isDesktop) throw error;
+        console.warn('[saveMemberPhone] Cloud update failed, will queue:', error);
+      } else {
+        cloudUpdated = true;
+      }
+    }
+
+    if (isDesktop) {
       await window.desktopDB.run('UPDATE members SET phone = ? WHERE code = ? OR code = ?', [newPhone, code, codeNorm]);
+      if (!cloudUpdated) {
+        const localRows = await window.desktopDB.query('SELECT id FROM members WHERE code = ? OR code = ? LIMIT 1', [code, codeNorm]);
+        const localId = localRows && localRows[0] ? localRows[0].id : null;
+        await window.desktopDB.insert('sync_queue', {
+          table_name: 'members',
+          action: 'UPDATE',
+          row_data: JSON.stringify({ code: codeNorm || code, phone: newPhone }),
+          local_id: localId
+        });
+      }
     }
 
     // Update in session state
@@ -351,7 +405,7 @@ async function saveMemberPhone() {
     if (phoneNoEl) phoneNoEl.textContent = newPhone;
 
     closeMemberEditPhoneModal();
-    showToast('อัปเดตเบอร์โทรศัพท์เรียบร้อยแล้ว!');
+    showToast(cloudUpdated ? 'อัปเดตเบอร์โทรศัพท์เรียบร้อยแล้ว!' : 'บันทึกเบอร์โทรในเครื่องแล้ว (จะซิงค์ขึ้นเซิร์ฟเวอร์อัตโนมัติเมื่อออนไลน์)');
   } catch (err) {
     showToast('อัปเดตเบอร์โทรไม่สำเร็จ: ' + err.message, 'error');
   }
@@ -386,6 +440,13 @@ async function submitBankChangeRequest() {
   showLoading();
   try {
     const code = currentMemberUser.code;
+    const isDesktop = isDesktopApp();
+    const isOnline = Boolean(sb && !isAppOffline());
+
+    if (!isDesktop && !isOnline) {
+      throw new Error('ไม่สามารถส่งคำขอเปลี่ยนเลขบัญชีขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
+    }
+
     const reqPayload = {
       member_code: code,
       member_name: currentMemberUser.name,
@@ -396,24 +457,45 @@ async function submitBankChangeRequest() {
       created_at: new Date().toISOString()
     };
 
-    let { data, error } = await sb.from('account_update_requests').insert(reqPayload).select().single();
+    let data = null;
+    let cloudSaved = false;
+    if (isOnline) {
+      let res = await sb.from('account_update_requests').insert(reqPayload).select().single();
+      if (res.error && (res.error.message.includes('relation') || res.error.message.includes('table'))) {
+        // Fallback: local storage cache if table missing in Supabase
+        const reqsKey = 'bank_reqs_cache_v1';
+        let existingReqs = [];
+        try { existingReqs = JSON.parse(localStorage.getItem(reqsKey) || '[]'); } catch (e) {}
+        const fallbackReq = { id: 'req_' + Date.now(), ...reqPayload };
+        existingReqs.unshift(fallbackReq);
+        localStorage.setItem(reqsKey, JSON.stringify(existingReqs));
+        data = fallbackReq;
+      } else if (res.error) {
+        if (!isDesktop) throw res.error;
+        console.warn('[submitBankChangeRequest] Cloud insert failed, will queue:', res.error);
+      } else {
+        data = res.data;
+        cloudSaved = true;
+      }
+    }
 
-    if (error && (error.message.includes('relation') || error.message.includes('table'))) {
-      // Fallback: local storage cache if table missing in Supabase
-      const reqsKey = 'bank_reqs_cache_v1';
-      let existingReqs = [];
-      try { existingReqs = JSON.parse(localStorage.getItem(reqsKey) || '[]'); } catch (e) {}
-      const fallbackReq = { id: 'req_' + Date.now(), ...reqPayload };
-      existingReqs.unshift(fallbackReq);
-      localStorage.setItem(reqsKey, JSON.stringify(existingReqs));
-      data = fallbackReq;
-      error = null;
-    } else if (error) {
-      throw error;
+    if (isDesktop) {
+      const localIns = await window.desktopDB.insert('account_update_requests', {
+        ...reqPayload,
+        supabase_id: data && data.id ? String(data.id) : ''
+      });
+      if (!cloudSaved && localIns && localIns.id) {
+        await window.desktopDB.insert('sync_queue', {
+          table_name: 'account_update_requests',
+          action: 'INSERT',
+          row_data: JSON.stringify(reqPayload),
+          local_id: localIns.id
+        });
+      }
     }
 
     closeMemberRequestBankModal();
-    showToast('ส่งคำขอแก้ไขเลขที่บัญชีแล้ว! แอดมินจะทำการตรวจสอบและอนุมัติในระบบ');
+    showToast(cloudSaved ? 'ส่งคำขอแก้ไขเลขที่บัญชีแล้ว! แอดมินจะทำการตรวจสอบและอนุมัติในระบบ' : 'บันทึกคำขอในเครื่องแล้ว (จะส่งขึ้นเซิร์ฟเวอร์อัตโนมัติเมื่อออนไลน์)');
     await fetchMemberBankRequestStatus();
   } catch (err) {
     showToast('ส่งคำขอไม่สำเร็จ: ' + err.message, 'error');
@@ -429,18 +511,32 @@ async function fetchMemberBankRequestStatus() {
 
   const code = currentMemberUser.code;
   const codeNorm = normalizeMemberCodeStr(code);
+  const escCode = window.escapePostgrestVal ? window.escapePostgrestVal(code) : code;
+  const escNorm = window.escapePostgrestVal ? window.escapePostgrestVal(codeNorm) : codeNorm;
 
   try {
     let latestReq = null;
-    const { data: reqs, error } = await sb.from('account_update_requests')
-      .select('*')
-      .or(`member_code.eq.${code},member_code.eq.${codeNorm}`)
-      .order('created_at', { ascending: false })
-      .limit(1);
+    if (sb && !isAppOffline()) {
+      const { data: reqs, error } = await sb.from('account_update_requests')
+        .select('*')
+        .or(`member_code.eq.${escCode},member_code.eq.${escNorm}`)
+        .order('created_at', { ascending: false })
+        .limit(1);
 
-    if (!error && reqs && reqs.length > 0) {
-      latestReq = reqs[0];
-    } else {
+      if (!error && reqs && reqs.length > 0) {
+        latestReq = reqs[0];
+      }
+    }
+    if (!latestReq && isDesktopApp()) {
+      try {
+        const localSql = await window.desktopDB.query(
+          'SELECT * FROM account_update_requests WHERE member_code = ? OR member_code = ? ORDER BY created_at DESC LIMIT 1',
+          [code, codeNorm]
+        );
+        if (localSql && localSql.length > 0) latestReq = localSql[0];
+      } catch (e) {}
+    }
+    if (!latestReq) {
       // Fallback check localStorage
       try {
         const localReqs = JSON.parse(localStorage.getItem('bank_reqs_cache_v1') || '[]');
@@ -493,18 +589,26 @@ async function fetchAdminPendingBankRequestsCount() {
   if (!badgeEl) return;
 
   try {
-    const { count, error } = await sb.from('account_update_requests')
-      .select('*', { count: 'exact', head: true })
-      .eq('status', 'pending');
+    if (sb && !isAppOffline()) {
+      const { count, error } = await sb.from('account_update_requests')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'pending');
 
-    if (!error) {
-      badgeEl.textContent = count || 0;
-    } else {
-      // Local storage check fallback
-      const localReqs = JSON.parse(localStorage.getItem('bank_reqs_cache_v1') || '[]');
-      const pendingCount = localReqs.filter(r => r.status === 'pending').length;
-      badgeEl.textContent = pendingCount;
+      if (!error) {
+        badgeEl.textContent = count || 0;
+        return;
+      }
     }
+    if (isDesktopApp()) {
+      try {
+        const rows = await window.desktopDB.query("SELECT COUNT(*) as cnt FROM account_update_requests WHERE status = 'pending'");
+        badgeEl.textContent = (rows && rows[0] ? rows[0].cnt : 0) || 0;
+        return;
+      } catch (e) {}
+    }
+    const localReqs = JSON.parse(localStorage.getItem('bank_reqs_cache_v1') || '[]');
+    const pendingCount = localReqs.filter(r => r.status === 'pending').length;
+    badgeEl.textContent = pendingCount;
   } catch (e) {
     badgeEl.textContent = '0';
   }
@@ -541,15 +645,27 @@ async function renderAdminBankRequests() {
   showLoading();
   try {
     let requests = [];
-    const { data: sbReqs, error } = await sb.from('account_update_requests')
-      .select('*')
-      .eq('status', currentAdminBankFilter)
-      .order('created_at', { ascending: false });
+    let loadedFromCloud = false;
+    if (sb && !isAppOffline()) {
+      const { data: sbReqs, error } = await sb.from('account_update_requests')
+        .select('*')
+        .eq('status', currentAdminBankFilter)
+        .order('created_at', { ascending: false });
 
-    if (!error) {
-      requests = sbReqs || [];
-    } else {
-      // Fallback local storage
+      if (!error) {
+        requests = sbReqs || [];
+        loadedFromCloud = true;
+      }
+    }
+    if (!loadedFromCloud && isDesktopApp()) {
+      try {
+        requests = await window.desktopDB.query(
+          'SELECT * FROM account_update_requests WHERE status = ? ORDER BY created_at DESC',
+          [currentAdminBankFilter]
+        ) || [];
+      } catch (e) {}
+    }
+    if (!loadedFromCloud && requests.length === 0) {
       const localReqs = JSON.parse(localStorage.getItem('bank_reqs_cache_v1') || '[]');
       requests = localReqs.filter(r => r.status === currentAdminBankFilter);
     }
@@ -597,11 +713,22 @@ async function renderAdminBankRequests() {
 async function approveBankChangeRequest(reqId) {
   showLoading();
   try {
+    const isDesktop = isDesktopApp();
+    const isOnline = Boolean(sb && !isAppOffline());
+    if (!isDesktop && !isOnline) {
+      throw new Error('ไม่สามารถอนุมัติคำขอขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
+    }
+
     let targetReq = null;
-    const { data: sbReq } = await sb.from('account_update_requests').select('*').eq('id', reqId).maybeSingle();
-    if (sbReq) {
-      targetReq = sbReq;
-    } else {
+    if (isOnline) {
+      const { data: sbReq } = await sb.from('account_update_requests').select('*').eq('id', reqId).maybeSingle();
+      if (sbReq) targetReq = sbReq;
+    }
+    if (!targetReq && isDesktop) {
+      const localSql = await window.desktopDB.query('SELECT * FROM account_update_requests WHERE supabase_id = ? OR id = ? LIMIT 1', [String(reqId), reqId]);
+      if (localSql && localSql.length > 0) targetReq = localSql[0];
+    }
+    if (!targetReq) {
       const localReqs = JSON.parse(localStorage.getItem('bank_reqs_cache_v1') || '[]');
       targetReq = localReqs.find(r => String(r.id) === String(reqId));
     }
@@ -610,39 +737,84 @@ async function approveBankChangeRequest(reqId) {
 
     const memberCode = targetReq.member_code;
     const codeNorm = normalizeMemberCodeStr(memberCode);
+    const escMemberCode = window.escapePostgrestVal ? window.escapePostgrestVal(memberCode) : memberCode;
+    const escCodeNorm = window.escapePostgrestVal ? window.escapePostgrestVal(codeNorm) : codeNorm;
     const newAccNo = targetReq.new_account_no;
+    const adminName = currentUser?.display_name || 'ผู้ดูแลระบบ';
+    const reviewedAt = new Date().toISOString();
 
-    // 1. Update member account_no in members table
-    const { error: memErr } = await sb.from('members')
-      .update({ account_no: newAccNo })
-      .or(`code.eq.${memberCode},code.eq.${codeNorm}`);
+    // 1. Update member account_no (Cloud + SQLite + offline queue if needed)
+    let memCloudOk = false;
+    if (isOnline) {
+      const { error: memErr } = await sb.from('members')
+        .update({ account_no: newAccNo })
+        .or(`code.eq.${escMemberCode},code.eq.${escCodeNorm}`);
+      if (memErr) {
+        if (!isDesktop) throw memErr;
+        console.warn('Cloud member account_no update failed, will queue:', memErr);
+      } else {
+        memCloudOk = true;
+      }
+    }
 
-    if (memErr) throw memErr;
-
-    // FIX H6: Also update SQLite member account_no for Desktop offline support
-    if (isDesktopApp()) {
+    if (isDesktop) {
       try {
         await window.desktopDB.run('UPDATE members SET account_no = ? WHERE code = ? OR code = ?', [newAccNo, memberCode, codeNorm]);
+        if (!memCloudOk) {
+          const mRows = await window.desktopDB.query('SELECT id FROM members WHERE code = ? OR code = ? LIMIT 1', [memberCode, codeNorm]);
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'members',
+            action: 'UPDATE',
+            row_data: JSON.stringify({ code: codeNorm || memberCode, account_no: newAccNo }),
+            local_id: mRows && mRows[0] ? mRows[0].id : null
+          });
+        }
       } catch (e) { console.warn('SQLite member account_no update failed:', e); }
     }
 
-    // 2. Update request status to 'approved'
-    const adminName = currentUser?.display_name || 'ผู้ดูแลระบบ';
-    const { error: reqErr } = await sb.from('account_update_requests')
-      .update({
-        status: 'approved',
-        reviewed_at: new Date().toISOString(),
-        reviewed_by_name: adminName
-      })
-      .eq('id', reqId);
+    // 2. Update request status to 'approved' (Cloud + SQLite + offline queue if needed)
+    const reqCloudId = targetReq.supabase_id || reqId;
+    let reqCloudOk = false;
+    if (isOnline) {
+      const { error: reqErr } = await sb.from('account_update_requests')
+        .update({
+          status: 'approved',
+          reviewed_at: reviewedAt,
+          reviewed_by_name: adminName
+        })
+        .eq('id', reqCloudId);
+      if (!reqErr) reqCloudOk = true;
+    }
 
-    if (reqErr) {
+    if (isDesktop) {
+      try {
+        await window.desktopDB.run(
+          'UPDATE account_update_requests SET status = ?, reviewed_at = ?, reviewed_by_name = ? WHERE supabase_id = ? OR id = ?',
+          ['approved', reviewedAt, adminName, String(reqCloudId), reqId]
+        );
+        if (!reqCloudOk) {
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'account_update_requests',
+            action: 'UPDATE',
+            row_data: JSON.stringify({
+              supabase_id: targetReq.supabase_id || (isNaN(Number(reqId)) ? reqId : null),
+              status: 'approved',
+              reviewed_at: reviewedAt,
+              reviewed_by_name: adminName
+            }),
+            local_id: targetReq.id || reqId
+          });
+        }
+      } catch (e) { console.warn('SQLite account_update_requests approve failed:', e); }
+    }
+
+    if (!reqCloudOk) {
       // Local storage fallback update
       const localReqs = JSON.parse(localStorage.getItem('bank_reqs_cache_v1') || '[]');
       const item = localReqs.find(r => String(r.id) === String(reqId));
       if (item) {
         item.status = 'approved';
-        item.reviewed_at = new Date().toISOString();
+        item.reviewed_at = reviewedAt;
         item.reviewed_by_name = adminName;
         localStorage.setItem('bank_reqs_cache_v1', JSON.stringify(localReqs));
       }
@@ -659,29 +831,101 @@ async function approveBankChangeRequest(reqId) {
 }
 
 async function rejectBankChangeRequest(reqId) {
-  const note = window.prompt('กรุณาระบุเหตุผลการปฏิเสธคำขอ (ไม่บังคับ):', 'ข้อมูลเลขบัญชีไม่ถูกต้อง');
-  if (note === null) return; // user cancelled
+  // ใช้ HTML Modal แทน window.prompt() ซึ่งถูกบล็อกใน Electron
+  const modal = document.getElementById('confirm-modal');
+  const msg = document.getElementById('confirm-message');
+  const btn = document.getElementById('confirm-action-btn');
 
+  if (!modal || !msg || !btn) return;
+
+  msg.innerHTML = `
+    <div style="text-align:left;">
+      <div style="font-weight:700; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+        ${window.uiIcon('alert', 'lucide-sm')} ปฏิเสธคำขอเปลี่ยนเลขบัญชี
+      </div>
+      <label class="form-label" for="confirm-reject-bank-note" style="display:block; margin-bottom:6px; font-size:0.85rem;">เหตุผลการปฏิเสธ (ไม่บังคับ):</label>
+      <input type="text" id="confirm-reject-bank-note" class="form-input" value="ข้อมูลเลขบัญชีไม่ถูกต้อง" placeholder="ระบุเหตุผลการปฏิเสธ..." style="width:100%;">
+    </div>
+  `;
+
+  btn.onclick = async () => {
+    const noteEl = document.getElementById('confirm-reject-bank-note');
+    const note = noteEl ? noteEl.value.trim() : 'ข้อมูลไม่ถูกต้อง';
+    closeConfirmModal();
+    await executeRejectBankChangeRequest(reqId, note);
+  };
+  modal.classList.add('show');
+  setTimeout(() => {
+    const noteEl = document.getElementById('confirm-reject-bank-note');
+    if (noteEl) { noteEl.focus(); noteEl.select(); }
+  }, 100);
+}
+
+async function executeRejectBankChangeRequest(reqId, note) {
   showLoading();
   try {
-    const adminName = currentUser?.display_name || 'ผู้ดูแลระบบ';
-    const { error } = await sb.from('account_update_requests')
-      .update({
-        status: 'rejected',
-        rejection_note: note || 'ข้อมูลไม่ถูกต้อง',
-        reviewed_at: new Date().toISOString(),
-        reviewed_by_name: adminName
-      })
-      .eq('id', reqId);
+    const isDesktop = isDesktopApp();
+    const isOnline = Boolean(sb && !isAppOffline());
+    if (!isDesktop && !isOnline) {
+      throw new Error('ไม่สามารถปฏิเสธคำขอขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
+    }
 
-    if (error) {
+    const adminName = currentUser?.display_name || 'ผู้ดูแลระบบ';
+    const reviewedAt = new Date().toISOString();
+    let reqCloudOk = false;
+    let targetSupaId = null;
+
+    if (isDesktop) {
+      try {
+        const localRow = await window.desktopDB.query('SELECT id, supabase_id FROM account_update_requests WHERE supabase_id = ? OR id = ? LIMIT 1', [String(reqId), reqId]);
+        if (localRow && localRow[0] && localRow[0].supabase_id) targetSupaId = localRow[0].supabase_id;
+      } catch (e) {}
+    }
+    const cloudTargetId = targetSupaId || reqId;
+
+    if (isOnline) {
+      const { error } = await sb.from('account_update_requests')
+        .update({
+          status: 'rejected',
+          rejection_note: note || 'ข้อมูลไม่ถูกต้อง',
+          reviewed_at: reviewedAt,
+          reviewed_by_name: adminName
+        })
+        .eq('id', cloudTargetId);
+      if (!error) reqCloudOk = true;
+    }
+
+    if (isDesktop) {
+      try {
+        await window.desktopDB.run(
+          'UPDATE account_update_requests SET status = ?, rejection_note = ?, reviewed_at = ?, reviewed_by_name = ? WHERE supabase_id = ? OR id = ?',
+          ['rejected', note || 'ข้อมูลไม่ถูกต้อง', reviewedAt, adminName, String(cloudTargetId), reqId]
+        );
+        if (!reqCloudOk) {
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'account_update_requests',
+            action: 'UPDATE',
+            row_data: JSON.stringify({
+              supabase_id: targetSupaId || (isNaN(Number(reqId)) ? reqId : null),
+              status: 'rejected',
+              rejection_note: note || 'ข้อมูลไม่ถูกต้อง',
+              reviewed_at: reviewedAt,
+              reviewed_by_name: adminName
+            }),
+            local_id: reqId
+          });
+        }
+      } catch (e) {}
+    }
+
+    if (!reqCloudOk) {
       // Local storage fallback
       const localReqs = JSON.parse(localStorage.getItem('bank_reqs_cache_v1') || '[]');
       const item = localReqs.find(r => String(r.id) === String(reqId));
       if (item) {
         item.status = 'rejected';
         item.rejection_note = note || 'ข้อมูลไม่ถูกต้อง';
-        item.reviewed_at = new Date().toISOString();
+        item.reviewed_at = reviewedAt;
         item.reviewed_by_name = adminName;
         localStorage.setItem('bank_reqs_cache_v1', JSON.stringify(localReqs));
       }
@@ -765,10 +1009,15 @@ function initRealtimeSubscriptions() {
               if (!existing || existing.length === 0) {
                 const txDatePrefix = t.date ? String(t.date).slice(0, 19) : '';
                 const txTimeMs = t.date ? new Date(t.date).getTime() : NaN;
-                const localUnsynced = await window.desktopDB.query(
-                  'SELECT id, synced, supabase_id, date, final_weight FROM transactions WHERE (supabase_id IS NULL OR supabase_id = "") AND member_code = ? AND (round_id = ? OR round_id = ?)',
-                  [t.member_code, mappedRoundId, String(t.round_id || '')]
-                ) || [];
+                const localUnsynced = (mappedRoundId === null || mappedRoundId === undefined || mappedRoundId === '')
+                  ? (await window.desktopDB.query(
+                      'SELECT id, synced, supabase_id, date, final_weight FROM transactions WHERE (supabase_id IS NULL OR supabase_id = "") AND member_code = ? AND (round_id IS NULL OR round_id = "")',
+                      [t.member_code]
+                    ) || [])
+                  : (await window.desktopDB.query(
+                      'SELECT id, synced, supabase_id, date, final_weight FROM transactions WHERE (supabase_id IS NULL OR supabase_id = "") AND member_code = ? AND (round_id = ? OR round_id = ?)',
+                      [t.member_code, mappedRoundId, String(t.round_id || '')]
+                    ) || []);
 
                 let matchedLocal = null;
                 if (txDatePrefix && localUnsynced.length > 0) {
@@ -830,15 +1079,36 @@ function initRealtimeSubscriptions() {
               }
 
               if (!existing || existing.length === 0) {
+                const normTrips = typeof t.trips === 'string' ? t.trips : JSON.stringify(t.trips || []);
                 const localTx = {
-                  ...t,
-                  round_id: mappedRoundId,
+                  round_id: mappedRoundId || null,
+                  member_code: t.member_code || '',
+                  member_name: t.member_name || '',
+                  member_account_no: t.member_account_no || '',
+                  rubber_type: t.rubber_type || 'cup',
+                  gross_weight: t.gross_weight || 0,
+                  cart_weight: t.cart_weight || 0,
+                  net_weight: t.net_weight || 0,
+                  deduction_percent: t.deduction_percent || 0,
+                  final_weight: t.final_weight || t.net_weight || 0,
+                  auction_price: t.auction_price || 0,
+                  yard_fee: t.yard_fee !== undefined && t.yard_fee !== null ? t.yard_fee : 0.50,
+                  price_per_kg: t.price_per_kg || 0,
+                  total_price: t.total_price || 0,
+                  trip_count: t.trip_count || 1,
+                  trips: normTrips,
+                  trips_detail: typeof t.trips_detail === 'string' ? t.trips_detail : normTrips,
+                  truck_number: t.truck_number || '',
+                  trailer_type: t.trailer_type || 'head',
+                  sequence_no: t.sequence_no || 0,
+                  created_by_name: t.created_by_name || '',
+                  created_by_display_name: t.created_by_display_name || t.created_by_name || '',
+                  confirmed_by_display_name: t.confirmed_by_display_name || '',
+                  date: t.date || t.created_at || new Date().toISOString(),
+                  created_at: t.created_at || t.date || new Date().toISOString(),
                   supabase_id: String(t.id),
-                  synced: 1,
-                  trips: typeof t.trips === 'string' ? t.trips : JSON.stringify(t.trips || []),
-                  trips_detail: typeof t.trips_detail === 'string' ? t.trips_detail : JSON.stringify(t.trips_detail || [])
+                  synced: 1
                 };
-                delete localTx.id;
                 await window.desktopDB.insert('transactions', localTx);
               }
             } catch (e) {
@@ -948,6 +1218,31 @@ function initRealtimeSubscriptions() {
       { event: '*', schema: 'public', table: 'settings' },
       async (payload) => {
         console.log('Realtime settings change detected:', payload);
+        if (isDesktopApp() && payload && payload.new) {
+          try {
+            const pendingSet = await window.desktopDB.query("SELECT id FROM sync_queue WHERE table_name = 'settings' LIMIT 1");
+            if (!pendingSet || pendingSet.length === 0) {
+              const WHITELIST = [
+                'plantation_name', 'plantation_address', 'plantation_logo',
+                'auction_buyer', 'price_cup', 'price_overnight', 'price_sheet', 'price_latex',
+                'yard_fee', 'owner_fee', 'committee_fee', 'worker_fee', 'fund_fee',
+                'default_cart_weight', 'deduction_percent', 'dual_station_mode',
+                'show_payer_name', 'theme_mode'
+              ];
+              const upd = {};
+              for (const k of WHITELIST) {
+                if (Object.prototype.hasOwnProperty.call(payload.new, k) && payload.new[k] !== undefined) {
+                  upd[k] = payload.new[k];
+                }
+              }
+              if (Object.keys(upd).length > 0) {
+                await window.desktopDB.update('settings', upd, { id: 1 });
+              }
+            }
+          } catch (e) {
+            console.warn('Realtime settings SQLite write error:', e);
+          }
+        }
         await loadSettings();
         renderSettings();
         if (payload.eventType === 'UPDATE') {
@@ -981,31 +1276,43 @@ function initRealtimeSubscriptions() {
                   supabase_id: String(p.id)
                 });
               } else {
-                await window.desktopDB.run(
-                  'UPDATE store_products SET name = ?, unit = ?, cost_price = ?, price = ?, stock_quantity = ?, is_active = ?, supabase_id = ? WHERE id = ?',
-                  [p.name, p.unit || 'ชิ้น', p.cost_price || 0, p.price || 0, p.stock_quantity || 0, p.is_active ? 1 : 0, String(p.id), existing[0].id]
-                );
+                const qCheck = await window.desktopDB.query("SELECT id FROM sync_queue WHERE table_name = 'store_products' AND local_id = ? LIMIT 1", [existing[0].id]);
+                if (!qCheck || qCheck.length === 0) {
+                  await window.desktopDB.run(
+                    'UPDATE store_products SET name = ?, unit = ?, cost_price = ?, price = ?, stock_quantity = ?, is_active = ?, supabase_id = ? WHERE id = ?',
+                    [p.name, p.unit || 'ชิ้น', p.cost_price || 0, p.price || 0, p.stock_quantity || 0, p.is_active ? 1 : 0, String(p.id), existing[0].id]
+                  );
+                }
               }
             } catch (e) {
               console.warn('Realtime store_products SQLite insert error:', e);
             }
           }
-          if (typeof renderStoreProducts === 'function') await renderStoreProducts();
+          if (typeof renderStoreProducts === 'function') await renderStoreProducts(true);
           if (typeof renderPosProducts === 'function') renderPosProducts();
           showToast(`มีสินค้าใหม่เพิ่มจากเครื่องอื่น: ${p.name}!`, 'info');
         } else if (payload.eventType === 'UPDATE' && p) {
           if (isDesktopApp()) {
             try {
               const pNameTrim = (p.name || '').trim().toLowerCase();
-              await window.desktopDB.run(
-                'UPDATE store_products SET name = ?, unit = ?, cost_price = ?, price = ?, stock_quantity = ?, is_active = ?, supabase_id = ? WHERE supabase_id = ? OR TRIM(LOWER(name)) = ?',
-                [p.name, p.unit || 'ชิ้น', p.cost_price || 0, p.price || 0, p.stock_quantity || 0, p.is_active ? 1 : 0, String(p.id), String(p.id), pNameTrim]
+              const targetRows = await window.desktopDB.query(
+                'SELECT id FROM store_products WHERE supabase_id = ? OR TRIM(LOWER(name)) = ? LIMIT 1',
+                [String(p.id), pNameTrim]
               );
+              if (targetRows && targetRows.length > 0) {
+                const qCheck = await window.desktopDB.query("SELECT id FROM sync_queue WHERE table_name = 'store_products' AND local_id = ? LIMIT 1", [targetRows[0].id]);
+                if (!qCheck || qCheck.length === 0) {
+                  await window.desktopDB.run(
+                    'UPDATE store_products SET name = ?, unit = ?, cost_price = ?, price = ?, stock_quantity = ?, is_active = ?, supabase_id = ? WHERE id = ?',
+                    [p.name, p.unit || 'ชิ้น', p.cost_price || 0, p.price || 0, p.stock_quantity || 0, p.is_active ? 1 : 0, String(p.id), targetRows[0].id]
+                  );
+                }
+              }
             } catch (e) {
               console.warn('Realtime store_products SQLite update error:', e);
             }
           }
-          if (typeof renderStoreProducts === 'function') await renderStoreProducts();
+          if (typeof renderStoreProducts === 'function') await renderStoreProducts(true);
           if (typeof renderPosProducts === 'function') renderPosProducts();
         } else if (payload.eventType === 'DELETE') {
           const oldP = payload.old;
@@ -1014,8 +1321,47 @@ function initRealtimeSubscriptions() {
               await window.desktopDB.run('DELETE FROM store_products WHERE supabase_id = ?', [String(oldP.id)]);
             } catch (e) {}
           }
-          if (typeof renderStoreProducts === 'function') await renderStoreProducts();
+          if (typeof renderStoreProducts === 'function') await renderStoreProducts(true);
           if (typeof renderPosProducts === 'function') renderPosProducts();
+        }
+      }
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'account_update_requests' },
+      async (payload) => {
+        console.log('Realtime account_update_requests change detected:', payload);
+        if (isDesktopApp() && payload && payload.new && payload.new.id) {
+          try {
+            const req = payload.new;
+            const ex = await window.desktopDB.query('SELECT id FROM account_update_requests WHERE supabase_id = ? LIMIT 1', [String(req.id)]);
+            const rowObj = {
+              member_code: req.member_code || '',
+              member_name: req.member_name || '',
+              bank_name: req.bank_name || '',
+              old_account_no: req.old_account_no || '',
+              new_account_no: req.new_account_no || '',
+              status: req.status || 'pending',
+              rejection_note: req.rejection_note || '',
+              reviewed_at: req.reviewed_at || '',
+              reviewed_by_name: req.reviewed_by_name || '',
+              created_at: req.created_at || new Date().toISOString(),
+              supabase_id: String(req.id)
+            };
+            if (ex && ex.length > 0) {
+              await window.desktopDB.update('account_update_requests', rowObj, { id: ex[0].id });
+            } else {
+              await window.desktopDB.insert('account_update_requests', rowObj);
+            }
+          } catch (e) {}
+        }
+        await fetchAdminPendingBankRequestsCount();
+        const bankModal = document.getElementById('admin-bank-requests-modal');
+        if (bankModal && bankModal.classList.contains('show')) {
+          await renderAdminBankRequests();
+        }
+        if (window.currentMemberUser) {
+          await fetchMemberBankRequestStatus();
         }
       }
     )
@@ -1097,7 +1443,11 @@ function handleNetworkOffline() {
 
 async function handleNetworkReconnect() {
   showToast('เชื่อมต่ออินเทอร์เน็ตอีกครั้ง กำลังซิงค์ข้อมูลล่าสุด...', 'info');
-  if (currentSection === 'dashboard') await renderDashboard(false);
+  if (isDesktopApp() && typeof syncOfflineData === 'function') {
+    await syncOfflineData();
+  } else if (currentSection === 'dashboard') {
+    await renderDashboard(false);
+  }
 
   if (realtimeChannel) {
     try { sb.removeChannel(realtimeChannel); } catch (e) { /* ignore */ }
@@ -1350,6 +1700,11 @@ function navigateTo(section) {
   if (section === 'users' && currentUser?.role !== 'admin') {
     showToast('เฉพาะแอดมินเท่านั้นที่สามารถเข้าถึงหน้านี้ได้', 'error');
     return;
+  }
+
+  // ล้างสถานะการแก้ไขบิลค้างไว้เมื่อเปลี่ยนไปหน้าอื่น
+  if (currentSection === 'purchase' && section !== 'purchase' && typeof window.resetPurchaseStateOnLeave === 'function') {
+    window.resetPurchaseStateOnLeave();
   }
 
   currentSection = section;
@@ -1870,40 +2225,54 @@ async function saveSettings() {
 
 // ========== KEYBOARD SHORTCUTS ==========
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && document.getElementById('login-page').style.display !== 'none') {
-    handleLogin();
+  const loginPage = document.getElementById('login-page');
+  if (e.key === 'Enter' && loginPage && loginPage.style.display !== 'none') {
+    if (e.target && e.target.tagName === 'BUTTON') return;
+    const memberForm = document.getElementById('member-login-form');
+    if (memberForm && memberForm.style.display !== 'none') {
+      e.preventDefault();
+      if (typeof handleMemberLogin === 'function') handleMemberLogin();
+    } else {
+      e.preventDefault();
+      if (typeof handleLogin === 'function') handleLogin();
+    }
+    return;
   }
   if (e.key === 'Escape') {
     // FIX M2: Close only the topmost active modal in priority order
-    const confirmModal = document.getElementById('confirm-modal');
-    if (confirmModal && confirmModal.classList.contains('show')) { closeConfirmModal(); return; }
-
-    const addTruckModal = document.getElementById('add-truck-modal');
-    if (addTruckModal && addTruckModal.classList.contains('show')) { closeAddTruckModal(); return; }
-
-    const weightModal = document.getElementById('weight-warning-modal');
-    if (weightModal && weightModal.classList.contains('show')) { weightModal.classList.remove('show'); return; }
-
-    const receiptModal = document.getElementById('receipt-modal');
-    if (receiptModal && receiptModal.classList.contains('show')) { closeReceiptModal(); return; }
-
-    const roundReportModal = document.getElementById('round-report-modal');
-    if (roundReportModal && roundReportModal.classList.contains('show')) { closeRoundReportModal(); return; }
-
-    const truckMembersModal = document.getElementById('truck-members-modal');
-    if (truckMembersModal && truckMembersModal.classList.contains('show')) { truckMembersModal.classList.remove('show'); return; }
-
-    const memberSalesModal = document.getElementById('member-sales-modal');
-    if (memberSalesModal && memberSalesModal.classList.contains('show')) { closeMemberSalesModal(); return; }
-
-    const startRoundModal = document.getElementById('start-round-modal');
-    if (startRoundModal && startRoundModal.classList.contains('show')) { closeStartRoundModal(); return; }
-
-    const memberModal = document.getElementById('member-modal');
-    if (memberModal && memberModal.classList.contains('show')) { closeMemberModal(); return; }
-
-    const userModal = document.getElementById('user-modal');
-    if (userModal && userModal.classList.contains('show')) { closeUserModal(); return; }
+    const modalClosers = [
+      ['confirm-modal', () => closeConfirmModal()],
+      ['add-truck-modal', () => closeAddTruckModal()],
+      ['weight-warning-modal', (el) => el.classList.remove('show')],
+      ['quick-assign-truck-modal', () => typeof closeQuickAssignTruckModal === 'function' ? closeQuickAssignTruckModal() : null],
+      ['edit-truck-delivery-modal', () => typeof closeEditTruckDeliveryModal === 'function' ? closeEditTruckDeliveryModal() : null],
+      ['truck-detail-modal', () => typeof closeTruckDetailModal === 'function' ? closeTruckDetailModal() : null],
+      ['receipt-modal', () => closeReceiptModal()],
+      ['store-receipt-modal', () => typeof closeStoreReceiptModal === 'function' ? closeStoreReceiptModal() : null],
+      ['market-delivery-modal', () => typeof closeMarketDeliveryModal === 'function' ? closeMarketDeliveryModal() : null],
+      ['member-weight-sheet-modal', () => typeof closeMemberWeightSheetModal === 'function' ? closeMemberWeightSheetModal() : null],
+      ['round-report-modal', () => closeRoundReportModal()],
+      ['truck-members-modal', (el) => el.classList.remove('show')],
+      ['member-sales-modal', () => closeMemberSalesModal()],
+      ['start-round-modal', () => closeStartRoundModal()],
+      ['member-modal', () => closeMemberModal()],
+      ['user-modal', () => closeUserModal()],
+      ['product-modal', () => typeof closeProductModal === 'function' ? closeProductModal() : null],
+      ['mp-edit-phone-modal', () => closeMemberEditPhoneModal()],
+      ['mp-request-bank-modal', () => closeMemberRequestBankModal()],
+      ['mp-change-password-modal', () => typeof closeMemberChangePasswordModal === 'function' ? closeMemberChangePasswordModal() : null],
+      ['admin-bank-requests-modal', () => closeAdminBankRequestsModal()],
+      ['admin-reset-member-pwd-modal', () => typeof closeAdminResetMemberPasswordModal === 'function' ? closeAdminResetMemberPasswordModal() : null],
+      ['create-season-modal', () => closeCreateSeasonModal()],
+      ['season-summary-modal', () => closeSeasonSummaryModal()]
+    ];
+    for (const [id, fn] of modalClosers) {
+      const el = document.getElementById(id);
+      if (el && el.classList.contains('show')) {
+        if (fn(el) === null) el.classList.remove('show');
+        return;
+      }
+    }
   }
 });
 
@@ -2067,6 +2436,7 @@ const SEED_MEMBERS = [
   { code: '159', name: 'นาง เต็ม ภูสิตตา' },
   { code: '160', name: 'ประทุมทิพ บุญผาง' }
 ];
+window.SEED_MEMBERS = SEED_MEMBERS;
 
 async function seedInitialMembers() {
   try {
@@ -2213,11 +2583,14 @@ if (typeof window !== 'undefined' && window.desktopDB) {
           updateSyncProgressModal(data.progress, data.total, data.detail || data.message, data.type);
         }
       } else if (data.type === 'upload_complete') {
-        if (window.isManualSync) {
+        if (!window.isManualSync) {
+          window.isSyncingData = false;
+        } else {
+          const itemEl = document.getElementById('sync-modal-current-item');
           if (data.failedCount && data.failedCount > 0) {
-            finishSyncProgressModal(data.successCount, data.total, true, `ส่งสำเร็จ ${data.successCount} รายการ ติดขัด ${data.failedCount} รายการ`);
+            if (itemEl) itemEl.innerText = `ส่งสำเร็จ ${data.successCount} รายการ ติดขัด ${data.failedCount} รายการ`;
           } else {
-            finishSyncProgressModal(data.successCount, data.total, false);
+            if (itemEl) itemEl.innerText = `อัปโหลดเสร็จสิ้น (${data.successCount || 0} รายการ) กำลังดาวน์โหลดข้อมูลล่าสุดจากคลาวด์...`;
           }
         }
       } else if (data.type === 'download_start') {
@@ -2226,7 +2599,9 @@ if (typeof window !== 'undefined' && window.desktopDB) {
           if (itemEl) itemEl.innerText = data.message || 'กำลังอัปเดตข้อมูลล่าสุดจากคลาวด์...';
         }
       } else if (data.type === 'download_complete') {
-        if (window.isManualSync) {
+        if (!window.isManualSync) {
+          window.isSyncingData = false;
+        } else {
           const itemEl = document.getElementById('sync-modal-current-item');
           if (itemEl) itemEl.innerText = data.message || 'อัปเดตข้อมูลจากคลาวด์เรียบร้อยแล้ว';
         }
@@ -2242,7 +2617,7 @@ async function initAutoUpdater() {
   if (typeof window.desktopUpdater === 'undefined') {
     const verEl = document.getElementById('app-current-version-text');
     if (verEl) {
-      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.22 (เว็บแอพ)';
+      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.24 (เว็บแอพ)';
     }
     return;
   }
@@ -2256,6 +2631,9 @@ async function initAutoUpdater() {
   } catch (e) {
     console.warn('Error fetching app version:', e);
   }
+
+  if (window._desktopUpdaterStatusBound) return;
+  window._desktopUpdaterStatusBound = true;
 
   window.desktopUpdater.onStatus((data) => {
     console.log('[Updater UI Status]', data);
@@ -2361,8 +2739,16 @@ async function init() {
         }
       }
 
-      // Sync members from Supabase into SQLite on init
-      if (sb && !isAppOffline()) {
+      // Only pull Cloud overwrites during init() when sync_queue is completely empty (otherwise defer to safe syncAll()!)
+      let initPendingQueue = 0;
+      try {
+        if (typeof window.desktopDB.syncStatus === 'function') {
+          initPendingQueue = await window.desktopDB.syncStatus();
+        }
+      } catch (e) {}
+
+      // Sync members from Supabase into SQLite on init (only when queue is empty)
+      if (sb && !isAppOffline() && initPendingQueue === 0) {
         try {
           const { data: cloudMembers } = await sb.from('members').select('*').order('code');
           if (cloudMembers && cloudMembers.length > 0) {
@@ -2396,8 +2782,8 @@ async function init() {
         }
       }
 
-      // Sync app_users from Supabase into SQLite so all staff can log in offline
-      if (sb && !isAppOffline()) {
+      // Sync app_users from Supabase into SQLite so all staff can log in offline (only when queue is empty)
+      if (sb && !isAppOffline() && initPendingQueue === 0) {
         try {
           const { data: cloudUsers } = await sb.from('app_users').select('*');
           if (cloudUsers && cloudUsers.length > 0) {
@@ -2426,8 +2812,8 @@ async function init() {
         }
       }
 
-      // Sync purchase_rounds from Supabase on init
-      if (sb && !isAppOffline()) {
+      // Sync purchase_rounds from Supabase on init (only when queue is empty)
+      if (sb && !isAppOffline() && initPendingQueue === 0) {
         try {
           const { data: cloudRounds } = await sb.from('purchase_rounds').select('*');
           if (cloudRounds) {
@@ -2561,6 +2947,7 @@ async function init() {
     hideLoading();
   } else if (checkMemberAuth()) {
     showLoading();
+    try { await loadSettings(); } catch (e) { /* ignore */ }
     await showMemberPortalApp();
     hideLoading();
   } else {
@@ -2605,22 +2992,54 @@ async function loadActiveSeason() {
     let activeSeason = null;
 
     if (isDesktopApp()) {
-      // 1. ดึงจากฐานข้อมูล SQLite (Desktop)
-      const list = await window.desktopDB.query(
-        'SELECT * FROM seasons WHERE is_active = 1 ORDER BY id DESC LIMIT 1'
-      );
-      if (list && list.length > 0) {
-        activeSeason = list[0];
-      }
-
-      // ซิงค์กับ Cloud Supabase ถ้าเชื่อมต่อเน็ตอยู่
+      // 1. ซิงค์กับ Cloud Supabase เข้า SQLite ก่อน (เฉพาะเมื่อไม่มีคิว seasons ค้างส่ง) เพื่อคง local integer ID + supabase_id ไว้เสมอ
       if (sb && !isAppOffline()) {
         try {
-          const { data } = await sb.from('seasons').select('*').eq('is_active', true).order('id', { ascending: false }).limit(1);
-          if (data && data.length > 0) {
-            activeSeason = data[0];
+          const pendingSeasons = await window.desktopDB.query("SELECT id FROM sync_queue WHERE table_name = 'seasons' LIMIT 1");
+          if (!pendingSeasons || pendingSeasons.length === 0) {
+            const { data: cloudSeasons, error: csErr } = await sb.from('seasons').select('*').order('id', { ascending: true });
+            if (!csErr && Array.isArray(cloudSeasons) && cloudSeasons.length > 0) {
+              for (const cs of cloudSeasons) {
+                const ex = await window.desktopDB.query(
+                  'SELECT id FROM seasons WHERE supabase_id = ? OR name = ? LIMIT 1',
+                  [String(cs.id), cs.name || '']
+                );
+                const isAct = (cs.is_active === true || cs.is_active === 1) ? 1 : 0;
+                if (ex && ex.length > 0) {
+                  await window.desktopDB.update('seasons', {
+                    name: cs.name || 'ฤดูกาล 2569',
+                    is_active: isAct,
+                    supabase_id: String(cs.id),
+                    synced: 1
+                  }, { id: ex[0].id });
+                } else {
+                  await window.desktopDB.insert('seasons', {
+                    name: cs.name || 'ฤดูกาล 2569',
+                    is_active: isAct,
+                    created_at: cs.created_at || new Date().toISOString(),
+                    supabase_id: String(cs.id),
+                    synced: 1
+                  });
+                }
+              }
+            }
           }
         } catch (e) { /* fallback ใช้ข้อมูล local */ }
+      }
+
+      // 2. อ่านแถวจาก SQLite เสมอ เพื่อให้ currentActiveSeason.id เป็น Local ID และมี supabase_id ครบ
+      const activeList = await window.desktopDB.query(
+        'SELECT * FROM seasons WHERE is_active = 1 ORDER BY id DESC LIMIT 1'
+      );
+      if (activeList && activeList.length > 0) {
+        activeSeason = activeList[0];
+      } else {
+        const closedList = await window.desktopDB.query(
+          'SELECT * FROM seasons ORDER BY id DESC LIMIT 1'
+        );
+        if (closedList && closedList.length > 0) {
+          activeSeason = closedList[0]; // คงสถานะปิดฤดูกาลจริง (is_active = 0)
+        }
       }
     } else if (sb && !isAppOffline()) {
       // 2. ดึงจาก Supabase (Web App)
@@ -2632,11 +3051,16 @@ async function loadActiveSeason() {
           .limit(1);
         if (!error && data && data.length > 0) {
           activeSeason = data[0];
+        } else if (!error) {
+          const { data: lastClosed } = await sb.from('seasons').select('*').order('id', { ascending: false }).limit(1);
+          if (lastClosed && lastClosed.length > 0) {
+            activeSeason = lastClosed[0];
+          }
         }
       } catch (e) { /* table might not exist yet */ }
     }
 
-    // Default fallback to 'ฤดูกาล 2569' if no season found yet
+    // Default fallback to 'ฤดูกาล 2569' เฉพาะกรณีฐานข้อมูลยังไม่มีฤดูกาลเลย
     if (!activeSeason) {
       activeSeason = {
         id: 1,
@@ -2667,16 +3091,22 @@ function renderActiveSeasonUI() {
   const badgeEl = document.getElementById('active-season-badge');
   if (!badgeEl) return;
 
-  if (currentActiveSeason && currentActiveSeason.name) {
+  const isSeasonOpen = Boolean(currentActiveSeason && (currentActiveSeason.is_active === 1 || currentActiveSeason.is_active === true));
+  if (currentActiveSeason && currentActiveSeason.name && isSeasonOpen) {
     badgeEl.textContent = currentActiveSeason.name;
     badgeEl.className = 'badge badge-green';
     badgeEl.style.background = '';
     badgeEl.style.color = '';
+  } else if (currentActiveSeason && currentActiveSeason.name) {
+    badgeEl.textContent = `${currentActiveSeason.name} (ปิดฤดูกาลแล้ว)`;
+    badgeEl.className = 'badge badge-gray';
+    badgeEl.style.background = '';
+    badgeEl.style.color = '';
   } else {
     badgeEl.textContent = 'ยังไม่ได้เปิดฤดูกาล';
-    badgeEl.className = 'badge';
-    badgeEl.style.background = 'rgba(255, 255, 255, 0.1)';
-    badgeEl.style.color = 'var(--text-muted)';
+    badgeEl.className = 'badge badge-gray';
+    badgeEl.style.background = '';
+    badgeEl.style.color = '';
   }
 }
 
@@ -2726,8 +3156,9 @@ async function saveNewSeason() {
 
     // 1. กรณีเป็น Desktop SQLite
     if (isDesktopApp()) {
-      // 1.1 ปิดฤดูกาลเดิม
-      await window.desktopDB.run('UPDATE seasons SET is_active = 0 WHERE is_active = 1');
+      // 1.1 เก็บรายการฤดูกาลเดิมที่ยังเปิดอยู่ เพื่อคิวปิดบน Cloud หากออฟไลน์
+      const prevActiveSeasons = await window.desktopDB.query('SELECT id, name, supabase_id FROM seasons WHERE is_active = 1') || [];
+      await window.desktopDB.run('UPDATE seasons SET is_active = 0, closed_at = ? WHERE is_active = 1', [nowIso]);
       
       // 1.2 เพิ่มฤดูกาลใหม่
       const newSeason = await window.desktopDB.insert('seasons', {
@@ -2736,22 +3167,45 @@ async function saveNewSeason() {
         created_at: nowIso
       });
 
-      // 1.3 ซิงค์ขึ้น Supabase ถ้าออนไลน์
+      // 1.3 ซิงค์ขึ้น Supabase ถ้าออนไลน์ (หรือเข้าคิวทั้งการปิดฤดูกาลเดิม + สร้างฤดูกาลใหม่หากออฟไลน์)
+      let cloudClosedPrev = false;
+      let cloudSynced = false;
       if (sb && !isAppOffline()) {
         try {
-          await sb.from('seasons').update({ is_active: false }).eq('is_active', true);
-          const { data } = await sb.from('seasons').insert({
+          const { error: closePrevErr } = await sb.from('seasons').update({ is_active: false }).eq('is_active', true);
+          if (!closePrevErr) cloudClosedPrev = true;
+          const { data, error: cErr } = await sb.from('seasons').insert({
             name: seasonName,
             is_active: true,
             created_at: nowIso
           }).select().single();
 
-          if (data && newSeason && newSeason.id) {
-            await window.desktopDB.update('seasons', { supabase_id: String(data.id) }, { id: newSeason.id });
+          if (!cErr && data && newSeason && newSeason.id) {
+            await window.desktopDB.update('seasons', { supabase_id: String(data.id), synced: 1 }, { id: newSeason.id });
+            newSeason.supabase_id = String(data.id);
+            cloudSynced = true;
           }
         } catch (syncErr) {
           console.warn('Sync new season to cloud failed:', syncErr);
         }
+      }
+      if (!cloudClosedPrev) {
+        for (const oldS of prevActiveSeasons) {
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'seasons',
+            action: 'UPDATE',
+            row_data: JSON.stringify({ supabase_id: oldS.supabase_id || null, name: oldS.name, is_active: false }),
+            local_id: oldS.id
+          });
+        }
+      }
+      if (!cloudSynced && newSeason && newSeason.id) {
+        await window.desktopDB.insert('sync_queue', {
+          table_name: 'seasons',
+          action: 'INSERT',
+          row_data: JSON.stringify({ name: seasonName, is_active: true, created_at: nowIso }),
+          local_id: newSeason.id
+        });
       }
       currentActiveSeason = newSeason || { name: seasonName, is_active: 1 };
     } 
@@ -2769,6 +3223,8 @@ async function saveNewSeason() {
 
       if (error) throw error;
       currentActiveSeason = data;
+    } else {
+      throw new Error('ไม่สามารถเปิดฤดูกาลใหม่ขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
 
     renderActiveSeasonUI();
@@ -2823,13 +3279,21 @@ async function loadAndRenderSeasonSummary() {
     let transactions = [];
 
     const activeSeasonId = currentActiveSeason ? currentActiveSeason.id : 1;
+    const activeSeasonSupabaseId = currentActiveSeason && currentActiveSeason.supabase_id ? currentActiveSeason.supabase_id : null;
 
     if (isDesktopApp()) {
-      // 1. ดึง rounds ในฤดูกาลนี้ (รวม historical rounds)
-      rounds = await window.desktopDB.query(
-        'SELECT id, supabase_id, title FROM purchase_rounds WHERE season_id = ? OR season_id IS NULL',
-        [activeSeasonId]
-      ) || [];
+      // 1. ดึงเฉพาะ rounds ของฤดูกาลนี้ (ไม่ดึง season_id IS NULL จากฤดูกาลอื่นมาปน)
+      if (activeSeasonSupabaseId) {
+        rounds = await window.desktopDB.query(
+          'SELECT id, supabase_id, title FROM purchase_rounds WHERE season_id = ? OR season_id = ?',
+          [activeSeasonId, activeSeasonSupabaseId]
+        ) || [];
+      } else {
+        rounds = await window.desktopDB.query(
+          'SELECT id, supabase_id, title FROM purchase_rounds WHERE season_id = ?',
+          [activeSeasonId]
+        ) || [];
+      }
 
       // รวบรวม ID ทั้งหมดของรอบในฤดูกาล (ทั้ง int และ UUID)
       const roundIds = [];
@@ -2848,17 +3312,16 @@ async function loadAndRenderSeasonSummary() {
     } else if (sb && !isAppOffline()) {
       // Web App Supabase
       try {
-        let rData = null;
-        try {
-          const res = await sb.from('purchase_rounds').select('id, title').eq('season_id', activeSeasonId);
-          if (!res.error) rData = res.data;
-        } catch (e) {}
-
-        if (!rData) {
+        let rData = [];
+        const res = await sb.from('purchase_rounds').select('id, title').eq('season_id', activeSeasonId);
+        if (!res.error) {
+          rData = res.data || [];
+        } else if (res.error.message && res.error.message.includes('season_id')) {
+          // ตาราง purchase_rounds บน Cloud ยังไม่มีคอลัมน์ season_id
           const { data } = await sb.from('purchase_rounds').select('id, title');
-          rData = data;
+          rData = data || [];
         }
-        rounds = rData || [];
+        rounds = rData;
         const roundIds = rounds.map(r => r.id);
         if (roundIds.length > 0) {
           const { data: tData } = await fetchAllSupabaseRows(() =>
@@ -2866,11 +3329,8 @@ async function loadAndRenderSeasonSummary() {
           );
           transactions = tData || [];
         } else {
-          // Fallback: load all transactions if rounds haven't set season_id on cloud yet
-          const { data: tData } = await fetchAllSupabaseRows(() =>
-            sb.from('transactions').select('*').order('date', { ascending: true })
-          );
-          transactions = tData || [];
+          // ฤดูกาลใหม่ที่ยังไม่มีรอบรับซื้อ ต้องแสดง 0 รอบ / 0 บิล (ไม่ดึงทั้งฐานข้อมูลมาปน)
+          transactions = [];
         }
       } catch (e) {
         console.warn('Supabase season summary query failed:', e);
@@ -2922,7 +3382,7 @@ async function loadAndRenderSeasonSummary() {
     if (wEl) wEl.innerHTML = `${formatNumber(totalWeight)} <span style="font-size:0.85rem; font-weight:normal; color:var(--text-muted);">กก.</span>`;
     if (aEl) aEl.innerHTML = `${formatNumber(totalAmount)} <span style="font-size:0.85rem; font-weight:normal; color:var(--text-muted);">บาท</span>`;
     if (fEl) fEl.innerHTML = `${formatNumber(totalYardFee)} <span style="font-size:0.85rem; font-weight:normal; color:var(--text-muted);">บาท</span>`;
-    if (rEl) rEl.innerHTML = `${rounds.length || 7} รอบ <span style="font-size:0.85rem; font-weight:normal; color:var(--text-muted);">(${transactions.length} บิล)</span>`;
+    if (rEl) rEl.innerHTML = `${rounds.length} รอบ <span style="font-size:0.85rem; font-weight:normal; color:var(--text-muted);">(${transactions.length} บิล)</span>`;
 
     // เรียงลำดับสมาชิกตามรหัส
     cachedSeasonSummaryMembers = Object.values(memberMap).sort((a, b) => {
@@ -2959,7 +3419,7 @@ function renderSeasonMemberSummaryTable(membersList) {
     return `
       <tr>
         <td style="text-align: center; color: var(--text-muted);">${idx + 1}</td>
-        <td style="text-align: center;"><span class="badge" style="background:rgba(255,255,255,0.08);">${formattedCode}</span></td>
+        <td style="text-align: center;"><span class="badge badge-gray">${escapeHTML(formattedCode)}</span></td>
         <td style="font-weight: 600;">${m.name}</td>
         <td style="text-align: center;">${m.trips} เที่ยว</td>
         <td style="text-align: right; font-weight: 600;">${formatNumber(m.weight)} กก.</td>
@@ -3032,12 +3492,13 @@ function printSeasonSummary() {
     return;
   }
 
-  const seasonName = currentActiveSeason ? currentActiveSeason.name : 'ฤดูกาล 2569';
-  const plantName = cachedSettings?.plantation_name || 'กลุ่มเกษตรกรชาวสวนยาง กยท.ท่าสะแก';
-  const wText = document.getElementById('season-summary-weight')?.innerText || '0.00 กก.';
-  const aText = document.getElementById('season-summary-amount')?.innerText || '0.00 บาท';
-  const fText = document.getElementById('season-summary-fee')?.innerText || '0.00 บาท';
-  const rText = document.getElementById('season-summary-rounds')?.innerText || '0 รอบ';
+  const seasonName = escapeHTML(currentActiveSeason ? currentActiveSeason.name : 'ฤดูกาล 2569');
+  const plantName = escapeHTML(cachedSettings?.plantation_name || 'กลุ่มเกษตรกรชาวสวนยาง กยท.ท่าสะแก');
+  const yardFeeRate = (cachedSettings && cachedSettings.yard_fee !== undefined && cachedSettings.yard_fee !== null && !isNaN(Number(cachedSettings.yard_fee))) ? Number(cachedSettings.yard_fee) : 0.50;
+  const wText = escapeHTML(document.getElementById('season-summary-weight')?.innerText || '0.00 กก.');
+  const aText = escapeHTML(document.getElementById('season-summary-amount')?.innerText || '0.00 บาท');
+  const fText = escapeHTML(document.getElementById('season-summary-fee')?.innerText || '0.00 บาท');
+  const rText = escapeHTML(document.getElementById('season-summary-rounds')?.innerText || '0 รอบ');
 
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
@@ -3048,8 +3509,8 @@ function printSeasonSummary() {
   let tableRows = cachedSeasonSummaryMembers.map((m, idx) => `
     <tr>
       <td style="border:1px solid #333; padding:6px; text-align:center;">${idx + 1}</td>
-      <td style="border:1px solid #333; padding:6px; text-align:center;">${m.code}</td>
-      <td style="border:1px solid #333; padding:6px;">${m.name}</td>
+      <td style="border:1px solid #333; padding:6px; text-align:center;">${escapeHTML(m.code)}</td>
+      <td style="border:1px solid #333; padding:6px;">${escapeHTML(m.name)}</td>
       <td style="border:1px solid #333; padding:6px; text-align:center;">${m.trips}</td>
       <td style="border:1px solid #333; padding:6px; text-align:right;">${formatNumber(m.weight)}</td>
       <td style="border:1px solid #333; padding:6px; text-align:right;">${formatNumber(m.amount)}</td>
@@ -3067,6 +3528,7 @@ function printSeasonSummary() {
         .stats-box { display: flex; justify-content: space-around; border: 1px solid #000; padding: 10px; margin: 15px 0; }
         table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
         th { background: #f0f0f0; border: 1px solid #333; padding: 6px; }
+        .lucide { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.85; fill: none; display: inline-block; vertical-align: -2px; }
         @media print { button { display: none; } }
       </style>
     </head>
@@ -3077,7 +3539,7 @@ function printSeasonSummary() {
       <div class="stats-box">
         <div><strong>น้ำหนักยางรวม:</strong> ${wText}</div>
         <div><strong>ยอดเงินจ่ายสมาชิก:</strong> ${aText}</div>
-        <div><strong>เงินกองทุนลาน (0.50฿):</strong> ${fText}</div>
+        <div><strong>เงินกองทุนลาน (${yardFeeRate.toFixed(2)}฿):</strong> ${fText}</div>
         <div><strong>จำนวนรอบ/บิล:</strong> ${rText}</div>
       </div>
       <table>
@@ -3119,11 +3581,27 @@ async function confirmCloseSeason() {
     const nowIso = new Date().toISOString();
 
     if (isDesktopApp()) {
-      await window.desktopDB.run('UPDATE seasons SET is_active = 0 WHERE id = ?', [activeId]);
+      await window.desktopDB.run('UPDATE seasons SET is_active = 0, closed_at = ? WHERE id = ?', [nowIso, activeId]);
+      const cloudSeasonId = currentActiveSeason?.supabase_id || null;
+      let cloudClosed = false;
       if (sb && !isAppOffline()) {
         try {
-          await sb.from('seasons').update({ is_active: false }).eq('id', activeId);
+          if (cloudSeasonId) {
+            const { error: cErr } = await sb.from('seasons').update({ is_active: false }).eq('id', cloudSeasonId);
+            if (!cErr) cloudClosed = true;
+          } else {
+            const { error: cErr } = await sb.from('seasons').update({ is_active: false }).eq('name', seasonName).eq('is_active', true);
+            if (!cErr) cloudClosed = true;
+          }
         } catch (e) {}
+      }
+      if (!cloudClosed) {
+        await window.desktopDB.insert('sync_queue', {
+          table_name: 'seasons',
+          action: 'UPDATE',
+          row_data: JSON.stringify({ id: cloudSeasonId || activeId, name: seasonName, is_active: false }),
+          local_id: activeId
+        });
       }
     } else if (sb && !isAppOffline()) {
       await sb.from('seasons').update({ is_active: false }).eq('id', activeId);
