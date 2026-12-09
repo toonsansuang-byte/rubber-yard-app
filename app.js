@@ -275,11 +275,13 @@ function renderMemberPortalTable() {
 
   const tbody = document.getElementById('mp-history-table-body');
   const emptyState = document.getElementById('mp-history-empty');
+  const mpCardsEl = document.getElementById('mp-mobile-cards');
 
   if (!tbody) return;
 
   if (filtered.length === 0) {
     tbody.innerHTML = '';
+    if (mpCardsEl) mpCardsEl.innerHTML = '';
     if (emptyState) {
       emptyState.style.display = 'block';
       const emptyMsg = emptyState.querySelector('p');
@@ -318,8 +320,47 @@ function renderMemberPortalTable() {
       </tr>
       `;
     }).join('');
+
+    // Clean Ledger Mobile Bill Cards for Member Portal (shown on <= 768px only)
+    if (mpCardsEl) {
+      mpCardsEl.innerHTML = filtered.map(t => {
+        const roundTitle = t.round_title || 'นอกรอบ';
+        const safeId = String(t.id || '').replace(/'/g, "\\'");
+        const wtStr = formatNumber(t.final_weight || t.net_weight);
+        const rateStr = formatNumber(t.price_per_kg);
+        const totalStr = formatNumber(t.total_price);
+        return `
+          <article class="m-ledger-card m-mp-card" onclick="showReceiptFromMemberPortal('${safeId}')">
+            <div class="m-card-top">
+              <span class="badge ${t.round_title ? 'badge-green' : 'badge-gray'}">${escapeHTML(roundTitle)}</span>
+              <span class="m-card-date">${formatDateTime(t.date)}</span>
+            </div>
+            <div class="m-card-numbers">
+              <div>
+                <div class="m-num-val">${wtStr} <span class="m-num-unit">กก.</span></div>
+                <div class="m-num-sub">${getRubberTypeBadge(t.rubber_type)} · ${t.trip_count || 1} เที่ยว · ${rateStr} ฿/กก.</div>
+              </div>
+              <div class="m-num-right">
+                <div class="m-num-price">${totalStr} <span class="m-num-unit">฿</span></div>
+                <div class="m-mp-receipt-link">ดูใบเสร็จ &rarr;</div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
   }
 }
+
+function scrollToMemberHistory() {
+  const target = document.getElementById('mp-mobile-cards') || document.getElementById('mp-history-table-body');
+  if (target) {
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+window.scrollToMemberHistory = scrollToMemberHistory;
 
 function showReceiptFromMemberPortal(txId) {
   const tx = currentMemberPortalTxList.find(t => String(t.id) === String(txId));
@@ -1759,8 +1800,28 @@ function navigateTo(section) {
   const link = document.getElementById(`nav-${section}`);
   if (link) link.classList.add('active');
 
+  // Sync Clean Ledger Mobile Top Title & Bottom Tab Bar
+  const mobileTitleMap = {
+    'dashboard': 'แดชบอร์ด',
+    'purchase': 'รับซื้อยาง',
+    'rounds': 'รอบส่งมอบยาง',
+    'truck-weights': 'น้ำหนักรถพ่วง',
+    'history': 'ประวัติธุรกรรม',
+    'members': 'สมาชิกสวนยาง',
+    'store-inventory': 'ร้านค้า/เคมีภัณฑ์',
+    'profile': 'โปรไฟล์ส่วนตัว',
+    'users': 'จัดการผู้ใช้งาน',
+    'settings': 'ตั้งค่าลานยาง'
+  };
+  const mobileTitleEl = document.getElementById('mobile-top-title');
+  if (mobileTitleEl) mobileTitleEl.textContent = mobileTitleMap[section] || 'ลานยางพาราชุมชน';
+  document.querySelectorAll('#mobile-bottom-nav .mobile-tab-item').forEach(b => b.classList.remove('active'));
+  const mTab = document.getElementById(`mnav-${section}`) || document.getElementById('mnav-more');
+  if (mTab) mTab.classList.add('active');
+
   document.getElementById('sidebar').classList.remove('open');
   document.getElementById('sidebar-overlay').classList.remove('show');
+  if (window.innerWidth <= 900) window.scrollTo({ top: 0, behavior: 'instant' });
 
   switch (section) {
     case 'dashboard': renderDashboard(); break;
@@ -2661,7 +2722,7 @@ async function initAutoUpdater() {
   if (typeof window.desktopUpdater === 'undefined') {
     const verEl = document.getElementById('app-current-version-text');
     if (verEl) {
-      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.25 (เว็บแอพ)';
+      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.26 (เว็บแอพ)';
     }
     return;
   }

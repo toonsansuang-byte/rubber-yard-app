@@ -3951,26 +3951,576 @@ body[data-theme="industrial-dark"] #sync-progress-modal .modal-content {
   border: 1px solid #2E323B !important;
 }
 
-/* Mobile polish for Member Portal & Login */
-@media (max-width: 640px) {
+/* ==========================================================================
+   CLEAN LEDGER MOBILE UI (Design 1 — Staff & Member Portal, <= 900px / <= 768px)
+   Desktop (>= 901px) remains 100% unchanged!
+   ========================================================================== */
+.mobile-top-bar,
+.mobile-bottom-nav,
+.mobile-only-cards {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  /* Sticky Clean Ledger Mobile Top App Bar */
+  .mobile-top-bar {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 12px 0 10px;
+    background: var(--bg-secondary, #FFFFFF);
+    border-bottom: 1px solid var(--border, #E2E8F0);
+    z-index: 950;
+  }
+
+  .mobile-top-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  /* Integrate #sidebar-toggle neatly inside the Mobile Top Bar instead of floating */
+  .mobile-top-bar #sidebar-toggle {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px;
+    border-radius: 8px !important;
+    background: var(--bg-tertiary, #F1F5F9) !important;
+    border: 1px solid var(--border, #E2E8F0) !important;
+    color: var(--text-primary, #0F172A) !important;
+    box-shadow: none !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .mobile-top-logo {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+
+  .mobile-top-title-group {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+
+  .mobile-top-title {
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--text-primary, #0F172A);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-top-round {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    color: var(--text-muted, #64748B);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+
+  .mobile-round-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #94A3B8;
+    flex-shrink: 0;
+  }
+
+  .mobile-round-dot.is-open {
+    background: #10B981;
+  }
+
+  .mobile-top-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .mobile-top-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 11px;
+    border-radius: 6px;
+    border: none;
+    background: #059669;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 120ms ease-out;
+  }
+
+  .mobile-top-action-btn:active {
+    background: #047857;
+  }
+
+  /* Main content clears fixed Top Bar & Bottom Tab Bar cleanly */
+  #main-content {
+    margin-left: 0 !important;
+    padding: calc(68px + env(safe-area-inset-top, 0px)) 12px calc(78px + env(safe-area-inset-bottom, 0px)) 12px !important;
+    width: 100% !important;
+  }
+
+  /* Fixed Clean Ledger Bottom Navigation Bar (Staff 5-Tab) */
+  #mobile-bottom-nav.mobile-bottom-nav {
+    display: grid !important;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--bg-secondary, #FFFFFF);
+    border-top: 1px solid var(--border, #E2E8F0);
+    padding: 4px 4px calc(5px + env(safe-area-inset-bottom, 0px)) 4px;
+    z-index: 950;
+  }
+
+  .mobile-tab-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 2px;
+    min-height: 48px;
+    background: transparent;
+    border: none;
+    border-top: 2px solid transparent;
+    color: var(--text-muted, #64748B);
+    font-family: inherit;
+    font-size: 0.68rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 120ms ease-out;
+  }
+
+  .mobile-tab-item .lucide {
+    width: 19px;
+    height: 19px;
+  }
+
+  .mobile-tab-item.active {
+    color: #059669;
+    border-top-color: #059669;
+    font-weight: 700;
+  }
+
+  body[data-theme="industrial-dark"] .mobile-top-bar,
+  body[data-theme="industrial-dark"] .mobile-bottom-nav {
+    background: #16181D !important;
+    border-color: #2E323B !important;
+  }
+
+  body[data-theme="industrial-dark"] .mobile-tab-item.active {
+    color: #10B981;
+    border-top-color: #10B981;
+  }
+
+  /* Compact active round banner on mobile */
+  .active-round-banner {
+    padding: 12px 14px !important;
+    margin-bottom: 14px !important;
+  }
+}
+
+/* Mobile Phone Breakpoint (<= 768px): Card-based Ledger Views & Touch Ergonomics */
+@media (max-width: 768px) {
+  /* Prevent iOS Safari auto-zoom on form inputs */
+  input[type="text"],
+  input[type="number"],
+  input[type="password"],
+  input[type="tel"],
+  input[type="date"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .section-header h2 {
+    font-size: 1.2rem !important;
+  }
+
+  .glass-card {
+    padding: 14px !important;
+    border-radius: 8px !important;
+  }
+
+  /* Dashboard 2-column compact KPI grid */
+  #section-dashboard .stats-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+  }
+
+  #section-dashboard .stat-card {
+    padding: 12px !important;
+  }
+
+  #section-dashboard .stat-card .card-title {
+    font-size: 0.74rem !important;
+  }
+
+  #section-dashboard .stat-card .card-value {
+    font-size: 1.15rem !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Purchase screen touch-friendly layout */
+  #section-purchase .rubber-type-grid,
+  #section-purchase .rubber-type-selector {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  #section-purchase .trip-inputs {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+
+  #section-purchase .trip-inputs input {
+    flex: 1 1 130px !important;
+    min-height: 44px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #save-transaction-btn {
+    min-height: 48px !important;
+    font-size: 0.98rem !important;
+  }
+
+  /* Switch History & Member Portal tables to Clean Ledger Cards on mobile */
+  #section-history .table-container,
+  #member-portal-page .table-container {
+    display: none !important;
+  }
+
+  #history-mobile-cards.mobile-only-cards,
+  #mp-mobile-cards.mobile-only-cards {
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Clean Ledger Mobile Card Component */
+  .m-ledger-card {
+    background: var(--bg-secondary, #FFFFFF);
+    border: 1px solid var(--border, #E2E8F0);
+    border-radius: 8px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  body[data-theme="industrial-dark"] .m-ledger-card {
+    background: #1E2024;
+    border-color: #2E323B;
+  }
+
+  .m-ledger-card.m-card-unassigned {
+    border-left: 3px solid #F59E0B;
+  }
+
+  .m-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .m-card-member {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .m-code-pill {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.74rem !important;
+    padding: 2px 7px !important;
+    flex-shrink: 0;
+  }
+
+  .m-member-name {
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .m-card-date {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  .m-card-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+
+  .m-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .m-chip-green {
+    background: rgba(16, 185, 129, 0.12);
+    color: #059669;
+    border-color: rgba(16, 185, 129, 0.28);
+  }
+
+  body[data-theme="industrial-dark"] .m-chip-green {
+    color: #34D399;
+  }
+
+  .m-chip-amber {
+    background: rgba(245, 158, 11, 0.14);
+    color: #B45309;
+    border-color: rgba(245, 158, 11, 0.32);
+  }
+
+  body[data-theme="industrial-dark"] .m-chip-amber {
+    color: #FBBF24;
+  }
+
+  .m-card-numbers {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border, #E2E8F0);
+  }
+
+  .m-num-label {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+  }
+
+  .m-num-val {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .m-num-sub {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
+
+  .m-num-right {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .m-num-price {
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: #059669;
+    font-variant-numeric: tabular-nums;
+  }
+
+  body[data-theme="industrial-dark"] .m-num-price {
+    color: #10B981;
+  }
+
+  .m-num-unit {
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+
+  .m-card-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding-top: 6px;
+  }
+
+  .m-card-actions .btn {
+    min-height: 36px;
+    font-size: 0.76rem !important;
+    padding: 5px 6px !important;
+    justify-content: center;
+  }
+
+  .m-mp-card {
+    cursor: pointer;
+    transition: background 120ms ease-out;
+  }
+
+  .m-mp-card:active {
+    background: var(--bg-tertiary, #F8FAFC);
+  }
+
+  .m-mp-receipt-link {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #059669;
+    margin-top: 2px;
+  }
+
+  body[data-theme="industrial-dark"] .m-mp-receipt-link {
+    color: #34D399;
+  }
+
+  .m-pagination-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    background: var(--bg-secondary, #FFFFFF);
+    border: 1px solid var(--border, #E2E8F0);
+    border-radius: 8px;
+  }
+
+  .m-pagination-info {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .m-pagination-btns {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .m-pagination-btns .btn {
+    flex: 1;
+    min-height: 38px;
+  }
+
+  /* Smooth touch scroll for remaining wide tables (Members, Rounds, Store) */
+  .table-container {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ===== MEMBER PORTAL CLEAN LEDGER MOBILE ===== */
   .member-header {
     padding: 10px 12px !important;
     gap: 8px;
   }
+
   .member-header #mp-plantation-name {
     font-size: 0.95rem !important;
     line-height: 1.25;
   }
+
   #member-portal-page main {
-    padding: 14px 10px !important;
+    padding: 14px 12px calc(80px + env(safe-area-inset-bottom, 0px)) 12px !important;
   }
+
+  #member-portal-page #mp-avatar {
+    width: 48px !important;
+    height: 48px !important;
+    font-size: 1.35rem !important;
+  }
+
+  #member-portal-page #mp-full-name {
+    font-size: 1.12rem !important;
+  }
+
   #member-portal-page .stats-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: repeat(2, 1fr) !important;
     gap: 10px !important;
+    margin-bottom: 16px !important;
   }
+
+  #member-portal-page .stats-grid .summary-card:last-child {
+    grid-column: span 2;
+  }
+
+  #member-portal-page .summary-card {
+    padding: 12px 14px !important;
+  }
+
+  #member-portal-page .summary-card .card-value {
+    font-size: 1.25rem !important;
+    font-variant-numeric: tabular-nums;
+  }
+
   #member-portal-page .mp-period-btn {
-    padding: 6px 10px !important;
+    flex: 1;
+    padding: 8px 6px !important;
     font-size: 0.78rem !important;
+    min-height: 36px;
+  }
+
+  /* Member Portal 3-Tab Fixed Bottom Bar */
+  #mp-mobile-bottom-nav.mp-mobile-bottom-nav {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr);
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--bg-secondary, #FFFFFF);
+    border-top: 1px solid var(--border, #E2E8F0);
+    padding: 4px 8px calc(6px + env(safe-area-inset-bottom, 0px)) 8px;
+    z-index: 950;
+  }
+
+  /* Modals fit mobile cleanly */
+  .modal-content {
+    width: calc(100% - 20px) !important;
+    max-height: 90vh !important;
+    margin: 10px !important;
+    border-radius: 10px !important;
+  }
+
+  /* Login page comfortable on mobile */
+  .login-card {
+    padding: 24px 18px !important;
+    margin: 12px !important;
+    border-radius: 10px !important;
   }
 }
 
@@ -3994,6 +4544,11 @@ body[data-theme="industrial-dark"] .podium-rank-3 { color: #f59e0b; }
   body, body[data-theme="minimal-pos"], body[data-theme="agro-fintech"], body[data-theme="industrial-dark"] {
     background: #FFFFFF !important;
     color: #000000 !important;
+  }
+  .mobile-top-bar,
+  .mobile-bottom-nav,
+  .mobile-only-cards {
+    display: none !important;
   }
 }
 
