@@ -2186,10 +2186,13 @@ input:checked + .slider:before {
   font-weight: 700;
   border-radius: 6px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-tertiary, #F1F5F9);
   color: var(--text-primary);
   cursor: pointer;
   transition: all 0.15s ease;
+}
+body[data-theme="industrial-dark"] .pos-qty-btn {
+  background: rgba(255, 255, 255, 0.08);
 }
 .pos-qty-btn:hover {
   background: var(--accent);

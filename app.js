@@ -9,7 +9,7 @@ var SUPABASE_KEY = window.SUPABASE_KEY || 'sb_publishable_TfYRzo9Gj85z7KByoPEZnA
 var sb = window.sb || sb || null;
 
 // ========== GLOBAL STATE ==========
-let currentSection = 'dashboard';
+var currentSection = window.currentSection || 'dashboard';
 // currentUser is managed in window.currentUser by js/auth.js
 // (Accessible globally as currentUser)
 // State variables shared across modules (managed via window.*)
@@ -170,12 +170,11 @@ async function fetchMemberPortalTransactions() {
             ? await fetchAllSupabaseRows(txFetcher)
             : await txFetcher();
           if (cloudTxs && cloudTxs.length > 0) {
-            // Merge cloud transactions with unsynced local Desktop bills so offline bills NEVER vanish!
-            const cloudIdSet = new Set(cloudTxs.map(ct => String(ct.id)));
-            const unsyncedLocal = (txs || []).filter(lt =>
-              (!lt.supabase_id || lt.synced === 0) && !cloudIdSet.has(String(lt.supabase_id || lt.id))
-            );
-            txs = [...unsyncedLocal, ...cloudTxs].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+            // Merge cloud transactions with dirty local Desktop bills (unsynced inserts OR offline edits) so local pending changes win over stale cloud rows!
+            const dirtyLocal = (txs || []).filter(lt => !lt.supabase_id || lt.synced === 0);
+            const dirtySupaIds = new Set(dirtyLocal.map(lt => lt.supabase_id).filter(Boolean).map(String));
+            const filteredCloud = cloudTxs.filter(ct => !dirtySupaIds.has(String(ct.id)));
+            txs = [...dirtyLocal, ...filteredCloud].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
           }
 
           const { data: cloudRounds } = await sb.from('purchase_rounds').select('id, title');
@@ -725,7 +724,10 @@ async function approveBankChangeRequest(reqId) {
       if (sbReq) targetReq = sbReq;
     }
     if (!targetReq && isDesktop) {
-      const localSql = await window.desktopDB.query('SELECT * FROM account_update_requests WHERE supabase_id = ? OR id = ? LIMIT 1', [String(reqId), reqId]);
+      let localSql = await window.desktopDB.query('SELECT * FROM account_update_requests WHERE supabase_id = ? LIMIT 1', [String(reqId)]);
+      if (!localSql || localSql.length === 0) {
+        localSql = await window.desktopDB.query('SELECT * FROM account_update_requests WHERE id = ? LIMIT 1', [reqId]);
+      }
       if (localSql && localSql.length > 0) targetReq = localSql[0];
     }
     if (!targetReq) {
@@ -783,26 +785,39 @@ async function approveBankChangeRequest(reqId) {
           reviewed_by_name: adminName
         })
         .eq('id', reqCloudId);
-      if (!reqErr) reqCloudOk = true;
+      if (reqErr) {
+        if (!isDesktop) throw reqErr;
+        console.warn('Cloud account_update_requests approve failed, will queue:', reqErr);
+      } else {
+        reqCloudOk = true;
+      }
     }
 
     if (isDesktop) {
       try {
-        await window.desktopDB.run(
-          'UPDATE account_update_requests SET status = ?, reviewed_at = ?, reviewed_by_name = ? WHERE supabase_id = ? OR id = ?',
-          ['approved', reviewedAt, adminName, String(reqCloudId), reqId]
-        );
+        let localMatch = await window.desktopDB.query('SELECT id, supabase_id FROM account_update_requests WHERE supabase_id = ? LIMIT 1', [String(reqCloudId)]);
+        if (!localMatch || localMatch.length === 0) {
+          localMatch = await window.desktopDB.query('SELECT id, supabase_id FROM account_update_requests WHERE id = ? LIMIT 1', [reqId]);
+        }
+        const localRow = (localMatch && localMatch.length > 0) ? localMatch[0] : null;
+        const localRowId = localRow ? localRow.id : null;
+        if (localRowId !== null) {
+          await window.desktopDB.run(
+            'UPDATE account_update_requests SET status = ?, reviewed_at = ?, reviewed_by_name = ? WHERE id = ?',
+            ['approved', reviewedAt, adminName, localRowId]
+          );
+        }
         if (!reqCloudOk) {
           await window.desktopDB.insert('sync_queue', {
             table_name: 'account_update_requests',
             action: 'UPDATE',
             row_data: JSON.stringify({
-              supabase_id: targetReq.supabase_id || (isNaN(Number(reqId)) ? reqId : null),
+              supabase_id: (localRow && localRow.supabase_id) || targetReq.supabase_id || String(reqCloudId),
               status: 'approved',
               reviewed_at: reviewedAt,
               reviewed_by_name: adminName
             }),
-            local_id: targetReq.id || reqId
+            local_id: localRowId
           });
         }
       } catch (e) { console.warn('SQLite account_update_requests approve failed:', e); }
@@ -874,11 +889,18 @@ async function executeRejectBankChangeRequest(reqId, note) {
     const reviewedAt = new Date().toISOString();
     let reqCloudOk = false;
     let targetSupaId = null;
+    let localRowId = null;
 
     if (isDesktop) {
       try {
-        const localRow = await window.desktopDB.query('SELECT id, supabase_id FROM account_update_requests WHERE supabase_id = ? OR id = ? LIMIT 1', [String(reqId), reqId]);
-        if (localRow && localRow[0] && localRow[0].supabase_id) targetSupaId = localRow[0].supabase_id;
+        let localRow = await window.desktopDB.query('SELECT id, supabase_id FROM account_update_requests WHERE supabase_id = ? LIMIT 1', [String(reqId)]);
+        if (!localRow || localRow.length === 0) {
+          localRow = await window.desktopDB.query('SELECT id, supabase_id FROM account_update_requests WHERE id = ? LIMIT 1', [reqId]);
+        }
+        if (localRow && localRow[0]) {
+          localRowId = localRow[0].id;
+          if (localRow[0].supabase_id) targetSupaId = localRow[0].supabase_id;
+        }
       } catch (e) {}
     }
     const cloudTargetId = targetSupaId || reqId;
@@ -892,27 +914,34 @@ async function executeRejectBankChangeRequest(reqId, note) {
           reviewed_by_name: adminName
         })
         .eq('id', cloudTargetId);
-      if (!error) reqCloudOk = true;
+      if (error) {
+        if (!isDesktop) throw error;
+        console.warn('Cloud account_update_requests reject failed, will queue:', error);
+      } else {
+        reqCloudOk = true;
+      }
     }
 
     if (isDesktop) {
       try {
-        await window.desktopDB.run(
-          'UPDATE account_update_requests SET status = ?, rejection_note = ?, reviewed_at = ?, reviewed_by_name = ? WHERE supabase_id = ? OR id = ?',
-          ['rejected', note || 'ข้อมูลไม่ถูกต้อง', reviewedAt, adminName, String(cloudTargetId), reqId]
-        );
+        if (localRowId !== null) {
+          await window.desktopDB.run(
+            'UPDATE account_update_requests SET status = ?, rejection_note = ?, reviewed_at = ?, reviewed_by_name = ? WHERE id = ?',
+            ['rejected', note || 'ข้อมูลไม่ถูกต้อง', reviewedAt, adminName, localRowId]
+          );
+        }
         if (!reqCloudOk) {
           await window.desktopDB.insert('sync_queue', {
             table_name: 'account_update_requests',
             action: 'UPDATE',
             row_data: JSON.stringify({
-              supabase_id: targetSupaId || (isNaN(Number(reqId)) ? reqId : null),
+              supabase_id: targetSupaId || String(cloudTargetId),
               status: 'rejected',
               rejection_note: note || 'ข้อมูลไม่ถูกต้อง',
               reviewed_at: reviewedAt,
               reviewed_by_name: adminName
             }),
-            local_id: reqId
+            local_id: localRowId
           });
         }
       } catch (e) {}
@@ -1331,7 +1360,17 @@ function initRealtimeSubscriptions() {
       { event: '*', schema: 'public', table: 'account_update_requests' },
       async (payload) => {
         console.log('Realtime account_update_requests change detected:', payload);
-        if (isDesktopApp() && payload && payload.new && payload.new.id) {
+        if (isDesktopApp() && payload && payload.eventType === 'DELETE' && payload.old && payload.old.id) {
+          try {
+            const exDel = await window.desktopDB.query('SELECT id FROM account_update_requests WHERE supabase_id = ? LIMIT 1', [String(payload.old.id)]);
+            if (exDel && exDel.length > 0) {
+              const pendingDel = await window.desktopDB.query("SELECT id FROM sync_queue WHERE table_name = 'account_update_requests' AND local_id = ? LIMIT 1", [exDel[0].id]);
+              if (!pendingDel || pendingDel.length === 0) {
+                await window.desktopDB.run('DELETE FROM account_update_requests WHERE id = ?', [exDel[0].id]);
+              }
+            }
+          } catch (e) {}
+        } else if (isDesktopApp() && payload && payload.new && payload.new.id) {
           try {
             const req = payload.new;
             const ex = await window.desktopDB.query('SELECT id FROM account_update_requests WHERE supabase_id = ? LIMIT 1', [String(req.id)]);
@@ -1346,10 +1385,14 @@ function initRealtimeSubscriptions() {
               reviewed_at: req.reviewed_at || '',
               reviewed_by_name: req.reviewed_by_name || '',
               created_at: req.created_at || new Date().toISOString(),
+              synced: 1,
               supabase_id: String(req.id)
             };
             if (ex && ex.length > 0) {
-              await window.desktopDB.update('account_update_requests', rowObj, { id: ex[0].id });
+              const pendingReq = await window.desktopDB.query("SELECT id FROM sync_queue WHERE table_name = 'account_update_requests' AND local_id = ? LIMIT 1", [ex[0].id]);
+              if (!pendingReq || pendingReq.length === 0) {
+                await window.desktopDB.update('account_update_requests', rowObj, { id: ex[0].id });
+              }
             } else {
               await window.desktopDB.insert('account_update_requests', rowObj);
             }
@@ -2594,6 +2637,7 @@ if (typeof window !== 'undefined' && window.desktopDB) {
           }
         }
       } else if (data.type === 'download_start') {
+        window.isSyncingData = true;
         if (window.isManualSync) {
           const itemEl = document.getElementById('sync-modal-current-item');
           if (itemEl) itemEl.innerText = data.message || 'กำลังอัปเดตข้อมูลล่าสุดจากคลาวด์...';
@@ -2617,7 +2661,7 @@ async function initAutoUpdater() {
   if (typeof window.desktopUpdater === 'undefined') {
     const verEl = document.getElementById('app-current-version-text');
     if (verEl) {
-      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.24 (เว็บแอพ)';
+      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.25 (เว็บแอพ)';
     }
     return;
   }
@@ -2720,10 +2764,13 @@ async function init() {
   updatePlantationLogo();
   initAutoUpdater();
 
-  // Supabase init
+  // Supabase init (reuse shared singleton client from js/db.js to avoid duplicate createClient)
   try {
-    if (typeof window.supabase !== 'undefined') {
+    if (!sb && typeof initSupabaseClient === 'function') {
+      sb = initSupabaseClient();
+    } else if (!sb && typeof window.supabase !== 'undefined') {
       sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      window.sb = sb;
     }
   } catch (err) {
     console.warn('Supabase client init error:', err);
@@ -3172,7 +3219,10 @@ async function saveNewSeason() {
       let cloudSynced = false;
       if (sb && !isAppOffline()) {
         try {
-          const { error: closePrevErr } = await sb.from('seasons').update({ is_active: false }).eq('is_active', true);
+          let { error: closePrevErr } = await sb.from('seasons').update({ is_active: false, closed_at: nowIso }).eq('is_active', true);
+          if (closePrevErr && closePrevErr.message && closePrevErr.message.includes('closed_at')) {
+            ({ error: closePrevErr } = await sb.from('seasons').update({ is_active: false }).eq('is_active', true));
+          }
           if (!closePrevErr) cloudClosedPrev = true;
           const { data, error: cErr } = await sb.from('seasons').insert({
             name: seasonName,
@@ -3194,7 +3244,7 @@ async function saveNewSeason() {
           await window.desktopDB.insert('sync_queue', {
             table_name: 'seasons',
             action: 'UPDATE',
-            row_data: JSON.stringify({ supabase_id: oldS.supabase_id || null, name: oldS.name, is_active: false }),
+            row_data: JSON.stringify({ supabase_id: oldS.supabase_id || null, name: oldS.name, is_active: false, closed_at: nowIso }),
             local_id: oldS.id
           });
         }
@@ -3212,7 +3262,11 @@ async function saveNewSeason() {
     // 2. กรณีเป็น Web App (Supabase)
     else if (sb && !isAppOffline()) {
       // 2.1 ปิดฤดูกาลเดิม
-      await sb.from('seasons').update({ is_active: false }).eq('is_active', true);
+      let { error: closePrevErr } = await sb.from('seasons').update({ is_active: false, closed_at: nowIso }).eq('is_active', true);
+      if (closePrevErr && closePrevErr.message && closePrevErr.message.includes('closed_at')) {
+        ({ error: closePrevErr } = await sb.from('seasons').update({ is_active: false }).eq('is_active', true));
+      }
+      if (closePrevErr) throw closePrevErr;
 
       // 2.2 เพิ่มฤดูกาลใหม่
       const { data, error } = await sb.from('seasons').insert({
@@ -3226,6 +3280,13 @@ async function saveNewSeason() {
     } else {
       throw new Error('ไม่สามารถเปิดฤดูกาลใหม่ขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
+
+    try {
+      localStorage.setItem('active_season_name', currentActiveSeason?.name || seasonName);
+      if (currentActiveSeason?.id !== undefined && currentActiveSeason?.id !== null) {
+        localStorage.setItem('active_season_id', String(currentActiveSeason.id));
+      }
+    } catch (e) {}
 
     renderActiveSeasonUI();
     closeCreateSeasonModal();
@@ -3587,10 +3648,16 @@ async function confirmCloseSeason() {
       if (sb && !isAppOffline()) {
         try {
           if (cloudSeasonId) {
-            const { error: cErr } = await sb.from('seasons').update({ is_active: false }).eq('id', cloudSeasonId);
+            let { error: cErr } = await sb.from('seasons').update({ is_active: false, closed_at: nowIso }).eq('id', cloudSeasonId);
+            if (cErr && cErr.message && cErr.message.includes('closed_at')) {
+              ({ error: cErr } = await sb.from('seasons').update({ is_active: false }).eq('id', cloudSeasonId));
+            }
             if (!cErr) cloudClosed = true;
           } else {
-            const { error: cErr } = await sb.from('seasons').update({ is_active: false }).eq('name', seasonName).eq('is_active', true);
+            let { error: cErr } = await sb.from('seasons').update({ is_active: false, closed_at: nowIso }).eq('name', seasonName).eq('is_active', true);
+            if (cErr && cErr.message && cErr.message.includes('closed_at')) {
+              ({ error: cErr } = await sb.from('seasons').update({ is_active: false }).eq('name', seasonName).eq('is_active', true));
+            }
             if (!cErr) cloudClosed = true;
           }
         } catch (e) {}
@@ -3599,17 +3666,28 @@ async function confirmCloseSeason() {
         await window.desktopDB.insert('sync_queue', {
           table_name: 'seasons',
           action: 'UPDATE',
-          row_data: JSON.stringify({ id: cloudSeasonId || activeId, name: seasonName, is_active: false }),
+          row_data: JSON.stringify({ supabase_id: cloudSeasonId, name: seasonName, is_active: false, closed_at: nowIso }),
           local_id: activeId
         });
       }
     } else if (sb && !isAppOffline()) {
-      await sb.from('seasons').update({ is_active: false }).eq('id', activeId);
+      let { error: closeErr } = await sb.from('seasons').update({ is_active: false, closed_at: nowIso }).eq('id', activeId);
+      if (closeErr && closeErr.message && closeErr.message.includes('closed_at')) {
+        ({ error: closeErr } = await sb.from('seasons').update({ is_active: false }).eq('id', activeId));
+      }
+      if (closeErr) throw closeErr;
+    } else {
+      throw new Error('ไม่สามารถปิดฤดูกาลขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
 
     if (currentActiveSeason) {
       currentActiveSeason.is_active = 0;
+      currentActiveSeason.closed_at = nowIso;
     }
+    try {
+      localStorage.setItem('active_season_name', seasonName);
+      localStorage.setItem('active_season_id', String(activeId));
+    } catch (e) {}
     renderActiveSeasonUI();
     closeSeasonSummaryModal();
     showToast('ปิด ' + seasonName + ' สำเร็จเรียบร้อย!', 'success');
