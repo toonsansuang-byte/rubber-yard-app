@@ -262,7 +262,9 @@ function getHistoryFloatingMenuEl() {
         closeHistoryRowMenu();
       }
     });
-    window.addEventListener('scroll', closeHistoryRowMenu, true);
+    window.addEventListener('scroll', () => {
+      if (!menu.classList.contains('mobile-sheet')) closeHistoryRowMenu();
+    }, true);
     window.addEventListener('resize', closeHistoryRowMenu);
     document.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') closeHistoryRowMenu();
@@ -271,9 +273,25 @@ function getHistoryFloatingMenuEl() {
   return menu;
 }
 
+function getHistorySheetBackdropEl() {
+  let bd = document.getElementById('history-sheet-backdrop');
+  if (!bd) {
+    bd = document.createElement('div');
+    bd.id = 'history-sheet-backdrop';
+    bd.className = 'history-sheet-backdrop';
+    bd.addEventListener('click', closeHistoryRowMenu);
+    document.body.appendChild(bd);
+  }
+  return bd;
+}
+
 function closeHistoryRowMenu() {
   const menu = document.getElementById('history-floating-action-menu');
-  if (menu) menu.classList.remove('open');
+  if (menu) {
+    menu.classList.remove('open', 'mobile-sheet');
+  }
+  const bd = document.getElementById('history-sheet-backdrop');
+  if (bd) bd.classList.remove('show');
   _activeHistoryMenuTrigger = null;
 }
 
@@ -288,8 +306,10 @@ function openHistoryRowMenu(event, txId) {
   }
   _activeHistoryMenuTrigger = trigger;
 
+  const isMobileSheet = window.innerWidth <= 768;
   const safeId = String(txId).replace(/'/g, "\\'");
   menu.innerHTML = `
+    ${isMobileSheet ? '<div class="mobile-sheet-handle"></div><div class="mobile-sheet-title">ตัวเลือกจัดการรายการ</div>' : ''}
     <button type="button" class="floating-action-item" onclick="closeHistoryRowMenu(); openQuickAssignTruckModal('${safeId}')">
       ${window.uiIcon('truck', 'lucide-sm')}
       <span>ระบุ / เปลี่ยนรถพ่วง</span>
@@ -303,18 +323,29 @@ function openHistoryRowMenu(event, txId) {
       ${window.uiIcon('trash', 'lucide-sm')}
       <span>ลบรายการ</span>
     </button>
+    ${isMobileSheet ? '<button type="button" class="floating-action-item mobile-sheet-cancel" onclick="closeHistoryRowMenu()"><span>ยกเลิก</span></button>' : ''}
   `;
 
-  menu.classList.add('open');
-  if (trigger) {
-    const rect = trigger.getBoundingClientRect();
-    const menuW = menu.offsetWidth || 196;
-    const menuH = menu.offsetHeight || 136;
-    const left = Math.max(8, Math.min(rect.right - menuW, window.innerWidth - menuW - 8));
-    const openUp = (rect.bottom + menuH + 8) > window.innerHeight;
-    const top = openUp ? Math.max(8, rect.top - menuH - 4) : (rect.bottom + 4);
-    menu.style.left = `${left}px`;
-    menu.style.top = `${top}px`;
+  if (isMobileSheet) {
+    menu.style.left = '';
+    menu.style.top = '';
+    menu.classList.add('mobile-sheet', 'open');
+    getHistorySheetBackdropEl().classList.add('show');
+  } else {
+    menu.classList.remove('mobile-sheet');
+    const bd = document.getElementById('history-sheet-backdrop');
+    if (bd) bd.classList.remove('show');
+    menu.classList.add('open');
+    if (trigger) {
+      const rect = trigger.getBoundingClientRect();
+      const menuW = menu.offsetWidth || 196;
+      const menuH = menu.offsetHeight || 136;
+      const left = Math.max(8, Math.min(rect.right - menuW, window.innerWidth - menuW - 8));
+      const openUp = (rect.bottom + menuH + 8) > window.innerHeight;
+      const top = openUp ? Math.max(8, rect.top - menuH - 4) : (rect.bottom + 4);
+      menu.style.left = `${left}px`;
+      menu.style.top = `${top}px`;
+    }
   }
 }
 window.openHistoryRowMenu = openHistoryRowMenu;

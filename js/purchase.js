@@ -1547,17 +1547,91 @@ function showReceipt(tx, source = null) {
   document.getElementById('receipt-modal').classList.add('show');
 }
 
+function buildMobileReceiptSlipHTML(tx, plantName) {
+  const _esc = typeof escapeHTML === 'function' ? escapeHTML : (v => String(v ?? ''));
+  const plantAddress = cachedSettings?.plantation_address || 'ตำบลท่าสะแก อำเภอชาติตระการ จังหวัดพิษณุโลก';
+  const auctionBuyer = tx.buyer_name || tx.auction_buyer || cachedSettings?.auction_buyer || localStorage.getItem('setting_auction_buyer') || '-';
+  const d = new Date(tx.date || Date.now());
+  const dateFormattedStr = `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear() + 543} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  let memberCodeFormatted = String(tx.member_code || '');
+  if (memberCodeFormatted && !memberCodeFormatted.startsWith('ก')) {
+    memberCodeFormatted = 'ก' + memberCodeFormatted.padStart(5, '0');
+  }
+
+  let tripsArr = [];
+  if (Array.isArray(tx.trips_detail) && tx.trips_detail.length > 0) tripsArr = tx.trips_detail;
+  else if (Array.isArray(tx.trips) && tx.trips.length > 0) tripsArr = tx.trips;
+  else if (typeof tx.trips === 'string' && tx.trips.startsWith('[')) {
+    try { tripsArr = JSON.parse(tx.trips); } catch (e) {}
+  } else if (tx.truck_number) {
+    const decoded = decodeTripsFromTruckNumber(tx.truck_number);
+    if (decoded.extractedTrips && decoded.extractedTrips.length > 0) tripsArr = decoded.extractedTrips;
+  }
+
+  const tripChipsHtml = tripsArr.length > 0
+    ? tripsArr.map((t, idx) => {
+        let v = 0;
+        if (typeof t === 'number') v = isNaN(t) ? 0 : t;
+        else if (typeof t === 'string') v = parseFloat(t) || 0;
+        else if (t && typeof t === 'object') v = Number(t.gross_weight ?? t.grossWeight ?? t.gross ?? t.net_weight ?? t.netWeight ?? 0);
+        return `<div class="m-slip-chip"><span>เที่ยว ${idx + 1}</span><strong>${formatNumber(v)} กก.</strong></div>`;
+      }).join('')
+    : `<div class="m-slip-chip"><span>น้ำหนักชั่ง</span><strong>${formatNumber(tx.gross_weight || tx.net_weight || 0)} กก.</strong></div>`;
+
+  const rubberLabel = (window.RUBBER_TYPES_MAP && window.RUBBER_TYPES_MAP[tx.rubber_type]) || (tx.rubber_type === 'overnight' ? 'ยางพักคืน' : 'ยางก้อนถ้วย');
+  const netWt = Number(tx.final_weight ?? tx.net_weight ?? 0);
+  const pricePerKg = Number(tx.price_per_kg || 0);
+  const totalPrice = Number(tx.total_price || 0);
+  const totalCart = Number(tx.cart_weight || 0);
+  const totalGross = Number(tx.gross_weight || (netWt + totalCart));
+
+  return `
+    <div class="m-digital-slip">
+      <div class="m-slip-header">
+        <div class="m-slip-plant">${_esc(plantName)}</div>
+        <div class="m-slip-addr">${_esc(plantAddress)}</div>
+        <div class="m-slip-badge">ใบเสร็จรับซื้อยางพารา</div>
+      </div>
+
+      <div class="m-slip-hero">
+        <div class="m-slip-hero-label">ยอดเงินจ่ายสุทธิ</div>
+        <div class="m-slip-hero-amount">${formatNumber(totalPrice)} <span>บาท</span></div>
+        <div class="m-slip-hero-sub">${formatNumber(netWt)} กก. × ${formatNumber(pricePerKg)} บาท/กก.</div>
+      </div>
+
+      <div class="m-slip-rows">
+        <div class="m-slip-row"><span>วันที่ขาย</span><strong>${_esc(dateFormattedStr)}</strong></div>
+        <div class="m-slip-row"><span>สมาชิก</span><strong>${_esc(memberCodeFormatted)} ${_esc(tx.member_name || '')}</strong></div>
+        <div class="m-slip-row"><span>ประเภทยาง</span><strong>${_esc(rubberLabel)}</strong></div>
+        <div class="m-slip-row"><span>ผู้ประมูล</span><strong>${_esc(auctionBuyer)}</strong></div>
+        <div class="m-slip-row"><span>น้ำหนักชั่งรวม</span><strong>${formatNumber(totalGross)} กก.</strong></div>
+        <div class="m-slip-row"><span>หักน้ำหนักรถเข็น</span><strong>-${formatNumber(totalCart)} กก.</strong></div>
+        <div class="m-slip-row"><span>น้ำหนักสุทธิ</span><strong class="m-slip-accent">${formatNumber(netWt)} กก.</strong></div>
+      </div>
+
+      <div class="m-slip-trips-box">
+        <div class="m-slip-trips-title">รายละเอียดน้ำหนักแต่ละเที่ยว (${tripsArr.length || tx.trip_count || 1} เที่ยว)</div>
+        <div class="m-slip-trips-grid">${tripChipsHtml}</div>
+      </div>
+    </div>
+  `;
+}
+
 function renderReceiptContent() {
   if (!currentReceiptTx) return;
   const plantName = cachedSettings?.plantation_name || 'กลุ่มเกษตรกรชาวสวนยาง กยท.ท่าสะแก';
   const copy1 = buildReceiptCopyHTML(currentReceiptTx, plantName);
   const copy2 = buildReceiptCopyHTML(currentReceiptTx, plantName);
   const cutLine = `<div class="receipt-cut-line" style="text-align:center; font-size:11px; margin:4px 0; color:#222; font-weight:bold;">----------------------------------------------------------------------------------------------------</div>`;
+  const mobileSlip = buildMobileReceiptSlipHTML(currentReceiptTx, plantName);
 
   document.getElementById('receipt-content').innerHTML = `
-    ${copy1}
-    ${cutLine}
-    ${copy2}
+    <div class="receipt-mobile-view">${mobileSlip}</div>
+    <div class="receipt-a4-view">
+      ${copy1}
+      ${cutLine}
+      ${copy2}
+    </div>
   `;
 }
 

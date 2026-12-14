@@ -422,14 +422,26 @@
       totalAmountEl.innerText = `${amtStr} บาท`;
     }
 
+    const mobileCartBar = document.getElementById('mobile-pos-cart-bar');
+    const mobileCartCount = document.getElementById('mobile-pos-cart-count');
+    const mobileCartTotal = document.getElementById('mobile-pos-cart-total');
+
     if (cart.length === 0) {
       listEl.innerHTML = '';
       if (emptyMsg) emptyMsg.style.display = 'block';
+      if (mobileCartBar) mobileCartBar.style.display = 'none';
       calculatePosChange();
       return;
     }
 
     if (emptyMsg) emptyMsg.style.display = 'none';
+    if (mobileCartBar) {
+      const totalAmt = cart.reduce((s, i) => s + (i.price * i.quantity), 0);
+      const totalAmtStr = typeof formatNumber === 'function' ? formatNumber(totalAmt) : totalAmt.toFixed(2);
+      if (mobileCartCount) mobileCartCount.textContent = `${cart.length} รายการในตะกร้า`;
+      if (mobileCartTotal) mobileCartTotal.textContent = `${totalAmtStr} ฿`;
+      mobileCartBar.style.display = '';
+    }
 
     listEl.innerHTML = cart.map(item => {
       const lineTotal = item.price * item.quantity;
@@ -466,6 +478,12 @@
 
     calculatePosChange();
   }
+
+  function scrollToPosCart() {
+    const cartCol = document.querySelector('#store-tab-pos .pos-cart-column');
+    if (cartCol) cartCol.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  window.scrollToPosCart = scrollToPosCart;
 
   // ==========================================
   // 5. MEMBER SELECTOR ON POS

@@ -91,12 +91,30 @@
   }
 
   /**
+   * ซ่อน/แสดงรหัสผ่านแบบทั่วไปพร้อมสลับไอคอนตาเปิด/ตาปิด (ใช้ได้ทุกช่องทั้งมือถือ/เว็บ/Desktop)
+   */
+  function togglePasswordField(inputId, btnEl) {
+    const pwdInput = document.getElementById(inputId);
+    if (!pwdInput) return;
+    const isHidden = pwdInput.type === 'password';
+    pwdInput.type = isHidden ? 'text' : 'password';
+    if (btnEl) {
+      const openIcon = btnEl.querySelector('.pwd-eye-open');
+      const closedIcon = btnEl.querySelector('.pwd-eye-closed');
+      if (openIcon && closedIcon) {
+        openIcon.style.display = isHidden ? 'none' : 'block';
+        closedIcon.style.display = isHidden ? 'block' : 'none';
+      }
+      btnEl.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+    }
+  }
+
+  /**
    * ซ่อน/แสดงรหัสผ่านฟอร์มสมาชิก
    */
-  function toggleMemberPasswordVisibility() {
-    const pwdInput = document.getElementById('member-login-password');
-    if (!pwdInput) return;
-    pwdInput.type = pwdInput.type === 'password' ? 'text' : 'password';
+  function toggleMemberPasswordVisibility(btnEl) {
+    const targetBtn = btnEl || document.getElementById('toggle-member-password-btn');
+    togglePasswordField('member-login-password', targetBtn);
   }
 
   /**
@@ -1568,6 +1586,7 @@
   window.checkMemberAuth = checkMemberAuth;
   window.switchLoginRole = switchLoginRole;
   window.togglePasswordVisibility = togglePasswordVisibility;
+  window.togglePasswordField = togglePasswordField;
   window.toggleMemberPasswordVisibility = toggleMemberPasswordVisibility;
   window.loadRememberedCredentials = loadRememberedCredentials;
   window.handleLogin = handleLogin;
