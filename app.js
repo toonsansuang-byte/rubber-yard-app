@@ -353,7 +353,7 @@ function renderMemberPortalTable() {
 }
 
 function scrollToMemberHistory() {
-  const target = document.getElementById('mp-mobile-cards') || document.getElementById('mp-history-table-body');
+  const target = document.getElementById('mp-sales-history-card') || document.getElementById('mp-mobile-cards') || document.getElementById('mp-history-table-body');
   if (target) {
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else {
@@ -1819,6 +1819,12 @@ function navigateTo(section) {
   const mTab = document.getElementById(`mnav-${section}`) || document.getElementById('mnav-more');
   if (mTab) mTab.classList.add('active');
 
+  // Show full Active Round Banner on mobile ONLY on Dashboard & Rounds to avoid duplicating mobile top bar or accidental close-round taps
+  const roundBannerEl = document.getElementById('active-round-banner');
+  if (roundBannerEl) {
+    roundBannerEl.classList.toggle('mobile-show-round-banner', section === 'dashboard' || section === 'rounds');
+  }
+
   document.getElementById('sidebar').classList.remove('open');
   document.getElementById('sidebar-overlay').classList.remove('show');
   if (window.innerWidth <= 900) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -2722,7 +2728,7 @@ async function initAutoUpdater() {
   if (typeof window.desktopUpdater === 'undefined') {
     const verEl = document.getElementById('app-current-version-text');
     if (verEl) {
-      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.26 (เว็บแอพ)';
+      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.27 (เว็บแอพ)';
     }
     return;
   }

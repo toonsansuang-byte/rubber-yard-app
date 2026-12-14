@@ -10,12 +10,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="ลานยางชุมชน">
   <title>ลานยางพาราชุมชน | ระบบจัดการรับซื้อยาง</title>
-  <link rel="manifest" href="manifest.json?v=1.3.26">
+  <link rel="manifest" href="manifest.json?v=1.3.27">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="shortcut icon" href="assets/favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=2.1">
+  <link rel="stylesheet" href="style.css?v=2.2">
   <script>
     (function() {
       try {
@@ -63,10 +63,10 @@
 
         <!-- Role Switcher Tabs -->
         <div class="login-role-tabs mb-3" style="display: flex; gap: 6px; background: var(--bg-tertiary); padding: 4px; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 20px;">
-          <button type="button" class="btn btn-sm login-role-btn active" id="role-btn-staff" onclick="switchLoginRole('staff')" style="flex: 1; padding: 10px 8px; font-weight: 600; font-size: 0.85rem;">
+          <button type="button" class="btn btn-sm login-role-btn active" id="role-btn-staff" onclick="switchLoginRole('staff')" style="flex: 1; padding: 10px 8px; font-weight: 600; font-size: 0.84rem; white-space: nowrap;">
             <svg class="lucide" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg> เจ้าหน้าที่ / แอดมิน
           </button>
-          <button type="button" class="btn btn-sm login-role-btn" id="role-btn-member" onclick="switchLoginRole('member')" style="flex: 1; padding: 10px 8px; font-weight: 600; font-size: 0.85rem;">
+          <button type="button" class="btn btn-sm login-role-btn" id="role-btn-member" onclick="switchLoginRole('member')" style="flex: 1; padding: 10px 8px; font-weight: 600; font-size: 0.84rem; white-space: nowrap;">
             <svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> สมาชิกสวนยาง
           </button>
         </div>
@@ -105,19 +105,20 @@
         <!-- Member Portal Login Form -->
         <form id="member-login-form" style="display:none;" onsubmit="return false;">
           <div class="form-group">
-            <label class="form-label" for="member-login-code">รหัสสมาชิก (เช่น 089 หรือ 89)</label>
+            <label class="form-label" for="member-login-code">รหัสสมาชิก (เช่น 088 หรือ 88)</label>
             <input type="text" id="member-login-code" class="form-input" placeholder="กรอกรหัสสมาชิก (ตัวเลข 3 หลัก)" inputmode="numeric" required>
           </div>
           <div class="form-group">
             <label class="form-label" for="member-login-password">รหัสผ่าน หรือ เบอร์โทรศัพท์</label>
-            <div style="position: relative;">
-              <input type="password" id="member-login-password" class="form-input" placeholder="รหัสผ่านเริ่มต้นคือรหัสสมาชิก (เช่น 089)" required style="padding-right: 48px;">
-              <button type="button" class="password-eye-btn" onclick="toggleMemberPasswordVisibility()" title="แสดง/ซ่อน รหัสผ่าน" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 6px; display: flex; align-items: center; justify-content: center; color: var(--text-secondary);">
-                <svg class="lucide" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <div class="pwd-input-wrap">
+              <input type="password" id="member-login-password" class="form-input" placeholder="รหัสผ่านเริ่มต้นคือรหัสสมาชิก (เช่น 088)" required>
+              <button type="button" id="toggle-member-password-btn" class="password-eye-btn" onclick="event.preventDefault(); event.stopPropagation(); toggleMemberPasswordVisibility(this);" title="แสดง/ซ่อน รหัสผ่าน" aria-label="แสดงหรือซ่อนรหัสผ่าน">
+                <svg class="lucide pwd-eye-open" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="lucide pwd-eye-closed" viewBox="0 0 24 24" style="display:none;"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
               </button>
             </div>
             <small style="color:var(--text-muted); font-size:0.78rem; display:block; margin-top:4px;">
-              <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> รหัสผ่านเริ่มต้นคือ <strong>รหัสสมาชิกของคุณเอง</strong> (เช่น สมาชิก 089 ใช้รหัสผ่าน 089)
+              <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> รหัสผ่านเริ่มต้นคือ <strong>รหัสสมาชิกของคุณเอง</strong> (เช่น สมาชิก 088 ใช้รหัสผ่าน 088)
             </small>
           </div>
           <button type="submit" class="btn btn-gold btn-block" id="member-login-btn" onclick="handleMemberLogin()">
@@ -223,7 +224,7 @@
     <main id="main-content">
 
       <!-- Active Round Global Status Banner -->
-      <div class="active-round-banner glass-card" id="active-round-banner">
+      <div class="active-round-banner glass-card mobile-show-round-banner" id="active-round-banner">
         <div class="banner-info">
           <span class="pulse-dot"></span>
           <div class="banner-text-group">
@@ -369,9 +370,9 @@
           <div class="search-box">
             <input type="text" id="member-search" placeholder="ค้นหาจากรหัสหรือชื่อ..." oninput="searchMembers(this.value)">
           </div>
-          <div class="member-count-badge" id="member-total-badge" style="display:inline-flex; align-items:center; gap:8px; padding:7px 14px; background:rgba(34, 197, 94, 0.12); border:1px solid rgba(34, 197, 94, 0.25); border-radius:10px; color:#4ade80; font-weight:600; font-size:0.88rem; white-space:nowrap;">
+          <div class="member-count-badge" id="member-total-badge" style="display:inline-flex; align-items:center; gap:8px; padding:7px 14px; background:rgba(16, 185, 129, 0.12); border:1px solid rgba(16, 185, 129, 0.28); border-radius:10px; color:var(--primary-light, #059669); font-weight:600; font-size:0.88rem; white-space:nowrap;">
             <span><svg class="lucide" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> สมาชิกทั้งหมด:</span>
-            <span id="member-total-count" style="background:#22c55e; color:#0f172a; padding:2px 8px; border-radius:10px; font-weight:800; font-size:0.85rem;">0 คน</span>
+            <span id="member-total-count" style="background:#059669; color:#ffffff; padding:2px 8px; border-radius:10px; font-weight:800; font-size:0.85rem;">0 คน</span>
           </div>
           <button class="btn btn-warning" onclick="openAdminBankRequestsModal()" id="btn-admin-bank-requests">
             <svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> คำขอเปลี่ยนเลขบัญชี (<span id="admin-pending-bank-count">0</span>)
@@ -880,15 +881,33 @@
             <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> เปลี่ยนรหัสผ่านส่วนตัว</div>
             <div class="form-group">
               <label class="form-label" for="profile-old-password">รหัสผ่านเดิม</label>
-              <input type="password" id="profile-old-password" class="form-input" placeholder="กรอกรหัสผ่านเดิม">
+              <div class="pwd-input-wrap">
+                <input type="password" id="profile-old-password" class="form-input" placeholder="กรอกรหัสผ่านเดิม">
+                <button type="button" class="password-eye-btn" onclick="event.preventDefault(); togglePasswordField('profile-old-password', this);" title="แสดง/ซ่อน รหัสผ่าน" aria-label="แสดงหรือซ่อนรหัสผ่านเดิม">
+                  <svg class="lucide pwd-eye-open" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="lucide pwd-eye-closed" viewBox="0 0 24 24" style="display:none;"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                </button>
+              </div>
             </div>
             <div class="form-group">
               <label class="form-label" for="profile-new-password">รหัสผ่านใหม่</label>
-              <input type="password" id="profile-new-password" class="form-input" placeholder="กรอกรหัสผ่านใหม่">
+              <div class="pwd-input-wrap">
+                <input type="password" id="profile-new-password" class="form-input" placeholder="กรอกรหัสผ่านใหม่">
+                <button type="button" class="password-eye-btn" onclick="event.preventDefault(); togglePasswordField('profile-new-password', this);" title="แสดง/ซ่อน รหัสผ่าน" aria-label="แสดงหรือซ่อนรหัสผ่านใหม่">
+                  <svg class="lucide pwd-eye-open" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="lucide pwd-eye-closed" viewBox="0 0 24 24" style="display:none;"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                </button>
+              </div>
             </div>
             <div class="form-group">
               <label class="form-label" for="profile-confirm-password">ยืนยันรหัสผ่านใหม่</label>
-              <input type="password" id="profile-confirm-password" class="form-input" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง">
+              <div class="pwd-input-wrap">
+                <input type="password" id="profile-confirm-password" class="form-input" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง">
+                <button type="button" class="password-eye-btn" onclick="event.preventDefault(); togglePasswordField('profile-confirm-password', this);" title="แสดง/ซ่อน รหัสผ่าน" aria-label="แสดงหรือซ่อนยืนยันรหัสผ่านใหม่">
+                  <svg class="lucide pwd-eye-open" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="lucide pwd-eye-closed" viewBox="0 0 24 24" style="display:none;"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                </button>
+              </div>
             </div>
             <button class="btn btn-gold" onclick="changeMyPassword()" style="margin-top: 8px;">
               <svg class="lucide" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg> เปลี่ยนรหัสผ่าน
@@ -1235,13 +1254,13 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">ระบบ / สถาปัตยกรรม:</span>
                   <span style="font-size:1.05rem; font-weight:700; color:var(--text-accent);">
-                    เวอร์ชัน: v1.3.26 (Dual-Mode ERP)
+                    เวอร์ชัน: v1.3.27 (Dual-Mode ERP)
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">แพ็กเกจโปรแกรม:</span>
                   <span style="font-weight:600; color:var(--text-primary);" id="app-current-version-text">
-                    เวอร์ชันปัจจุบัน: v1.3.26
+                    เวอร์ชันปัจจุบัน: v1.3.27
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -1414,10 +1433,18 @@
 
               <!-- Submit Sale & Print Receipt Button -->
               <button type="button" class="btn btn-primary btn-block" id="btn-submit-pos-sale" onclick="submitPosSale()" style="padding: 14px; font-size: 1.05rem; font-weight: 700; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);">
-                <svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกการขาย & พิมพ์ใบเสร็จ (F9)
+                <svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกการขาย & พิมพ์ใบเสร็จ <span class="desktop-shortcut-hint">(F9)</span>
               </button>
             </div>
           </div>
+        </div>
+        <!-- Mobile Sticky POS Cart Bar (visible on <= 900px only when cart has items) -->
+        <div id="mobile-pos-cart-bar" class="mobile-pos-cart-bar no-print" style="display: none;">
+          <div class="mobile-pos-cart-info">
+            <span id="mobile-pos-cart-count" class="mobile-pos-cart-count">0 รายการ</span>
+            <strong id="mobile-pos-cart-total" class="mobile-pos-cart-total">0.00 ฿</strong>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="scrollToPosCart()">ดูตะกร้า / ชำระเงิน</button>
         </div>
       </div>
 
@@ -1601,21 +1628,21 @@
           <div id="mp-avatar" style="width: 64px; height: 64px; border-radius: 50%; background: var(--gradient-green); color: #ffffff; font-size: 1.8rem; font-weight: bold; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">?</div>
           <div style="flex: 1; min-width: 240px;">
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap;">
-              <span class="badge badge-green" id="mp-code-badge" style="font-size: 0.85rem; padding: 4px 10px;">ก00089</span>
+              <span class="badge badge-green" id="mp-code-badge" style="font-size: 0.85rem; padding: 4px 10px;">ก00088</span>
               <span class="badge badge-gold" style="font-size: 0.8rem; padding: 3px 8px;"><svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> สมาชิกสวนยาง</span>
             </div>
             <h2 id="mp-full-name" style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin: 2px 0 8px 0;">-</h2>
 
             <!-- Contact & Bank Info Rows -->
             <div style="display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; color: var(--text-secondary);">
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <div class="mp-info-action-row" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <span><svg class="lucide" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg> <strong>เบอร์โทรศัพท์:</strong> <span id="mp-phone-no" style="color: var(--text-primary); font-weight: 600;">ยังไม่ได้ระบุ</span></span>
-                <button class="btn btn-secondary btn-sm" onclick="openMemberEditPhoneModal()" style="padding: 2px 8px; font-size: 0.75rem;"><svg class="lucide" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg> แก้ไขเบอร์โทร</button>
-                <button class="btn btn-secondary btn-sm" onclick="openMemberChangePasswordModal()" style="padding: 2px 8px; font-size: 0.75rem;"><svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> เปลี่ยนรหัสผ่าน</button>
+                <button class="btn btn-secondary btn-sm mp-profile-action-btn" onclick="openMemberEditPhoneModal()" style="padding: 2px 8px; font-size: 0.75rem;"><svg class="lucide" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg> แก้ไขเบอร์โทร</button>
+                <button class="btn btn-secondary btn-sm mp-profile-action-btn" onclick="openMemberChangePasswordModal()" style="padding: 2px 8px; font-size: 0.75rem;"><svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> เปลี่ยนรหัสผ่าน</button>
               </div>
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <div class="mp-info-action-row" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <span><svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> <strong>เลขที่บัญชีธนาคาร:</strong> <span id="mp-account-no" style="font-family: monospace; font-weight: 600; color: var(--text-primary);">-</span></span>
-                <button class="btn btn-gold btn-sm" onclick="openMemberRequestBankModal()" style="padding: 2px 8px; font-size: 0.75rem;"><svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> ขอแก้ไขเลขบัญชี</button>
+                <button class="btn btn-gold btn-sm mp-profile-action-btn" onclick="openMemberRequestBankModal()" style="padding: 2px 8px; font-size: 0.75rem;"><svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> ขอแก้ไขเลขบัญชี</button>
               </div>
               <!-- Status Badge Container for Bank Change Requests -->
               <div id="mp-bank-request-status-box" style="margin-top: 4px; display: none;"></div>
@@ -1641,7 +1668,7 @@
       </div>
 
       <!-- Sales History Card -->
-      <div class="glass-card">
+      <div class="glass-card" id="mp-sales-history-card">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
           <div>
             <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin: 0;"><svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> ประวัติการขายยางของคุณ</h3>
@@ -1720,7 +1747,13 @@
         </div>
         <div class="form-group">
           <label class="form-label" for="user-password">รหัสผ่านเริ่มต้น</label>
-          <input type="password" id="user-password" class="form-input" placeholder="กรอกรหัสผ่าน">
+          <div class="pwd-input-wrap">
+            <input type="password" id="user-password" class="form-input" placeholder="กรอกรหัสผ่าน">
+            <button type="button" class="password-eye-btn" onclick="event.preventDefault(); togglePasswordField('user-password', this);" title="แสดง/ซ่อน รหัสผ่าน" aria-label="แสดงหรือซ่อนรหัสผ่าน">
+              <svg class="lucide pwd-eye-open" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="lucide pwd-eye-closed" viewBox="0 0 24 24" style="display:none;"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+            </button>
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label" for="user-role">ระดับสิทธิ์ (Role)</label>
@@ -2428,15 +2461,33 @@
       <div class="modal-body">
         <div class="form-group mb-3">
           <label class="form-label" for="mp-old-pwd">รหัสผ่านปัจจุบัน</label>
-          <input type="password" id="mp-old-pwd" class="form-input" placeholder="กรอกรหัสผ่านที่ใช้อยู่ในปัจจุบัน" required>
+          <div class="pwd-input-wrap">
+            <input type="password" id="mp-old-pwd" class="form-input" placeholder="กรอกรหัสผ่านที่ใช้อยู่ในปัจจุบัน" required>
+            <button type="button" class="password-eye-btn" onclick="event.preventDefault(); togglePasswordField('mp-old-pwd', this);" title="แสดง/ซ่อน รหัสผ่าน" aria-label="แสดงหรือซ่อนรหัสผ่านปัจจุบัน">
+              <svg class="lucide pwd-eye-open" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="lucide pwd-eye-closed" viewBox="0 0 24 24" style="display:none;"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+            </button>
+          </div>
         </div>
         <div class="form-group mb-3">
           <label class="form-label" for="mp-new-pwd">รหัสผ่านใหม่</label>
-          <input type="password" id="mp-new-pwd" class="form-input" placeholder="กรอกรหัสผ่านใหม่" required>
+          <div class="pwd-input-wrap">
+            <input type="password" id="mp-new-pwd" class="form-input" placeholder="กรอกรหัสผ่านใหม่" required>
+            <button type="button" class="password-eye-btn" onclick="event.preventDefault(); togglePasswordField('mp-new-pwd', this);" title="แสดง/ซ่อน รหัสผ่าน" aria-label="แสดงหรือซ่อนรหัสผ่านใหม่">
+              <svg class="lucide pwd-eye-open" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="lucide pwd-eye-closed" viewBox="0 0 24 24" style="display:none;"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+            </button>
+          </div>
         </div>
         <div class="form-group mb-3">
           <label class="form-label" for="mp-confirm-pwd">ยืนยันรหัสผ่านใหม่</label>
-          <input type="password" id="mp-confirm-pwd" class="form-input" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง" required>
+          <div class="pwd-input-wrap">
+            <input type="password" id="mp-confirm-pwd" class="form-input" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง" required>
+            <button type="button" class="password-eye-btn" onclick="event.preventDefault(); togglePasswordField('mp-confirm-pwd', this);" title="แสดง/ซ่อน รหัสผ่าน" aria-label="แสดงหรือซ่อนยืนยันรหัสผ่านใหม่">
+              <svg class="lucide pwd-eye-open" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="lucide pwd-eye-closed" viewBox="0 0 24 24" style="display:none;"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+            </button>
+          </div>
         </div>
       </div>
       <div class="modal-footer">

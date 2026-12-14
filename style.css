@@ -3952,6 +3952,64 @@ body[data-theme="industrial-dark"] #sync-progress-modal .modal-content {
 }
 
 /* ==========================================================================
+   PASSWORD VISIBILITY EYE BUTTONS (Universal across Mobile, Web & Desktop)
+   Hide Microsoft Edge native reveal icon to prevent duplicate double eyes
+   ========================================================================== */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
+.pwd-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.pwd-input-wrap .form-input {
+  width: 100%;
+  padding-right: 46px !important;
+}
+
+.pwd-input-wrap .password-eye-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  transition: color 120ms ease-out, background 120ms ease-out;
+}
+
+.pwd-input-wrap .password-eye-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+}
+
+.pwd-input-wrap .password-eye-btn .lucide {
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+
+/* Desktop default: show A4 2-copy receipt, hide mobile slip & mobile POS bar */
+.receipt-mobile-view,
+.mobile-pos-cart-bar,
+.history-sheet-backdrop {
+  display: none;
+}
+
+/* ==========================================================================
    CLEAN LEDGER MOBILE UI (Design 1 — Staff & Member Portal, <= 900px / <= 768px)
    Desktop (>= 901px) remains 100% unchanged!
    ========================================================================== */
@@ -4081,11 +4139,73 @@ body[data-theme="industrial-dark"] #sync-progress-modal .modal-content {
     background: #047857;
   }
 
-  /* Main content clears fixed Top Bar & Bottom Tab Bar cleanly */
+  /* Push Mobile Top Bar down when offline status banner is active */
+  body.offline-mode .mobile-top-bar {
+    top: 38px !important;
+  }
+
+  /* Main content clears fixed Top Bar & Bottom Tab Bar cleanly (beats Light Mode specificity!) */
+  body:not([data-theme="industrial-dark"]) #main-content,
+  body[data-theme="industrial-dark"] #main-content,
   #main-content {
     margin-left: 0 !important;
-    padding: calc(68px + env(safe-area-inset-top, 0px)) 12px calc(78px + env(safe-area-inset-bottom, 0px)) 12px !important;
+    padding: calc(68px + env(safe-area-inset-top, 0px)) 12px calc(82px + env(safe-area-inset-bottom, 0px)) 12px !important;
     width: 100% !important;
+  }
+
+  /* Avoid duplicating Mobile Top Bar round status & red close button on every screen */
+  #active-round-banner:not(.mobile-show-round-banner) {
+    display: none !important;
+  }
+
+  /* Hide desktop keyboard shortcut hints on mobile */
+  .desktop-shortcut-hint {
+    display: none !important;
+  }
+
+  /* Mobile Sticky POS Cart Bar above Bottom Tab Bar */
+  .mobile-pos-cart-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 14px;
+    background: var(--bg-secondary, #FFFFFF);
+    border: 1.5px solid #059669;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+    z-index: 940;
+  }
+
+  body[data-theme="industrial-dark"] .mobile-pos-cart-bar {
+    background: #1E2024;
+    border-color: #10B981;
+  }
+
+  .mobile-pos-cart-info {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+
+  .mobile-pos-cart-count {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+
+  .mobile-pos-cart-total {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #059669;
+    font-variant-numeric: tabular-nums;
+  }
+
+  body[data-theme="industrial-dark"] .mobile-pos-cart-total {
+    color: #10B981;
   }
 
   /* Fixed Clean Ledger Bottom Navigation Bar (Staff 5-Tab) */
@@ -4206,15 +4326,230 @@ body[data-theme="industrial-dark"] #sync-progress-modal .modal-content {
     gap: 8px !important;
   }
 
+  #section-purchase .trip-inputs > div,
   #section-purchase .trip-inputs input {
     flex: 1 1 130px !important;
     min-height: 44px;
     font-variant-numeric: tabular-nums;
   }
 
+  #section-purchase .trip-net {
+    min-width: auto !important;
+    text-align: left !important;
+  }
+
+  /* Store POS Mobile 2-column grid & larger +/- touch buttons */
+  #pos-products-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .pos-qty-btn {
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 1.05rem !important;
+  }
+
+  .pos-cart-row > div:first-child {
+    min-width: 100px !important;
+  }
+
   #save-transaction-btn {
     min-height: 48px !important;
     font-size: 0.98rem !important;
+  }
+
+  /* Mobile Digital Receipt Slip (replaces squished 8-column A4 copy on <= 768px screens; A4 2-copy print preserved!) */
+  .receipt-mobile-view {
+    display: block !important;
+  }
+  .receipt-a4-view {
+    display: none !important;
+  }
+  #receipt-modal .modal-body,
+  #store-receipt-modal .modal-body {
+    padding: 12px !important;
+  }
+  #receipt-modal .receipt-content,
+  #store-receipt-modal .receipt-content {
+    padding: 4px !important;
+    overflow-x: auto;
+  }
+  #receipt-modal .modal-footer {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 12px !important;
+  }
+  #receipt-modal .modal-footer .btn {
+    flex: 1 1 130px;
+    min-height: 42px;
+  }
+
+  .m-digital-slip {
+    background: #FFFFFF;
+    color: #0F172A;
+    border: 1px solid #CBD5E1;
+    border-radius: 10px;
+    padding: 14px;
+    font-family: 'Sarabun', 'IBM Plex Sans Thai', sans-serif;
+  }
+  .m-slip-header {
+    text-align: center;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #E2E8F0;
+  }
+  .m-slip-plant {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #0F172A;
+  }
+  .m-slip-addr {
+    font-size: 0.78rem;
+    color: #64748B;
+    margin-top: 2px;
+  }
+  .m-slip-badge {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #ECFDF5;
+    color: #059669;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+  .m-slip-hero {
+    margin: 12px 0;
+    padding: 12px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    text-align: center;
+  }
+  .m-slip-hero-label {
+    font-size: 0.78rem;
+    color: #475569;
+    font-weight: 600;
+  }
+  .m-slip-hero-amount {
+    font-size: 1.85rem;
+    font-weight: 900;
+    color: #059669;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    margin-top: 2px;
+  }
+  .m-slip-hero-amount span {
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+  .m-slip-hero-sub {
+    font-size: 0.8rem;
+    color: #64748B;
+    font-variant-numeric: tabular-nums;
+    margin-top: 4px;
+  }
+  .m-slip-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.88rem;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed #CBD5E1;
+  }
+  .m-slip-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .m-slip-row span {
+    color: #64748B;
+    flex-shrink: 0;
+  }
+  .m-slip-row strong {
+    color: #0F172A;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .m-slip-row strong.m-slip-accent {
+    color: #059669;
+    font-size: 0.98rem;
+  }
+  .m-slip-trips-box {
+    margin-top: 10px;
+  }
+  .m-slip-trips-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #475569;
+    margin-bottom: 6px;
+  }
+  .m-slip-trips-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .m-slip-chip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .m-slip-chip span { color: #64748B; font-size: 0.76rem; }
+  .m-slip-chip strong { color: #0F172A; }
+
+  /* History Mobile Bottom Action Sheet */
+  .history-sheet-backdrop.show {
+    display: block !important;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 2050;
+  }
+  #history-floating-action-menu.mobile-sheet {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    top: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 14px 14px 0 0 !important;
+    padding: 10px 14px calc(14px + env(safe-area-inset-bottom, 0px)) 14px !important;
+    z-index: 2100 !important;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.22) !important;
+  }
+  .mobile-sheet-handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border, #CBD5E1);
+    margin: 0 auto 10px auto;
+  }
+  .mobile-sheet-title {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  #history-floating-action-menu.mobile-sheet .floating-action-item {
+    min-height: 46px !important;
+    font-size: 0.95rem !important;
+    padding: 10px 14px !important;
+    border-radius: 8px !important;
+  }
+  #history-floating-action-menu.mobile-sheet .mobile-sheet-cancel {
+    justify-content: center;
+    margin-top: 6px;
+    background: var(--bg-tertiary) !important;
+    font-weight: 700;
   }
 
   /* Switch History & Member Portal tables to Clean Ledger Cards on mobile */
@@ -4468,6 +4803,18 @@ body[data-theme="industrial-dark"] #sync-progress-modal .modal-content {
     font-size: 1.12rem !important;
   }
 
+  /* Senior-friendly 42px+ touch buttons in Member Portal profile card */
+  #member-portal-page .mp-profile-action-btn {
+    min-height: 40px !important;
+    padding: 8px 12px !important;
+    font-size: 0.84rem !important;
+    border-radius: 8px !important;
+  }
+
+  #mp-sales-history-card {
+    scroll-margin-top: 76px;
+  }
+
   #member-portal-page .stats-grid {
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 10px !important;
@@ -4547,8 +4894,14 @@ body[data-theme="industrial-dark"] .podium-rank-3 { color: #f59e0b; }
   }
   .mobile-top-bar,
   .mobile-bottom-nav,
-  .mobile-only-cards {
+  .mobile-only-cards,
+  .mobile-pos-cart-bar,
+  .receipt-mobile-view,
+  .history-sheet-backdrop {
     display: none !important;
+  }
+  .receipt-a4-view {
+    display: block !important;
   }
 }
 
