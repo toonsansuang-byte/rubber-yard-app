@@ -101,6 +101,76 @@ async function showApp() {
 let currentMemberPortalPeriod = "all";
 let currentMemberPortalTxList = [];
 let currentMemberPortalRoundMap = {};
+let currentMemberMobileTab = "home";
+let currentMemberPortalFilteredCount = 0;
+
+function updateMemberMobileHeader() {
+  const hdr = document.getElementById('mp-mob-header');
+  if (!hdr) return;
+  const plantName = cachedSettings?.plantation_name || 'กยท.ท่าสะแก';
+  const shortPlant = plantName.includes('กยท.ท่าสะแก') ? 'กยท.ท่าสะแก' : plantName;
+  let formattedCode = String(currentMemberUser?.code || '');
+  if (formattedCode && !formattedCode.startsWith('ก')) {
+    formattedCode = 'ก' + formattedCode.padStart(5, '0');
+  }
+
+  if (currentMemberMobileTab === 'home') {
+    hdr.innerHTML = `
+      <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+        <div class="mp-mob-logo-circle">
+          <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+        </div>
+        <div style="min-width:0; line-height:1.25;">
+          <div style="font-size:0.9rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHTML(currentMemberUser?.name || '-')}</div>
+          <div style="font-size:0.72rem; color:var(--text-muted, #64748B); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHTML(shortPlant)} · <span style="font-weight:600; font-variant-numeric:tabular-nums;">${escapeHTML(formattedCode || '-')}</span></div>
+        </div>
+      </div>
+      <span style="font-size:0.72rem; font-weight:600; color:var(--text-muted, #64748B); flex-shrink:0;">สมาชิก</span>
+    `;
+  } else {
+    const titles = {
+      history: 'ประวัติการขายยาง',
+      shares: 'หุ้นของฉัน',
+      profile: 'ข้อมูลฉัน'
+    };
+    const rightMeta = currentMemberMobileTab === 'history'
+      ? `<span style="font-size:0.75rem; color:var(--text-muted, #64748B); font-variant-numeric:tabular-nums;">${currentMemberPortalFilteredCount} รายการ</span>`
+      : '';
+    hdr.innerHTML = `<div style="font-size:1rem; font-weight:700;">${titles[currentMemberMobileTab] || ''}</div>${rightMeta}`;
+  }
+}
+
+function switchMemberMobileTab(tab) {
+  currentMemberMobileTab = tab;
+  ['home', 'history', 'shares', 'profile'].forEach(t => {
+    const pane = document.getElementById('mp-mob-pane-' + t);
+    const btn = document.getElementById('mp-mtab-' + t);
+    if (pane) pane.classList.toggle('active', t === tab);
+    if (btn) btn.classList.toggle('active', t === tab);
+  });
+  updateMemberMobileHeader();
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function confirmMemberMobileLogout() {
+  const modal = document.getElementById('confirm-modal');
+  const msg = document.getElementById('confirm-message');
+  const btn = document.getElementById('confirm-action-btn');
+  if (modal && msg && btn) {
+    msg.innerHTML = 'ต้องการออกจากระบบใช่หรือไม่?<br><small style="color:var(--text-muted);">ครั้งหน้าจะต้องกรอกรหัสสมาชิกและรหัสผ่านใหม่อีกครั้ง</small>';
+    btn.onclick = () => {
+      if (typeof closeConfirmModal === 'function') closeConfirmModal();
+      else modal.classList.remove('show');
+      if (typeof handleMemberLogout === 'function') handleMemberLogout();
+    };
+    modal.classList.add('show');
+  } else if (typeof handleMemberLogout === 'function') {
+    handleMemberLogout();
+  }
+}
+
+window.switchMemberMobileTab = switchMemberMobileTab;
+window.confirmMemberMobileLogout = confirmMemberMobileLogout;
 
 async function showMemberPortalApp() {
   document.getElementById('login-page').style.display = 'none';
@@ -133,8 +203,21 @@ async function showMemberPortalApp() {
     if (accountNo) accountNo.textContent = currentMemberUser.account_no || 'ยังไม่ได้ระบุ';
     if (phoneNo) phoneNo.textContent = currentMemberUser.phone || 'ยังไม่ได้ระบุ';
     if (avatar) avatar.textContent = (currentMemberUser.name || 'M')[0];
+
+    // Sync Mobile Native Profile Fields
+    const mAvatar = document.getElementById('mp-mob-avatar');
+    const mName = document.getElementById('mp-mob-fullname');
+    const mCode = document.getElementById('mp-mob-code');
+    const mPhone = document.getElementById('mp-mob-phone');
+    const mAcc = document.getElementById('mp-mob-account');
+    if (mAvatar) mAvatar.textContent = (currentMemberUser.name || 'M')[0];
+    if (mName) mName.textContent = currentMemberUser.name || '-';
+    if (mCode) mCode.textContent = formattedCode;
+    if (mPhone) mPhone.textContent = currentMemberUser.phone || 'ยังไม่ได้ระบุ';
+    if (mAcc) mAcc.textContent = currentMemberUser.account_no || 'ยังไม่ได้ระบุ';
   }
 
+  switchMemberMobileTab('home');
   await loadCurrentRound();
   await fetchMemberPortalTransactions();
   await fetchMemberBankRequestStatus();
@@ -221,11 +304,10 @@ async function fetchMemberPortalTransactions() {
 function setMemberPortalPeriod(period) {
   currentMemberPortalPeriod = period;
   ['all', 'month', 'round'].forEach(p => {
-    const btn = document.getElementById('mp-btn-' + p);
-    if (btn) {
-      if (p === period) btn.classList.add('active');
-      else btn.classList.remove('active');
-    }
+    ['mp-btn-', 'mp-mhome-btn-', 'mp-mhist-btn-'].forEach(prefix => {
+      const btn = document.getElementById(prefix + p);
+      if (btn) btn.classList.toggle('active', p === period);
+    });
   });
   renderMemberPortalTable();
 }
@@ -273,15 +355,36 @@ function renderMemberPortalTable() {
   if (aEl) aEl.innerHTML = `${formatNumber(totalAmount)} <span class="unit">บาท</span>`;
   if (tEl) tEl.innerHTML = `${totalTrips} <span class="unit">ครั้ง</span>`;
 
+  // Sync Pro Native Mobile Ledger Metrics
+  currentMemberPortalFilteredCount = filtered.length;
+  const mMoney = document.getElementById('mp-mob-hero-money');
+  const mKg = document.getElementById('mp-mob-hero-kg');
+  const mCnt = document.getElementById('mp-mob-hero-cnt');
+  if (mMoney) mMoney.textContent = formatNumber(totalAmount);
+  if (mKg) mKg.innerHTML = `${formatNumber(totalWeight)} <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted, #64748B);">กก.</span>`;
+  if (mCnt) mCnt.innerHTML = `${totalTrips} <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted, #64748B);">ครั้ง</span>`;
+  updateMemberMobileHeader();
+
   const tbody = document.getElementById('mp-history-table-body');
   const emptyState = document.getElementById('mp-history-empty');
   const mpCardsEl = document.getElementById('mp-mobile-cards');
+  const mHomeList = document.getElementById('mp-mob-home-list');
+  const mHomeHint = document.getElementById('mp-mob-home-hint');
+  const mFullList = document.getElementById('mp-mob-full-list');
+  const mEmpty = document.getElementById('mp-mob-empty');
 
   if (!tbody) return;
 
   if (filtered.length === 0) {
     tbody.innerHTML = '';
     if (mpCardsEl) mpCardsEl.innerHTML = '';
+    const emptyText = (currentMemberPortalPeriod === 'round' && !currentRound)
+      ? 'ขณะนี้ยังไม่มีรอบการรับซื้อที่เปิดอยู่ (กด "ทั้งหมด" เพื่อดูประวัติ)'
+      : 'ยังไม่มีประวัติการขายยางในตัวกรองนี้';
+    if (mHomeList) mHomeList.innerHTML = `<div style="padding:28px 16px; text-align:center; font-size:0.84rem; color:var(--text-muted, #64748B);">${emptyText}</div>`;
+    if (mHomeHint) mHomeHint.style.display = 'none';
+    if (mFullList) mFullList.innerHTML = '';
+    if (mEmpty) { mEmpty.textContent = emptyText; mEmpty.style.display = 'block'; }
     if (emptyState) {
       emptyState.style.display = 'block';
       const emptyMsg = emptyState.querySelector('p');
@@ -296,6 +399,8 @@ function renderMemberPortalTable() {
     if (tbody.closest('.table-container')) tbody.closest('.table-container').style.display = 'none';
   } else {
     if (emptyState) emptyState.style.display = 'none';
+    if (mEmpty) mEmpty.style.display = 'none';
+    if (mHomeHint) mHomeHint.style.display = 'block';
     if (tbody.closest('.table-container')) tbody.closest('.table-container').style.display = 'block';
 
     tbody.innerHTML = filtered.map(t => {
@@ -321,34 +426,33 @@ function renderMemberPortalTable() {
       `;
     }).join('');
 
-    // Clean Ledger Mobile Bill Cards for Member Portal (shown on <= 768px only)
-    if (mpCardsEl) {
-      mpCardsEl.innerHTML = filtered.map(t => {
-        const roundTitle = t.round_title || 'นอกรอบ';
-        const safeId = String(t.id || '').replace(/'/g, "\\'");
-        const wtStr = formatNumber(t.final_weight || t.net_weight);
-        const rateStr = formatNumber(t.price_per_kg);
-        const totalStr = formatNumber(t.total_price);
-        return `
-          <article class="m-ledger-card m-mp-card" onclick="showReceiptFromMemberPortal('${safeId}')">
-            <div class="m-card-top">
-              <span class="badge ${t.round_title ? 'badge-green' : 'badge-gray'}">${escapeHTML(roundTitle)}</span>
-              <span class="m-card-date">${formatDateTime(t.date)}</span>
+    const buildMobileStmtRow = (t) => {
+      const roundTitle = t.round_title || 'นอกรอบ';
+      const safeId = String(t.id || '').replace(/'/g, "\\'");
+      const wtStr = formatNumber(t.final_weight || t.net_weight);
+      const totalStr = formatNumber(t.total_price);
+      const typeLabel = t.rubber_type === 'overnight' ? 'ยางพักคืน' : 'ยางก้อนถ้วย';
+      return `
+        <button type="button" class="mp-mob-stmt-row" onclick="showReceiptFromMemberPortal('${safeId}')">
+          <div style="min-width:0; flex:1;">
+            <div style="font-size:0.88rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              ${escapeHTML(roundTitle)} <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted, #64748B);">· ${typeLabel}</span>
             </div>
-            <div class="m-card-numbers">
-              <div>
-                <div class="m-num-val">${wtStr} <span class="m-num-unit">กก.</span></div>
-                <div class="m-num-sub">${getRubberTypeBadge(t.rubber_type)} · ${t.trip_count || 1} เที่ยว · ${rateStr} ฿/กก.</div>
-              </div>
-              <div class="m-num-right">
-                <div class="m-num-price">${totalStr} <span class="m-num-unit">฿</span></div>
-                <div class="m-mp-receipt-link">ดูใบเสร็จ &rarr;</div>
-              </div>
+            <div style="font-size:0.75rem; color:var(--text-muted, #64748B); font-variant-numeric:tabular-nums; margin-top:2px;">
+              ${formatDateTime(t.date)} · ${wtStr} กก.
             </div>
-          </article>
-        `;
-      }).join('');
-    }
+          </div>
+          <div style="text-align:right; flex-shrink:0; font-variant-numeric:tabular-nums;">
+            <div style="font-size:0.92rem; font-weight:700;">${totalStr} ฿</div>
+            <div style="font-size:0.72rem; font-weight:700; color:#059669; margin-top:2px;">ใบเสร็จ &rsaquo;</div>
+          </div>
+        </button>
+      `;
+    };
+
+    if (mHomeList) mHomeList.innerHTML = filtered.slice(0, 4).map(buildMobileStmtRow).join('');
+    if (mFullList) mFullList.innerHTML = filtered.map(buildMobileStmtRow).join('');
+    if (mpCardsEl) mpCardsEl.innerHTML = '';
   }
 }
 
@@ -443,6 +547,8 @@ async function saveMemberPhone() {
 
     const phoneNoEl = document.getElementById('mp-phone-no');
     if (phoneNoEl) phoneNoEl.textContent = newPhone;
+    const mobPhoneEl = document.getElementById('mp-mob-phone');
+    if (mobPhoneEl) mobPhoneEl.textContent = newPhone;
 
     closeMemberEditPhoneModal();
     showToast(cloudUpdated ? 'อัปเดตเบอร์โทรศัพท์เรียบร้อยแล้ว!' : 'บันทึกเบอร์โทรในเครื่องแล้ว (จะซิงค์ขึ้นเซิร์ฟเวอร์อัตโนมัติเมื่อออนไลน์)');
@@ -616,8 +722,15 @@ async function fetchMemberBankRequestStatus() {
     } else {
       statusBox.style.display = 'none';
     }
+    const mobStatusBox = document.getElementById('mp-mob-bank-status');
+    if (mobStatusBox) {
+      mobStatusBox.style.display = statusBox.style.display;
+      mobStatusBox.innerHTML = statusBox.innerHTML;
+    }
   } catch (e) {
     statusBox.style.display = 'none';
+    const mobStatusBox = document.getElementById('mp-mob-bank-status');
+    if (mobStatusBox) mobStatusBox.style.display = 'none';
   }
 }
 
