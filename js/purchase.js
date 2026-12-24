@@ -322,12 +322,9 @@ function renderTrips() {
 
     return `
       <div class="trip-item ${isDirectRubber ? 'trip-item-direct' : ''}" id="trip-item-${i}">
-        <div class="trip-header">
+        <div class="trip-inputs trip-row-compact">
           <span class="trip-number">เที่ยวที่ ${i + 1}</span>
-          ${trips.length > 1 ? `<button class="btn btn-danger btn-icon btn-sm" onclick="removeTrip(${i})" title="ลบเที่ยวนี้">${UI_ICON_TRASH}</button>` : ''}
-        </div>
-        <div class="trip-inputs">
-          <div style="flex:1;">
+          <div class="trip-input-wrap">
             <input type="number" class="form-input trip-gross-input" data-index="${i}"
                    placeholder="น้ำหนักชั่งได้ (กก.)" step="0.01" min="0"
                    value="${trip.grossWeight || ''}"
@@ -339,8 +336,11 @@ function renderTrips() {
               ? `สุทธิ: ${formatNumber(net)} กก. (ชั่งเฉพาะยาง)` 
               : `สุทธิ: ${formatNumber(net)} กก.`}
           </div>
+          <div class="trip-del-slot">
+            ${trips.length > 1 ? `<button type="button" class="btn btn-danger btn-icon btn-sm" onclick="removeTrip(${i})" title="ลบเที่ยวนี้">${UI_ICON_TRASH}</button>` : ''}
+          </div>
         </div>
-        <div class="trip-info-box" id="trip-direct-box-${i}" style="display: ${isDirectRubber ? 'block' : 'none'}; padding: 8px 12px; font-size: 0.8rem; margin-top: 8px;">
+        <div class="trip-info-box" id="trip-direct-box-${i}" style="display: ${isDirectRubber ? 'block' : 'none'}; padding: 6px 10px; font-size: 0.78rem; margin-top: 6px;">
           ${UI_ICON_ALERT} <strong>ชั่งเฉพาะยาง / เศษยาง:</strong> น้ำหนักชั่ง (${formatNumber(trip.grossWeight)} กก.) น้อยกว่ารถเข็น (${formatNumber(cartWeight)} กก.) ระบบจึงคิดสุทธิ <strong>${formatNumber(net)} กก.</strong> โดยไม่หักรถเข็น
         </div>
       </div>
@@ -687,7 +687,11 @@ function calculatePrice() {
   const finalWeight = Math.round(Math.max(0, totalNet - deductionAmount) * 100) / 100;
   const totalPrice = Math.round((finalWeight * netPricePerKg) * 100) / 100;
 
-  document.getElementById('calc-trips-detail').innerHTML = detailHtml.join('');
+  const tripsDetailEl = document.getElementById('calc-trips-detail');
+  if (tripsDetailEl) {
+    tripsDetailEl.innerHTML = detailHtml.join('');
+    tripsDetailEl.scrollTop = tripsDetailEl.scrollHeight;
+  }
   document.getElementById('calc-total-net').textContent = `${formatNumber(totalNet)} กก.`;
   document.getElementById('calc-final-weight').textContent = `${formatNumber(finalWeight)} กก.`;
   document.getElementById('calc-total-price').textContent = `${formatNumber(totalPrice)} บาท`;
