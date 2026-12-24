@@ -191,7 +191,7 @@ body {
   background: var(--bg-primary);
   color: var(--text-primary);
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -3418,12 +3418,115 @@ body:not([data-theme="industrial-dark"]) .member-header #mp-header-name {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  max-height: calc(100vh - 32px);
 }
 
 #section-purchase .calc-result-wrapper {
   margin-top: 0;
-  position: sticky;
-  top: 20px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+}
+
+#section-purchase .calc-result {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#section-purchase #calc-trips-detail {
+  max-height: clamp(84px, 24vh, 220px);
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+#section-purchase #calc-trips-detail::-webkit-scrollbar {
+  width: 5px;
+}
+
+#section-purchase #calc-trips-detail::-webkit-scrollbar-thumb {
+  background: var(--border-hover, #CBD5E1);
+  border-radius: 4px;
+}
+
+/* Compact 1-Line Trip Row (Option 1 — cuts vertical height in half for laptops) */
+#section-purchase .trip-item {
+  padding: 7px 10px !important;
+  margin-bottom: 6px !important;
+}
+
+#section-purchase .trip-row-compact {
+  display: grid;
+  grid-template-columns: 64px minmax(105px, 1fr) auto 32px;
+  align-items: center;
+  gap: 10px;
+}
+
+#section-purchase .trip-row-compact .trip-number {
+  white-space: nowrap;
+  font-size: 0.82rem !important;
+}
+
+#section-purchase .trip-row-compact .trip-input-wrap {
+  min-width: 0;
+}
+
+#section-purchase .trip-row-compact .trip-gross-input {
+  padding: 7px 10px !important;
+  height: 36px;
+}
+
+#section-purchase .trip-row-compact .trip-net {
+  min-width: 112px;
+  font-size: 0.84rem !important;
+  white-space: nowrap;
+  text-align: right;
+}
+
+#section-purchase .trip-row-compact .trip-del-slot {
+  width: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Short-screen Laptop Fit (1366x768 @ 125% scaling): tighten summary panel spacing so Save button never clips */
+@media (max-height: 820px) and (min-width: 1025px) {
+  #section-purchase .purchase-right-col,
+  #section-purchase .calc-result-wrapper {
+    top: 10px;
+    max-height: calc(100vh - 20px);
+  }
+  body:not([data-theme="industrial-dark"]) #section-purchase .calc-result,
+  #section-purchase .calc-result {
+    padding: 14px 16px !important;
+  }
+  #section-purchase .calc-result-title {
+    margin-bottom: 8px !important;
+    padding-bottom: 8px !important;
+  }
+  #section-purchase #calc-trips-detail {
+    max-height: clamp(72px, 20vh, 155px);
+  }
+  #section-purchase .calc-row {
+    padding: 5px 0 !important;
+  }
+  #section-purchase .calc-total {
+    margin-top: 10px !important;
+    padding: 10px 14px !important;
+  }
+  #section-purchase .calc-total .value {
+    font-size: 1.75rem !important;
+  }
+  #section-purchase .save-transaction-cta {
+    margin-top: 10px !important;
+    padding: 11px 16px !important;
+  }
 }
 
 #section-purchase .purchase-card {
@@ -3547,13 +3650,13 @@ body:not([data-theme="industrial-dark"]) #section-purchase .selected-member-card
   color: #64748B !important;
 }
 
-/* Trip items (Clean ledger rows) */
+/* Trip items (Clean ledger rows — compact 1-line for laptops) */
 body:not([data-theme="industrial-dark"]) #section-purchase .trip-item {
   background: #F8FAFC !important;
   border: 1px solid #E2E8F0 !important;
   border-radius: 6px !important;
-  padding: 12px 14px !important;
-  margin-bottom: 8px !important;
+  padding: 7px 10px !important;
+  margin-bottom: 6px !important;
   animation: none !important;
 }
 
@@ -3716,14 +3819,35 @@ body[data-theme="industrial-dark"] #section-purchase .calc-total .value {
   #section-purchase .purchase-grid {
     grid-template-columns: 1fr;
   }
+  #section-purchase .purchase-right-col,
   #section-purchase .calc-result-wrapper {
     position: static;
+    max-height: none;
+  }
+  #section-purchase #calc-trips-detail {
+    max-height: none;
   }
 }
 
 @media (max-width: 640px) {
   #section-purchase .purchase-two-inputs {
     grid-template-columns: 1fr;
+  }
+  #section-purchase .trip-row-compact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  #section-purchase .trip-row-compact .trip-input-wrap {
+    flex: 1 1 130px;
+  }
+  #section-purchase .trip-row-compact .trip-gross-input {
+    height: 44px;
+  }
+  #section-purchase .trip-row-compact .trip-net {
+    min-width: auto;
+    text-align: left;
   }
 }
 
