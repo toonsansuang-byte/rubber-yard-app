@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="description" content="ระบบจัดการลานยางพาราชุมชน - รับซื้อยาง คำนวณน้ำหนัก คำนวณราคา">
   <meta name="theme-color" content="#059669">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="shortcut icon" href="assets/favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=2.4">
+  <link rel="stylesheet" href="style.css?v=2.6">
   <script>
     (function() {
       try {
@@ -207,16 +207,19 @@
       </div>
 
       <div class="sidebar-footer">
-        <div class="user-profile-badge mb-2">
-          <div class="user-avatar" id="sidebar-user-avatar">?</div>
-          <div class="user-info-text">
-            <div class="user-name" id="sidebar-user-name">ผู้ใช้</div>
-            <div class="user-role-badge" id="sidebar-user-role">พนักงาน</div>
+        <div class="sidebar-footer-card">
+          <div class="user-profile-badge mb-2">
+            <div class="user-avatar" id="sidebar-user-avatar">?</div>
+            <div class="user-info-text">
+              <div class="user-name" id="sidebar-user-name">ผู้ใช้</div>
+              <div class="user-role-badge" id="sidebar-user-role">พนักงาน</div>
+            </div>
           </div>
+          <a class="sidebar-link logout" onclick="handleLogout()" id="logout-btn">
+            <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg></span>
+            <span class="logout-text-full">ออกจากระบบ</span><span class="logout-text-short">ออก</span>
+          </a>
         </div>
-        <a class="sidebar-link logout" onclick="handleLogout()" id="logout-btn">
-          <span class="nav-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg></span> ออกจากระบบ
-        </a>
       </div>
     </nav>
 
@@ -2920,7 +2923,7 @@
   <script src="libs/supabase.js"></script>
   <script src="js/utils.js"></script>
   <script src="js/db.js"></script>
-    <script src="js/auth.js"></script>
+    <script src="js/auth.js?v=1.3.29c"></script>
   <script src="js/members.js"></script>
     <script src="js/purchase.js"></script>
   <script src="js/raot-logo.js"></script>
