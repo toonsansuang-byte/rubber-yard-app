@@ -349,6 +349,15 @@
         localStorage.setItem('rb_user', JSON.stringify(window.currentUser));
         if (errorEl) errorEl.classList.remove('show');
 
+        // Dismiss mobile keyboard & reset viewport scroll cleanly (prevents iOS stuck zoom)
+        try {
+          if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+          }
+          window.scrollTo(0, 0);
+          setTimeout(() => window.scrollTo(0, 0), 60);
+        } catch (e) {}
+
         // Show App UI
         if (typeof window.showApp === 'function') {
           await window.showApp();
@@ -633,6 +642,15 @@
         sessionStorage.setItem('rb_member_session', 'logged_in');
         sessionStorage.setItem('rb_member_user', JSON.stringify(window.currentMemberUser));
         if (errorEl) errorEl.classList.remove('show');
+
+        // Dismiss mobile keyboard & reset viewport scroll cleanly (prevents iOS stuck zoom)
+        try {
+          if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+          }
+          window.scrollTo(0, 0);
+          setTimeout(() => window.scrollTo(0, 0), 60);
+        } catch (e) {}
 
         if (typeof window.showMemberPortalApp === 'function') {
           await window.showMemberPortalApp();
