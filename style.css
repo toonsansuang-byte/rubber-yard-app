@@ -5010,12 +5010,64 @@ body[data-theme="industrial-dark"] .podium-rank-1 { color: #fbbf24; }
 body[data-theme="industrial-dark"] .podium-rank-2 { color: #e2e8f0; }
 body[data-theme="industrial-dark"] .podium-rank-3 { color: #f59e0b; }
 
+/* Polite License & Maintenance Renewal Banner (Light & Matte Dark) */
+.license-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  margin-bottom: 14px;
+  border-radius: 6px;
+  border: 1px solid #F59E0B;
+  background: #FFFBEB;
+  color: #92400E;
+  font-variant-numeric: tabular-nums;
+}
+.license-banner.is-locked {
+  border-color: #DC2626;
+  background: #FEF2F2;
+  color: #991B1B;
+}
+.license-banner-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.license-banner-left .lucide {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.license-banner-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.license-banner-sub {
+  font-size: 0.8rem;
+  opacity: 0.9;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+body[data-theme="industrial-dark"] .license-banner.is-warn {
+  background: #2B2314;
+  border-color: #B45309;
+  color: #FDE68A;
+}
+body[data-theme="industrial-dark"] .license-banner.is-locked {
+  background: #2C1618;
+  border-color: #B91C1C;
+  color: #FECACA;
+}
+
 /* Universal Print Immunity: Force white background & black text when printing regardless of active theme */
 @media print {
   body, body[data-theme="minimal-pos"], body[data-theme="agro-fintech"], body[data-theme="industrial-dark"] {
     background: #FFFFFF !important;
     color: #000000 !important;
   }
+  .license-banner,
   .mobile-top-bar,
   .mobile-bottom-nav,
   .mobile-only-cards,

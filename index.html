@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="ลานยางชุมชน">
   <title>ลานยางพาราชุมชน | ระบบจัดการรับซื้อยาง</title>
-  <link rel="manifest" href="manifest.json?v=1.3.28">
+  <link rel="manifest" href="manifest.json?v=1.3.29">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="shortcut icon" href="assets/favicon-32.png">
@@ -222,6 +222,18 @@
 
     <!-- Main Content -->
     <main id="main-content">
+
+      <!-- Polite License & Maintenance Renewal Banner (Admin/Staff only, hidden by default) -->
+      <div id="license-renewal-banner" class="license-banner no-print" style="display:none;" role="status" aria-live="polite">
+        <div class="license-banner-left">
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+          <div>
+            <div id="license-banner-title" class="license-banner-title"></div>
+            <div id="license-banner-sub" class="license-banner-sub"></div>
+          </div>
+        </div>
+        <button type="button" id="license-banner-dismiss" class="btn btn-secondary btn-sm" onclick="dismissLicenseBanner()" style="flex-shrink:0;">รับทราบ</button>
+      </div>
 
       <!-- Active Round Global Status Banner -->
       <div class="active-round-banner glass-card mobile-show-round-banner" id="active-round-banner">
@@ -1254,13 +1266,13 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">ระบบ / สถาปัตยกรรม:</span>
                   <span style="font-size:1.05rem; font-weight:700; color:var(--text-accent);">
-                    เวอร์ชัน: v1.3.28 (Dual-Mode ERP)
+                    เวอร์ชัน: v1.3.29 (Dual-Mode ERP)
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">แพ็กเกจโปรแกรม:</span>
                   <span style="font-weight:600; color:var(--text-primary);" id="app-current-version-text">
-                    เวอร์ชันปัจจุบัน: v1.3.28
+                    เวอร์ชันปัจจุบัน: v1.3.29
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -1274,6 +1286,90 @@
                     <svg class="lucide" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> ตรวจสอบการอัปเดต
                   </button>
                 </div>
+              </div>
+            </div>
+
+            <!-- License & Annual Maintenance Status Card (Visible to Admin / Committee) -->
+            <div class="glass-card" id="license-status-card">
+              <div class="settings-section-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="display:inline-flex; align-items:center; gap:8px;"><svg class="lucide" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg> สถานะสิทธิ์ใช้งาน &amp; รอบดูแลระบบประจำปี</span>
+                <span id="lic-status-badge" class="badge badge-green">สิทธิ์ใช้งานปกติ (Active)</span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:12px; padding:16px; border-radius:var(--radius-md); border:1px solid var(--border); background:var(--bg-secondary);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid var(--border); padding-bottom:10px;">
+                  <span style="color:var(--text-secondary); font-size:0.88rem;">แพ็กเกจสิทธิ์การใช้งาน:</span>
+                  <strong id="lic-plan-text" style="color:var(--text-primary);">สิทธิ์ใช้งานจริง (ฟรีค่าดูแลปีแรก)</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid var(--border); padding-bottom:10px;">
+                  <span style="color:var(--text-secondary); font-size:0.88rem;">วันครบกำหนดดูแลระบบรอบถัดไป:</span>
+                  <strong id="lic-expiry-text" style="color:var(--text-accent); font-variant-numeric:tabular-nums;">31 ม.ค. 2571</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid var(--border); padding-bottom:10px;">
+                  <span style="color:var(--text-secondary); font-size:0.88rem;">อัตราค่าดูแลและสำรองข้อมูลรายปี:</span>
+                  <strong id="lic-fee-text" style="color:var(--text-primary); font-variant-numeric:tabular-nums;">2,000 บาท / ปี</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid var(--border); padding-bottom:10px;">
+                  <span style="color:var(--text-secondary); font-size:0.88rem;">ผู้ดูแลระบบ / ติดต่อต่ออายุ:</span>
+                  <strong id="lic-support-text" style="color:var(--text-primary);">ผู้ดูแลระบบ</strong>
+                </div>
+                <div style="font-size:0.82rem; color:var(--text-secondary);" id="lic-note-text">
+                  ค่าดูแลระบบและสำรองข้อมูลรายปี รอบถัดไป มกราคม 2571
+                </div>
+              </div>
+            </div>
+
+            <!-- Super Admin Remote Control Panel (Hidden from normal admins/staff; visible ONLY to admin / SANSUANG) -->
+            <div class="glass-card" id="super-admin-license-card" style="display:none; border-left:3px solid var(--accent);">
+              <div class="settings-section-title">
+                <svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                แผงควบคุมสิทธิ์ &amp; แจ้งเตือนรายปี (เฉพาะ Super Admin)
+              </div>
+              <p style="font-size:0.82rem; color:var(--text-secondary); margin:0 0 14px 0;">
+                แผงนี้มองเห็นเฉพาะบัญชีผู้ดูแลหลัก (<code>admin</code> / <code>SANSUANG</code>) เท่านั้น ใช้ตั้งวันครบกำหนดค่าดูแลหรือเปลี่ยนสถานะสิทธิ์จากระยะไกล
+              </p>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" for="lic-edit-status">สถานะสิทธิ์ระบบ</label>
+                  <select id="lic-edit-status" class="form-input">
+                    <option value="active">ใช้งานปกติ (Active — แจ้งเตือนเฉพาะใกล้ครบกำหนด)</option>
+                    <option value="warn">แสดงแถบแจ้งเตือนชำระค่าดูแลทันที (Soft Warning)</option>
+                    <option value="readonly_lock">ระงับการบันทึกชั่วคราว — ดูข้อมูลเก่าได้อย่างเดียว (Read-Only)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" for="lic-edit-plan">ชื่อแพ็กเกจ / เงื่อนไข</label>
+                  <input type="text" id="lic-edit-plan" class="form-input" placeholder="เช่น สิทธิ์ใช้งานจริง (ฟรีค่าดูแลปีแรก)">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" for="lic-edit-expiry">วันครบกำหนดรอบถัดไป (ค.ศ.)</label>
+                  <input type="date" id="lic-edit-expiry" class="form-input">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" for="lic-edit-fee">ค่าดูแลรายปี (บาท)</label>
+                  <input type="number" id="lic-edit-fee" class="form-input" min="0" step="100" value="2000">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" for="lic-edit-warn-days">แจ้งเตือนล่วงหน้า (วัน)</label>
+                  <input type="number" id="lic-edit-warn-days" class="form-input" min="0" max="180" value="30">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" for="lic-edit-support-name">ชื่อผู้ดูแลระบบ</label>
+                  <input type="text" id="lic-edit-support-name" class="form-input" placeholder="เช่น คุณตูน (ผู้ดูแลระบบ)">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" for="lic-edit-support-phone">เบอร์โทรติดต่อต่ออายุ</label>
+                  <input type="text" id="lic-edit-support-phone" class="form-input" placeholder="เช่น 08x-xxx-xxxx">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" for="lic-edit-note">หมายเหตุเงื่อนไขการดูแล</label>
+                  <input type="text" id="lic-edit-note" class="form-input" placeholder="เช่น ครอบคลุมแก้บั๊กและสำรองข้อมูลรายปี">
+                </div>
+              </div>
+              <div style="margin-top:14px; display:flex; justify-content:flex-end;">
+                <button type="button" class="btn btn-primary" onclick="saveLicenseConfig()">
+                  <svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
+                  บันทึกสถานะสิทธิ์ระบบ
+                </button>
               </div>
             </div>
           </div>
@@ -1743,7 +1839,20 @@
         </div>
         <div class="form-group">
           <label class="form-label" for="user-position">ตำแหน่ง (Position)</label>
-          <input type="text" id="user-position" class="form-input" placeholder="เช่น ประธานกรรมการ, พนักงาน, เหรัญญิก">
+          <select id="user-position" class="form-input" onchange="toggleCustomUserPosition()">
+            <option value="">-- เลือกตำแหน่ง --</option>
+            <option value="ประธานกรรมการ">ประธานกรรมการ</option>
+            <option value="รองประธานกรรมการ">รองประธานกรรมการ</option>
+            <option value="เหรัญญิก">เหรัญญิก</option>
+            <option value="เลขานุการ">เลขานุการ</option>
+            <option value="กรรมการ">กรรมการ</option>
+            <option value="ผู้จัดการลานยาง">ผู้จัดการลานยาง</option>
+            <option value="เจ้าหน้าที่การเงิน / บัญชี">เจ้าหน้าที่การเงิน / บัญชี</option>
+            <option value="พนักงานหน้าลาน / ชั่งยาง">พนักงานหน้าลาน / ชั่งยาง</option>
+            <option value="พนักงานร้านค้าเคมีภัณฑ์">พนักงานร้านค้าเคมีภัณฑ์</option>
+            <option value="__custom__">อื่นๆ (ระบุเอง)</option>
+          </select>
+          <input type="text" id="user-position-custom" class="form-input" placeholder="ระบุตำแหน่งอื่นๆ..." style="display:none; margin-top:8px;">
         </div>
         <div class="form-group">
           <label class="form-label" for="user-password">รหัสผ่านเริ่มต้น</label>

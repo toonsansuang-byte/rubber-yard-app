@@ -1297,7 +1297,7 @@ function initRealtimeSubscriptions() {
                 'auction_buyer', 'price_cup', 'price_overnight', 'price_sheet', 'price_latex',
                 'yard_fee', 'owner_fee', 'committee_fee', 'worker_fee', 'fund_fee',
                 'default_cart_weight', 'deduction_percent', 'dual_station_mode',
-                'show_payer_name', 'theme_mode'
+                'show_payer_name', 'theme_mode', 'license_config'
               ];
               const upd = {};
               for (const k of WHITELIST) {
@@ -1561,6 +1561,9 @@ function updateUserSidebarUI() {
   if (navUsersLink) {
     navUsersLink.style.display = isAdmin ? 'flex' : 'none';
   }
+  if (typeof renderLicenseStatusUI === 'function') {
+    renderLicenseStatusUI();
+  }
 }
 
 function applyThemeMode(theme) {
@@ -1652,7 +1655,10 @@ async function loadSettings() {
         default_cart_weight: Number(data.default_cart_weight ?? 5),
         deduction_percent: Number(data.deduction_percent ?? 0),
         show_payer_name: (data.show_payer_name === undefined || data.show_payer_name === null) ? true : Number(data.show_payer_name) !== 0,
-        theme_mode: data.theme_mode || localStorage.getItem('setting_theme_mode') || 'original'
+        theme_mode: data.theme_mode || localStorage.getItem('setting_theme_mode') || 'original',
+        license_config: (data.license_config && String(data.license_config).trim())
+          ? String(data.license_config)
+          : (localStorage.getItem('setting_license_config') || '')
       };
 
       // Sync fetched database settings into local cache backup
@@ -1662,6 +1668,9 @@ async function loadSettings() {
         localStorage.setItem('setting_yard_fee', String(cachedSettings.yard_fee));
         localStorage.setItem('setting_show_payer_name', String(cachedSettings.show_payer_name));
         localStorage.setItem('setting_theme_mode', cachedSettings.theme_mode);
+        if (cachedSettings.license_config) {
+          localStorage.setItem('setting_license_config', cachedSettings.license_config);
+        }
         if (cachedSettings.price_overnight !== undefined && cachedSettings.price_overnight !== null && !isNaN(cachedSettings.price_overnight)) {
           localStorage.setItem('setting_price_overnight', String(cachedSettings.price_overnight));
         }
@@ -1689,12 +1698,14 @@ async function loadSettings() {
         default_cart_weight: 5, deduction_percent: 0,
         show_payer_name: localShowPayer !== null ? localShowPayer === 'true' : true,
         yard_fee: localYardFee !== null ? parseFloat(localYardFee) : 0.50,
-        theme_mode: localTheme || 'original'
+        theme_mode: localTheme || 'original',
+        license_config: localStorage.getItem('setting_license_config') || ''
       };
     }
 
     applyThemeMode(cachedSettings.theme_mode);
     updatePlantationName();
+    if (typeof renderLicenseStatusUI === 'function') renderLicenseStatusUI();
     return cachedSettings;
   } catch (err) {
     console.error('Failed to load settings:', err);
@@ -2203,7 +2214,270 @@ async function renderSettings() {
   initAutoUpdater();
   updateSyncQueueCounts();
   renderActiveSeasonUI();
+  renderLicenseStatusUI();
 }
+
+// ========== LICENSE, MAINTENANCE RENEWAL & SUPER ADMIN CONTROL ==========
+const DEFAULT_LICENSE_CONFIG = {
+  status: 'active', // 'active' | 'warn' | 'readonly_lock'
+  plan_name: 'สิทธิ์ใช้งานจริง (ฟรีค่าดูแลปีแรก)',
+  maintenance_fee: 2000,
+  expires_at: '2028-01-31',
+  warn_days: 30,
+  support_name: 'ผู้ดูแลระบบ',
+  support_phone: '',
+  note: 'ค่าดูแลระบบและสำรองข้อมูลรายปี รอบถัดไป มกราคม 2571'
+};
+
+let licenseBannerDismissed = false;
+
+function isCurrentUserSuperAdmin() {
+  const uname = String(window.currentUser?.username || '').trim().toLowerCase();
+  return ['admin', 'sansuang'].includes(uname);
+}
+
+function getLicenseConfig() {
+  let parsed = {};
+  try {
+    const raw = cachedSettings?.license_config || localStorage.getItem('setting_license_config') || '';
+    if (raw && typeof raw === 'string') {
+      parsed = JSON.parse(raw);
+    } else if (raw && typeof raw === 'object') {
+      parsed = raw;
+    }
+  } catch (e) {
+    parsed = {};
+  }
+  return {
+    ...DEFAULT_LICENSE_CONFIG,
+    ...(parsed && typeof parsed === 'object' ? parsed : {})
+  };
+}
+
+function formatThaiLicenseDate(isoDate) {
+  if (!isoDate) return '-';
+  const parts = String(isoDate).split('-');
+  if (parts.length !== 3) return isoDate;
+  const y = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  const d = parseInt(parts[2], 10);
+  const thaiMonths = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  if (!y || !m || !d || !thaiMonths[m]) return isoDate;
+  return `${d} ${thaiMonths[m]} ${y + 543}`;
+}
+
+function evaluateLicenseState() {
+  const cfg = getLicenseConfig();
+  const now = new Date();
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  let daysLeft = null;
+  if (cfg.expires_at) {
+    const parts = String(cfg.expires_at).split('-');
+    if (parts.length === 3) {
+      const expTime = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)).getTime();
+      daysLeft = Math.ceil((expTime - todayMidnight) / 86400000);
+    }
+  }
+  const warnDays = Math.max(0, Number(cfg.warn_days ?? 30));
+  const isLocked = cfg.status === 'readonly_lock';
+  const isManualWarn = cfg.status === 'warn';
+  const isExpiredSoft = daysLeft !== null && daysLeft < 0;
+  const isUpcomingWarn = daysLeft !== null && daysLeft >= 0 && daysLeft <= warnDays;
+  return { cfg, daysLeft, isLocked, isManualWarn, isExpiredSoft, isUpcomingWarn };
+}
+
+function dismissLicenseBanner() {
+  licenseBannerDismissed = true;
+  const banner = document.getElementById('license-renewal-banner');
+  if (banner) banner.style.display = 'none';
+}
+
+function renderLicenseStatusUI() {
+  const { cfg, daysLeft, isLocked, isManualWarn, isExpiredSoft, isUpcomingWarn } = evaluateLicenseState();
+  const feeFmt = Number(cfg.maintenance_fee || 0).toLocaleString('en-US');
+  const expThai = formatThaiLicenseDate(cfg.expires_at);
+  const contactText = [cfg.support_name, cfg.support_phone].filter(Boolean).join(' โทร. ');
+
+  // 1. Update System Info License Card (visible to all Admins/Staff in Settings -> ข้อมูลระบบ)
+  const statusBadge = document.getElementById('lic-status-badge');
+  const planEl = document.getElementById('lic-plan-text');
+  const expiryEl = document.getElementById('lic-expiry-text');
+  const feeEl = document.getElementById('lic-fee-text');
+  const supportEl = document.getElementById('lic-support-text');
+  const noteEl = document.getElementById('lic-note-text');
+
+  if (statusBadge) {
+    if (isLocked) {
+      statusBadge.className = 'badge badge-red';
+      statusBadge.textContent = 'ระงับการบันทึกชั่วคราว (ดูย้อนหลังได้)';
+    } else if (isManualWarn || isExpiredSoft) {
+      statusBadge.className = 'badge badge-gold';
+      statusBadge.textContent = 'ครบกำหนดต่ออายุค่าดูแลระบบ';
+    } else if (isUpcomingWarn) {
+      statusBadge.className = 'badge badge-gold';
+      statusBadge.textContent = `ใกล้ครบกำหนด (อีก ${daysLeft} วัน)`;
+    } else {
+      statusBadge.className = 'badge badge-green';
+      statusBadge.textContent = 'สิทธิ์ใช้งานปกติ (Active)';
+    }
+  }
+  if (planEl) planEl.textContent = cfg.plan_name || '-';
+  if (expiryEl) {
+    const suffix = daysLeft === null ? '' : (daysLeft < 0 ? ` (เลยกำหนด ${Math.abs(daysLeft)} วัน)` : ` (เหลือ ${daysLeft} วัน)`);
+    expiryEl.textContent = `${expThai}${suffix}`;
+  }
+  if (feeEl) feeEl.textContent = `${feeFmt} บาท / ปี`;
+  if (supportEl) supportEl.textContent = contactText || 'ผู้ดูแลระบบ';
+  if (noteEl) noteEl.textContent = cfg.note || '-';
+
+  // 2. Populate Super Admin Control Card (ONLY visible for admin / SANSUANG)
+  const superBox = document.getElementById('super-admin-license-card');
+  if (superBox) {
+    const isSuper = isCurrentUserSuperAdmin();
+    superBox.style.display = isSuper ? 'block' : 'none';
+    if (isSuper) {
+      const fStatus = document.getElementById('lic-edit-status');
+      const fPlan = document.getElementById('lic-edit-plan');
+      const fExpiry = document.getElementById('lic-edit-expiry');
+      const fFee = document.getElementById('lic-edit-fee');
+      const fWarn = document.getElementById('lic-edit-warn-days');
+      const fSupName = document.getElementById('lic-edit-support-name');
+      const fSupPhone = document.getElementById('lic-edit-support-phone');
+      const fNote = document.getElementById('lic-edit-note');
+      if (fStatus) fStatus.value = cfg.status || 'active';
+      if (fPlan) fPlan.value = cfg.plan_name || '';
+      if (fExpiry) fExpiry.value = cfg.expires_at || '';
+      if (fFee) fFee.value = cfg.maintenance_fee ?? 2000;
+      if (fWarn) fWarn.value = cfg.warn_days ?? 30;
+      if (fSupName) fSupName.value = cfg.support_name || '';
+      if (fSupPhone) fSupPhone.value = cfg.support_phone || '';
+      if (fNote) fNote.value = cfg.note || '';
+    }
+  }
+
+  // 3. Polite Global Top Banner (Admin/Staff workspace ONLY — never on Member Portal)
+  const banner = document.getElementById('license-renewal-banner');
+  const bannerTitle = document.getElementById('license-banner-title');
+  const bannerSub = document.getElementById('license-banner-sub');
+  const dismissBtn = document.getElementById('license-banner-dismiss');
+  if (!banner) return;
+
+  const isAdmin = window.currentUser?.role === 'admin';
+  const showLocked = isLocked;
+  const showSoftWarn = !isLocked && isAdmin && !licenseBannerDismissed && (isManualWarn || isExpiredSoft || isUpcomingWarn);
+
+  if (!showLocked && !showSoftWarn) {
+    banner.style.display = 'none';
+    return;
+  }
+
+  banner.style.display = 'flex';
+  banner.classList.toggle('is-locked', showLocked);
+  banner.classList.toggle('is-warn', !showLocked);
+
+  if (showLocked) {
+    if (bannerTitle) bannerTitle.textContent = 'ระบบอยู่ในโหมดดูข้อมูลย้อนหลังชั่วคราว (ระงับการบันทึกรายการใหม่)';
+    if (bannerSub) bannerSub.textContent = `กรุณาติดต่อ ${contactText || 'ผู้ดูแลระบบ'} เพื่อต่ออายุค่าดูแลระบบ (${feeFmt} บาท/ปี) — ข้อมูลเดิมทั้งหมดยังคงปลอดภัยครบถ้วน`;
+    if (dismissBtn) dismissBtn.style.display = 'none';
+  } else {
+    const dueMsg = isExpiredSoft
+      ? `ค่าดูแลระบบประจำปี (${feeFmt} บาท) ครบกำหนดเมื่อ ${expThai} แล้ว`
+      : (isManualWarn
+        ? `แจ้งเตือนชำระค่าดูแลระบบประจำปี (${feeFmt} บาท · รอบ ${expThai})`
+        : `ค่าดูแลระบบประจำปี (${feeFmt} บาท) จะครบกำหนดในอีก ${daysLeft} วัน (${expThai})`);
+    if (bannerTitle) bannerTitle.textContent = dueMsg;
+    if (bannerSub) bannerSub.textContent = `ติดต่อ ${contactText || 'ผู้ดูแลระบบ'} เพื่อต่ออายุ (ระบบยังคงใช้งานรับซื้อยางและร้านค้าได้ตามปกติ)`;
+    if (dismissBtn) dismissBtn.style.display = 'inline-flex';
+  }
+}
+
+function checkLicenseWriteAllowed() {
+  const { cfg, isLocked } = evaluateLicenseState();
+  if (!isLocked) return true;
+  const contactText = [cfg.support_name, cfg.support_phone].filter(Boolean).join(' โทร. ');
+  if (typeof showToast === 'function') {
+    showToast(`ระบบอยู่ในโหมดดูข้อมูลย้อนหลังชั่วคราว ไม่สามารถบันทึกรายการใหม่ได้ กรุณาติดต่อ ${contactText || 'ผู้ดูแลระบบ'}`, 'error');
+  }
+  return false;
+}
+
+async function saveLicenseConfig() {
+  if (!isCurrentUserSuperAdmin()) {
+    if (typeof showToast === 'function') showToast('เฉพาะผู้ดูแลระบบหลัก (Super Admin) เท่านั้นที่แก้ไขสิทธิ์ระบบได้', 'error');
+    return;
+  }
+  const newCfg = {
+    status: document.getElementById('lic-edit-status')?.value || 'active',
+    plan_name: document.getElementById('lic-edit-plan')?.value?.trim() || DEFAULT_LICENSE_CONFIG.plan_name,
+    expires_at: document.getElementById('lic-edit-expiry')?.value || DEFAULT_LICENSE_CONFIG.expires_at,
+    maintenance_fee: Math.max(0, parseFloat(document.getElementById('lic-edit-fee')?.value) || 0),
+    warn_days: Math.max(0, parseInt(document.getElementById('lic-edit-warn-days')?.value, 10) || 0),
+    support_name: document.getElementById('lic-edit-support-name')?.value?.trim() || '',
+    support_phone: document.getElementById('lic-edit-support-phone')?.value?.trim() || '',
+    note: document.getElementById('lic-edit-note')?.value?.trim() || ''
+  };
+  const jsonStr = JSON.stringify(newCfg);
+  licenseBannerDismissed = false;
+
+  if (!cachedSettings) cachedSettings = {};
+  cachedSettings.license_config = jsonStr;
+  try { localStorage.setItem('setting_license_config', jsonStr); } catch (e) {}
+
+  showLoading();
+  try {
+    let cloudColMissing = false;
+    if (isDesktopApp()) {
+      await window.desktopDB.update('settings', { license_config: jsonStr }, { id: 1 });
+      if (sb && !isAppOffline()) {
+        try {
+          const { error } = await sb.from('settings').update({ license_config: jsonStr }).eq('id', 1);
+          if (error) {
+            if (error.message && error.message.includes('license_config')) cloudColMissing = true;
+            else throw error;
+          }
+        } catch (cloudErr) {
+          console.warn('[License] Cloud update error:', cloudErr);
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'settings',
+            action: 'UPDATE',
+            row_data: JSON.stringify({ id: 1, license_config: jsonStr }),
+            local_id: 1
+          });
+        }
+      } else {
+        await window.desktopDB.insert('sync_queue', {
+          table_name: 'settings',
+          action: 'UPDATE',
+          row_data: JSON.stringify({ id: 1, license_config: jsonStr }),
+          local_id: 1
+        });
+      }
+    } else if (sb && !isAppOffline()) {
+      const { error } = await sb.from('settings').update({ license_config: jsonStr }).eq('id', 1);
+      if (error) {
+        if (error.message && error.message.includes('license_config')) cloudColMissing = true;
+        else throw error;
+      }
+    } else {
+      throw new Error('ไม่สามารถบันทึกสถานะสิทธิ์ขณะออฟไลน์บนเว็บแอพได้');
+    }
+
+    renderLicenseStatusUI();
+    if (cloudColMissing) {
+      showToast('บันทึกในเครื่องแล้ว (กรุณารัน SQL เพิ่มคอลัมน์ license_config ในตาราง settings บน Supabase เพื่อซิงค์ข้ามเครื่อง)', 'warning');
+    } else {
+      showToast('บันทึกสถานะสิทธิ์และการแจ้งเตือนรอบดูแลระบบเรียบร้อยแล้ว!', 'success');
+    }
+  } catch (err) {
+    showToast('บันทึกสิทธิ์ระบบไม่สำเร็จ: ' + err.message, 'error');
+  }
+  hideLoading();
+}
+
+window.checkLicenseWriteAllowed = checkLicenseWriteAllowed;
+window.renderLicenseStatusUI = renderLicenseStatusUI;
+window.dismissLicenseBanner = dismissLicenseBanner;
+window.saveLicenseConfig = saveLicenseConfig;
 
 async function saveSettings() {
   const plantationName = document.getElementById('setting-plantation-name')?.value?.trim() || 'กลุ่มเกษตรกรชาวสวนยาง กยท.ท่าสะแก';
@@ -2266,7 +2540,8 @@ async function saveSettings() {
     deduction_percent: deductionPercentVal,
     dual_station_mode: false,
     show_payer_name: showPayerName,
-    theme_mode: themeMode
+    theme_mode: themeMode,
+    ...(cachedSettings?.license_config ? { license_config: cachedSettings.license_config } : {})
   };
 
   applyThemeMode(themeMode);
@@ -2728,7 +3003,7 @@ async function initAutoUpdater() {
   if (typeof window.desktopUpdater === 'undefined') {
     const verEl = document.getElementById('app-current-version-text');
     if (verEl) {
-      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.28 (เว็บแอพ)';
+      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.29 (เว็บแอพ)';
     }
     return;
   }
