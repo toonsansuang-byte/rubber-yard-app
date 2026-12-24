@@ -724,6 +724,7 @@
   let isSubmittingPosSale = false;
 
   async function submitPosSale() {
+    if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
     if (isSubmittingPosSale) return;
     const cart = window.posCart || [];
     if (cart.length === 0) {

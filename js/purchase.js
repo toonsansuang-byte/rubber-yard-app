@@ -707,6 +707,7 @@ function calculatePrice() {
 let isSavingTransaction = false;
 
 async function saveTransaction(confirmOpts = {}) {
+  if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
   if (isSavingTransaction) return;
   // Normalize backwards-compatible boolean flag vs independent warning/truck flags
   const opts = (confirmOpts === true)

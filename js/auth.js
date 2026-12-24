@@ -1232,8 +1232,30 @@
 
   // ========== 6. USER MANAGEMENT (ADMIN ONLY) ==========
 
+  // บัญชี Super Admin ที่ซ่อนจากตาราง "จัดการผู้ใช้งาน" (ยังล็อกอินดูแลระบบได้ตามปกติ)
+  const SUPER_ADMIN_USERNAMES = ['admin', 'sansuang'];
+
+  function isSuperAdminUser(userOrName) {
+    if (!userOrName) return false;
+    const uname = String(typeof userOrName === 'string' ? userOrName : (userOrName.username || '')).trim().toLowerCase();
+    return SUPER_ADMIN_USERNAMES.includes(uname);
+  }
+
+  function toggleCustomUserPosition() {
+    const sel = document.getElementById('user-position');
+    const customInput = document.getElementById('user-position-custom');
+    if (!sel || !customInput) return;
+    if (sel.value === '__custom__') {
+      customInput.style.display = 'block';
+      customInput.focus();
+    } else {
+      customInput.style.display = 'none';
+      customInput.value = '';
+    }
+  }
+
   /**
-   * แสดงรายการผู้ใช้งานระบบ (app_users)
+   * แสดงรายการผู้ใช้งานระบบ (app_users) — ซ่อนบัญชี Super Admin ออกจากหน้าจัดการผู้ใช้
    */
   async function renderUsers() {
     if (window.currentUser?.role !== 'admin') return;
@@ -1277,7 +1299,7 @@
         users = data || [];
       }
 
-      const list = users || [];
+      const list = (users || []).filter(u => !isSuperAdminUser(u));
       const tbody = document.getElementById('users-table-body');
       const emptyState = document.getElementById('users-empty');
 
@@ -1293,11 +1315,12 @@
         const tbl = tbody.closest('.table-container');
         if (tbl) tbl.style.display = 'block';
 
+        const esc = typeof window.escapeHTML === 'function' ? window.escapeHTML : (v => String(v ?? ''));
         tbody.innerHTML = list.map(u => `
           <tr>
-            <td><strong>${u.username}</strong></td>
-            <td>${u.display_name}</td>
-            <td><span class="badge badge-gray">${u.position || '-'}</span></td>
+            <td><strong>${esc(u.username)}</strong></td>
+            <td>${esc(u.display_name)}</td>
+            <td><span class="badge badge-gray">${esc(u.position || '-')}</span></td>
             <td>
               ${u.role === 'admin' 
                 ? '<span class="badge badge-admin">แอดมิน (Admin)</span>' 
@@ -1305,9 +1328,9 @@
             </td>
             <td>${window.formatDate ? window.formatDate(u.created_at) : (u.created_at || '-')}</td>
             <td>
-              <button class="btn btn-secondary btn-sm btn-icon" onclick="openUserModal('${u.id}')" title="แก้ไข"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
+              <button class="btn btn-secondary btn-sm btn-icon" onclick="openUserModal('${esc(u.id)}')" title="แก้ไข"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
               ${String(u.id) !== String(window.currentUser?.id) 
-                ? `<button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteUser('${u.id}', '${u.username}')" title="ลบ" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>` 
+                ? `<button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteUser('${esc(u.id)}', '${esc(u.username)}')" title="ลบ" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>` 
                 : ''}
             </td>
           </tr>
@@ -1328,9 +1351,23 @@
     const usernameInput = document.getElementById('user-username');
     const nameInput = document.getElementById('user-display-name');
     const posInput = document.getElementById('user-position');
+    const posCustomInput = document.getElementById('user-position-custom');
     const passInput = document.getElementById('user-password');
     const roleInput = document.getElementById('user-role');
     const hiddenId = document.getElementById('user-id-hidden');
+
+    const applyPositionSelection = (val) => {
+      const cleanVal = (val || '').trim();
+      if (!posInput) return;
+      const matchedOpt = Array.from(posInput.options || []).some(opt => opt.value === cleanVal && opt.value !== '__custom__');
+      if (!cleanVal || matchedOpt) {
+        posInput.value = cleanVal;
+        if (posCustomInput) { posCustomInput.style.display = 'none'; posCustomInput.value = ''; }
+      } else {
+        posInput.value = '__custom__';
+        if (posCustomInput) { posCustomInput.style.display = 'block'; posCustomInput.value = cleanVal; }
+      }
+    };
 
     if (id) {
       let u = null;
@@ -1349,7 +1386,7 @@
         usernameInput.disabled = true;
       }
       if (nameInput) nameInput.value = u.display_name;
-      if (posInput) posInput.value = u.position || '';
+      applyPositionSelection(u.position);
       if (passInput) {
         passInput.value = '';
         passInput.placeholder = 'กรอกรหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)';
@@ -1363,7 +1400,7 @@
         usernameInput.disabled = false;
       }
       if (nameInput) nameInput.value = '';
-      if (posInput) posInput.value = '';
+      applyPositionSelection('');
       if (passInput) {
         passInput.value = '';
         passInput.placeholder = 'กรอกรหัสผ่าน';
@@ -1390,11 +1427,18 @@
     const hiddenId = document.getElementById('user-id-hidden').value;
     const username = document.getElementById('user-username').value.trim();
     const display_name = document.getElementById('user-display-name').value.trim();
-    const position = document.getElementById('user-position')?.value.trim() || '';
+    const rawPos = document.getElementById('user-position')?.value.trim() || '';
+    const position = rawPos === '__custom__'
+      ? (document.getElementById('user-position-custom')?.value.trim() || '')
+      : rawPos;
     const password = document.getElementById('user-password').value;
     const role = document.getElementById('user-role').value;
 
     if (!username) { if (typeof window.showToast === 'function') window.showToast('กรุณากรอกชื่อผู้ใช้ (Username)', 'error'); return; }
+    if (!hiddenId && isSuperAdminUser(username)) {
+      if (typeof window.showToast === 'function') window.showToast('ชื่อผู้ใช้นี้สงวนไว้สำหรับผู้ดูแลระบบหลัก ไม่สามารถสร้างซ้ำได้', 'error');
+      return;
+    }
     if (!display_name) { if (typeof window.showToast === 'function') window.showToast('กรุณากรอกชื่อที่แสดง', 'error'); return; }
     if (!hiddenId && !password) { if (typeof window.showToast === 'function') window.showToast('กรุณากรอกรหัสผ่าน', 'error'); return; }
 
@@ -1524,6 +1568,10 @@
    */
   async function deleteUser(id, username = null) {
     if (!id && !username) return;
+    if (isSuperAdminUser(username)) {
+      if (typeof window.showToast === 'function') window.showToast('ไม่สามารถลบบัญชีผู้ดูแลระบบหลักได้', 'error');
+      return;
+    }
     if (window.currentUser && (id === window.currentUser.id || username === window.currentUser.username)) {
       if (typeof window.showToast === 'function') window.showToast('ไม่สามารถลบบัญชีของตัวเองได้', 'error');
       return;
@@ -1608,6 +1656,7 @@
   window.renderUsers = renderUsers;
   window.openUserModal = openUserModal;
   window.closeUserModal = closeUserModal;
+  window.toggleCustomUserPosition = toggleCustomUserPosition;
   window.saveUser = saveUser;
   window.confirmDeleteUser = confirmDeleteUser;
   window.deleteUser = deleteUser;
