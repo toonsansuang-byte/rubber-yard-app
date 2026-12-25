@@ -823,7 +823,8 @@ async function saveTransaction(confirmOpts = {}) {
     const editorName = currentUser?.display_name || currentUser?.username || 'ผู้ดูแลระบบ';
     const editTimestamp = formatDateTime(new Date().toISOString());
     const editorLabel = `${editorName} (${editTimestamp})`;
-    const historicalBuyer = editingTransaction.buyer_name || editingTransaction.auction_buyer || cachedSettings?.auction_buyer || '';
+    // Preserve the bill's ORIGINAL frozen merchant name (never overwrite past bills with newer global setting!)
+    const historicalBuyer = String(editingTransaction.auction_buyer || editingTransaction.buyer_name || '').trim();
     const tripsJsonStr = JSON.stringify(tripDetails);
 
     const updateDataSQLite = {
@@ -850,7 +851,7 @@ async function saveTransaction(confirmOpts = {}) {
       confirmed_by_display_name: editorLabel
     };
 
-    // Clean cloud payload: include trips, exclude local-only columns (buyer_name, auction_buyer, trips_detail)
+    // Clean cloud payload: include trips & frozen auction_buyer (graceful column-retry strips if missing on legacy DB)
     const updateDataCloud = {
       rubber_type: rubberType,
       gross_weight: totalGross,
@@ -867,6 +868,7 @@ async function saveTransaction(confirmOpts = {}) {
       member_code: selectedMember.code,
       member_name: selectedMember.name,
       member_account_no: selectedMember.account_no || '',
+      auction_buyer: historicalBuyer,
       truck_number: encodedTruckNumber,
       trailer_type: trailerType,
       confirmed_by_display_name: editorLabel
@@ -1125,7 +1127,7 @@ async function saveTransaction(confirmOpts = {}) {
               delete cloudPayload.seq_no;
               delete cloudPayload.queue_no;
               delete cloudPayload.buyer_name;
-              delete cloudPayload.auction_buyer;
+              // Keep cloudPayload.auction_buyer so merchant name is frozen per bill on Cloud too!
               if (typeof cloudPayload.trips !== 'string') {
                 cloudPayload.trips = JSON.stringify(cloudPayload.trips || []);
               }
@@ -1228,7 +1230,7 @@ async function saveTransaction(confirmOpts = {}) {
           delete webCloudPayload.seq_no;
           delete webCloudPayload.queue_no;
           delete webCloudPayload.buyer_name;
-          delete webCloudPayload.auction_buyer;
+          // Keep webCloudPayload.auction_buyer so Web App bills freeze merchant name permanently!
           if (typeof webCloudPayload.trips !== 'string') {
             webCloudPayload.trips = JSON.stringify(webCloudPayload.trips || []);
           }
@@ -1317,14 +1319,27 @@ function closeWeightWarningModal() {
 }
 
 // ========== RECEIPT (100% IDENTICAL DUAL COPIES ON SINGLE PAGE) ==========
+function resolveReceiptAuctionBuyer(tx) {
+  const frozen = String(tx?.auction_buyer || tx?.buyer_name || '').trim();
+  if (frozen) return frozen;
+  // Legacy bill without frozen auction_buyer on Cloud:
+  // ONLY fallback to current Settings if this bill belongs to the currently OPEN round —
+  // NEVER overwrite past closed-round receipts with a newer round's merchant name!
+  const txRoundId = tx?.round_id != null ? String(tx.round_id) : '';
+  const openLocalId = currentRound?.id != null ? String(currentRound.id) : '';
+  const openCloudId = currentRound?.supabase_id != null ? String(currentRound.supabase_id) : '';
+  const isCurrentOpenRound = txRoundId && (txRoundId === openLocalId || (openCloudId && txRoundId === openCloudId));
+  if (isCurrentOpenRound) {
+    return String(cachedSettings?.auction_buyer || localStorage.getItem('setting_auction_buyer') || '').trim() || '-';
+  }
+  return '-';
+}
+
 function buildReceiptCopyHTML(tx, plantName) {
   const plantAddress = cachedSettings?.plantation_address || localStorage.getItem('setting_plantation_address') || 'เลขที่ 127 หมู่7 ต.ท่าสะแก อ.ชาติตระการ จ.พิษณุโลก';
   
   // 1. Resolve Frozen Buyer Name (Immune to future settings modification)
-  let auctionBuyer = tx.buyer_name || tx.auction_buyer;
-  if (!auctionBuyer) {
-    auctionBuyer = cachedSettings?.auction_buyer || localStorage.getItem('setting_auction_buyer') || '';
-  }
+  const auctionBuyer = resolveReceiptAuctionBuyer(tx);
 
   // Format date: e.g. "9 มิ.ย. 69"
   const d = new Date(tx.date || Date.now());
@@ -1555,7 +1570,7 @@ function showReceipt(tx, source = null) {
 function buildMobileReceiptSlipHTML(tx, plantName) {
   const _esc = typeof escapeHTML === 'function' ? escapeHTML : (v => String(v ?? ''));
   const plantAddress = cachedSettings?.plantation_address || 'ตำบลท่าสะแก อำเภอชาติตระการ จังหวัดพิษณุโลก';
-  const auctionBuyer = tx.buyer_name || tx.auction_buyer || cachedSettings?.auction_buyer || localStorage.getItem('setting_auction_buyer') || '-';
+  const auctionBuyer = resolveReceiptAuctionBuyer(tx);
   const d = new Date(tx.date || Date.now());
   const dateFormattedStr = `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear() + 543} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   let memberCodeFormatted = String(tx.member_code || '');
