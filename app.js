@@ -169,6 +169,35 @@ function confirmMemberMobileLogout() {
   }
 }
 
+function switchMemberDesktopTab(tab) {
+  ['home', 'history', 'shares', 'profile'].forEach(t => {
+    const pane = document.getElementById('mp-dpane-' + t);
+    const nav = document.getElementById('mp-dnav-' + t);
+    if (pane) pane.classList.toggle('active', t === tab);
+    if (nav) nav.classList.toggle('active', t === tab);
+  });
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function toggleMemberQuickTheme() {
+  const isDark = document.body.getAttribute('data-theme') === 'industrial-dark';
+  const next = isDark ? 'light' : 'industrial-dark';
+  if (typeof applyTheme === 'function') {
+    applyTheme(next);
+  } else {
+    if (next === 'industrial-dark') {
+      document.documentElement.setAttribute('data-theme', 'industrial-dark');
+      document.body.setAttribute('data-theme', 'industrial-dark');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+      document.body.removeAttribute('data-theme');
+    }
+    try { localStorage.setItem('setting_theme_mode', next); } catch (e) {}
+  }
+}
+
+window.switchMemberDesktopTab = switchMemberDesktopTab;
+window.toggleMemberQuickTheme = toggleMemberQuickTheme;
 window.switchMemberMobileTab = switchMemberMobileTab;
 window.confirmMemberMobileLogout = confirmMemberMobileLogout;
 
@@ -199,6 +228,8 @@ async function showMemberPortalApp() {
     if (headerName) headerName.textContent = currentMemberUser.name;
     if (headerCode) headerCode.textContent = formattedCode;
     if (fullName) fullName.textContent = currentMemberUser.name;
+    const greetName = document.getElementById('mp-home-greeting-name');
+    if (greetName) greetName.textContent = currentMemberUser.name || '-';
     if (codeBadge) codeBadge.textContent = formattedCode;
     if (accountNo) accountNo.textContent = currentMemberUser.account_no || 'ยังไม่ได้ระบุ';
     if (phoneNo) phoneNo.textContent = currentMemberUser.phone || 'ยังไม่ได้ระบุ';
@@ -217,6 +248,7 @@ async function showMemberPortalApp() {
     if (mAcc) mAcc.textContent = currentMemberUser.account_no || 'ยังไม่ได้ระบุ';
   }
 
+  switchMemberDesktopTab('home');
   switchMemberMobileTab('home');
   await loadCurrentRound();
   await fetchMemberPortalTransactions();
@@ -366,6 +398,8 @@ function renderMemberPortalTable() {
   updateMemberMobileHeader();
 
   const tbody = document.getElementById('mp-history-table-body');
+  const homeRecentBody = document.getElementById('mp-home-recent-body');
+  const homeRecentEmpty = document.getElementById('mp-home-recent-empty');
   const emptyState = document.getElementById('mp-history-empty');
   const mpCardsEl = document.getElementById('mp-mobile-cards');
   const mHomeList = document.getElementById('mp-mob-home-list');
@@ -377,6 +411,9 @@ function renderMemberPortalTable() {
 
   if (filtered.length === 0) {
     tbody.innerHTML = '';
+    if (homeRecentBody) homeRecentBody.innerHTML = '';
+    if (homeRecentEmpty) homeRecentEmpty.style.display = 'block';
+    if (homeRecentBody && homeRecentBody.closest('.table-container')) homeRecentBody.closest('.table-container').style.display = 'none';
     if (mpCardsEl) mpCardsEl.innerHTML = '';
     const emptyText = (currentMemberPortalPeriod === 'round' && !currentRound)
       ? 'ขณะนี้ยังไม่มีรอบการรับซื้อที่เปิดอยู่ (กด "ทั้งหมด" เพื่อดูประวัติ)'
@@ -399,32 +436,38 @@ function renderMemberPortalTable() {
     if (tbody.closest('.table-container')) tbody.closest('.table-container').style.display = 'none';
   } else {
     if (emptyState) emptyState.style.display = 'none';
+    if (homeRecentEmpty) homeRecentEmpty.style.display = 'none';
+    if (homeRecentBody && homeRecentBody.closest('.table-container')) homeRecentBody.closest('.table-container').style.display = 'block';
     if (mEmpty) mEmpty.style.display = 'none';
     if (mHomeHint) mHomeHint.style.display = 'block';
     if (tbody.closest('.table-container')) tbody.closest('.table-container').style.display = 'block';
 
-    tbody.innerHTML = filtered.map(t => {
+    const buildDesktopRow = (t, includeTrips) => {
       const roundTitle = (t.round_id && currentMemberPortalRoundMap[String(t.round_id)])
         || (currentRound && (String(currentRound.id) === String(t.round_id) || String(currentRound.supabase_id) === String(t.round_id)) ? currentRound.title : null)
         || t.round_title;
-
       if (roundTitle) t.round_title = roundTitle;
-
+      const buyerLabel = String(t.auction_buyer || t.buyer_name || '').trim() || '-';
+      const safeId = String(t.id || '').replace(/'/g, "\\'");
       return `
       <tr>
         <td>${formatDateTime(t.date)}</td>
         <td><span class="badge ${roundTitle ? 'badge-green' : 'badge-gray'}">${escapeHTML(roundTitle || 'นอกรอบ')}</span></td>
+        <td>${escapeHTML(buyerLabel)}</td>
         <td>${getRubberTypeBadge(t.rubber_type)}</td>
-        <td>${t.trip_count || 1}</td>
+        ${includeTrips ? `<td>${t.trip_count || 1}</td>` : ''}
         <td>${formatNumber(t.final_weight || t.net_weight)} กก.</td>
         <td>${formatNumber(t.price_per_kg)}</td>
-        <td style="font-weight:600; color:var(--gold);">${formatNumber(t.total_price)} ฿</td>
+        <td style="font-weight:700; color:var(--accent);">${formatNumber(t.total_price)} ฿</td>
         <td>
-          <button class="btn btn-secondary btn-sm btn-icon" onclick="showReceiptFromMemberPortal('${t.id}')" title="ดูใบเสร็จ">${window.uiIcon('receipt', 'lucide-sm')}</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="showReceiptFromMemberPortal('${safeId}')" title="ดูใบเสร็จ" style="white-space:nowrap;">${window.uiIcon('receipt', 'lucide-sm')} ใบเสร็จ</button>
         </td>
       </tr>
       `;
-    }).join('');
+    };
+
+    tbody.innerHTML = filtered.map(t => buildDesktopRow(t, true)).join('');
+    if (homeRecentBody) homeRecentBody.innerHTML = filtered.slice(0, 5).map(t => buildDesktopRow(t, false)).join('');
 
     const buildMobileStmtRow = (t) => {
       const roundTitle = t.round_title || 'นอกรอบ';
