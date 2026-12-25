@@ -1643,14 +1643,15 @@ function renderReceiptContent() {
   const copy1 = buildReceiptCopyHTML(currentReceiptTx, plantName);
   const copy2 = buildReceiptCopyHTML(currentReceiptTx, plantName);
   const cutLine = `<div class="receipt-cut-line" style="text-align:center; font-size:11px; margin:4px 0; color:#222; font-weight:bold;">----------------------------------------------------------------------------------------------------</div>`;
-  const mobileSlip = buildMobileReceiptSlipHTML(currentReceiptTx, plantName);
 
+  // Always show the OFFICIAL full Committee A4 receipt form on BOTH Desktop & Mobile (no stripped text-only slip!)
   document.getElementById('receipt-content').innerHTML = `
-    <div class="receipt-mobile-view">${mobileSlip}</div>
     <div class="receipt-a4-view">
-      ${copy1}
-      ${cutLine}
-      ${copy2}
+      <div class="receipt-copy-primary">${copy1}</div>
+      <div class="receipt-copy-secondary">
+        ${cutLine}
+        ${copy2}
+      </div>
     </div>
   `;
 }
