@@ -5409,6 +5409,21 @@ body[data-theme="industrial-dark"] .license-banner.is-locked {
   color: #FECACA;
 }
 
+/* iOS Safari Auto-Zoom Final Specificity Guard (must stay AFTER theme overrides) */
+@media (max-width: 900px) {
+  body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  body select,
+  body textarea,
+  body .form-input,
+  body .form-select,
+  body:not([data-theme="industrial-dark"]) .form-input,
+  body:not([data-theme="industrial-dark"]) .form-select,
+  body[data-theme="industrial-dark"] .form-input,
+  body[data-theme="industrial-dark"] .form-select {
+    font-size: 16px !important;
+  }
+}
+
 /* Universal Print Immunity: Force white background & black text when printing regardless of active theme */
 @media print {
   body, body[data-theme="minimal-pos"], body[data-theme="agro-fintech"], body[data-theme="industrial-dark"] {
