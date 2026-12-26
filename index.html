@@ -10,12 +10,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="ลานยางชุมชน">
   <title>ลานยางพาราชุมชน | ระบบจัดการรับซื้อยาง</title>
-  <link rel="manifest" href="manifest.json?v=1.3.31">
+  <link rel="manifest" href="manifest.json?v=1.3.32">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="shortcut icon" href="assets/favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=2.8">
+  <link rel="stylesheet" href="style.css?v=1.3.32">
   <script>
     (function() {
       try {
@@ -1269,13 +1269,13 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">ระบบ / สถาปัตยกรรม:</span>
                   <span style="font-size:1.05rem; font-weight:700; color:var(--text-accent);">
-                    เวอร์ชัน: v1.3.31 (Dual-Mode ERP)
+                    เวอร์ชัน: v1.3.32 (Dual-Mode ERP)
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
                   <span style="color:var(--text-secondary); font-size:0.9rem;">แพ็กเกจโปรแกรม:</span>
                   <span style="font-weight:600; color:var(--text-primary);" id="app-current-version-text">
-                    เวอร์ชันปัจจุบัน: v1.3.31
+                    เวอร์ชันปัจจุบัน: v1.3.32
                   </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -2103,8 +2103,15 @@
         </section>
         <div id="mp-mob-bank-status" style="display:none; padding: 10px 16px 0 16px;"></div>
 
-        <div style="padding: 16px 16px 6px 16px; font-size: 0.76rem; font-weight: 700; color: var(--text-muted, #64748B);">ความปลอดภัย</div>
+        <div style="padding: 16px 16px 6px 16px; font-size: 0.76rem; font-weight: 700; color: var(--text-muted, #64748B);">การแสดงผลและความปลอดภัย</div>
         <section class="mp-mob-surface">
+          <button type="button" class="mp-mob-set-row" onclick="toggleMemberQuickTheme()">
+            <span style="display: inline-flex; align-items: center; gap: 10px; font-size: 0.92rem; font-weight: 600;">
+              <svg class="lucide" style="color: var(--text-muted, #64748B);" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+              <span>สลับโหมดสว่าง / โหมดมืด</span>
+            </span>
+            <span style="font-size: 0.82rem; font-weight: 700; color: #059669; flex-shrink: 0;">สลับ &rsaquo;</span>
+          </button>
           <button type="button" class="mp-mob-set-row" onclick="openMemberChangePasswordModal()">
             <span style="display: inline-flex; align-items: center; gap: 10px; font-size: 0.92rem; font-weight: 600;">
               <svg class="lucide" style="color: var(--text-muted, #64748B);" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -3094,18 +3101,18 @@
   <!-- Local JS Libraries for 100% Offline Support -->
   <script src="libs/xlsx.full.min.js"></script>
   <script src="libs/supabase.js"></script>
-  <script src="js/utils.js"></script>
-  <script src="js/db.js"></script>
-  <script src="js/auth.js?v=1.3.31"></script>
-  <script src="js/members.js?v=1.3.31"></script>
-  <script src="js/purchase.js?v=1.3.31"></script>
-  <script src="js/raot-logo.js"></script>
-  <script src="js/cm-chiangrai-logo.js"></script>
-  <script src="js/rounds.js?v=1.3.31"></script>
-  <script src="js/dashboard.js?v=1.3.31"></script>
-  <script src="js/history.js?v=1.3.31"></script>
-  <script src="js/store.js?v=1.3.31"></script>
-  <script src="app.js?v=1.3.31"></script>
+  <script src="js/utils.js?v=1.3.32"></script>
+  <script src="js/db.js?v=1.3.32"></script>
+  <script src="js/auth.js?v=1.3.32"></script>
+  <script src="js/members.js?v=1.3.32"></script>
+  <script src="js/purchase.js?v=1.3.32"></script>
+  <script src="js/raot-logo.js?v=1.3.32"></script>
+  <script src="js/cm-chiangrai-logo.js?v=1.3.32"></script>
+  <script src="js/rounds.js?v=1.3.32"></script>
+  <script src="js/dashboard.js?v=1.3.32"></script>
+  <script src="js/history.js?v=1.3.32"></script>
+  <script src="js/store.js?v=1.3.32"></script>
+  <script src="app.js?v=1.3.32"></script>
 
   <!-- ===== PRODUCT MODAL (ADD / EDIT) ===== -->
   <div class="modal-overlay" id="product-modal">

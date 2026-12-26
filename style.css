@@ -822,7 +822,7 @@ select.form-input option {
   display: none;
   align-items: center;
   justify-content: center;
-  z-index: 500;
+  z-index: 1050;
   padding: 20px;
 }
 
@@ -5434,8 +5434,17 @@ body[data-theme="industrial-dark"] .license-banner.is-locked {
   body .form-select,
   body:not([data-theme="industrial-dark"]) .form-input,
   body:not([data-theme="industrial-dark"]) .form-select,
+  body:not([data-theme="industrial-dark"]) select.form-input,
+  body:not([data-theme="industrial-dark"]) textarea.form-input,
+  body:not([data-theme="industrial-dark"]) .search-box input,
   body[data-theme="industrial-dark"] .form-input,
-  body[data-theme="industrial-dark"] .form-select {
+  body[data-theme="industrial-dark"] .form-select,
+  body[data-theme="industrial-dark"] select.form-input,
+  body[data-theme="industrial-dark"] textarea.form-input,
+  #section-purchase .num-input,
+  #section-purchase .trip-gross-input,
+  #section-purchase input.form-input,
+  #section-purchase select.form-input {
     font-size: 16px !important;
   }
 }
