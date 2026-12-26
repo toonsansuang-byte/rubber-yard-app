@@ -71,6 +71,7 @@ async function showApp() {
     (async () => {
       if (window.isSyncingData) return;
       window.isSyncingData = true;
+      window._inFullSync = true;
       try {
         if (typeof window.desktopDB.syncAll === 'function') {
           await window.desktopDB.syncAll();
@@ -84,8 +85,10 @@ async function showApp() {
       } catch (e) {
         console.warn('Startup safe-sync error:', e);
       } finally {
+        window._inFullSync = false;
         window.isSyncingData = false;
       }
+      await loadSettings();
       if (typeof loadActiveSeason === 'function') await loadActiveSeason();
       await loadCurrentRound();
       if (currentSection === 'dashboard' && typeof renderDashboard === 'function') await renderDashboard(false);
@@ -158,6 +161,8 @@ function confirmMemberMobileLogout() {
   const btn = document.getElementById('confirm-action-btn');
   if (modal && msg && btn) {
     msg.innerHTML = 'ต้องการออกจากระบบใช่หรือไม่?<br><small style="color:var(--text-muted);">ครั้งหน้าจะต้องกรอกรหัสสมาชิกและรหัสผ่านใหม่อีกครั้ง</small>';
+    btn.textContent = 'ออกจากระบบ';
+    btn.className = 'btn btn-danger';
     btn.onclick = () => {
       if (typeof closeConfirmModal === 'function') closeConfirmModal();
       else modal.classList.remove('show');
@@ -182,8 +187,9 @@ function switchMemberDesktopTab(tab) {
 function toggleMemberQuickTheme() {
   const isDark = document.body.getAttribute('data-theme') === 'industrial-dark';
   const next = isDark ? 'light' : 'industrial-dark';
-  if (typeof applyTheme === 'function') {
-    applyTheme(next);
+  try { localStorage.setItem('member_theme_mode', next); } catch (e) {}
+  if (typeof applyThemeMode === 'function') {
+    applyThemeMode(next);
   } else {
     if (next === 'industrial-dark') {
       document.documentElement.setAttribute('data-theme', 'industrial-dark');
@@ -196,10 +202,24 @@ function toggleMemberQuickTheme() {
   }
 }
 
+function resetMemberPortalState() {
+  currentMemberPortalPeriod = 'all';
+  currentMemberPortalTxList = [];
+  currentMemberPortalRoundMap = {};
+  currentMemberPortalFilteredCount = 0;
+  ['all', 'month', 'round'].forEach(p => {
+    ['mp-btn-', 'mp-mhome-btn-', 'mp-mhist-btn-'].forEach(prefix => {
+      const btn = document.getElementById(prefix + p);
+      if (btn) btn.classList.toggle('active', p === 'all');
+    });
+  });
+}
+
 window.switchMemberDesktopTab = switchMemberDesktopTab;
 window.toggleMemberQuickTheme = toggleMemberQuickTheme;
 window.switchMemberMobileTab = switchMemberMobileTab;
 window.confirmMemberMobileLogout = confirmMemberMobileLogout;
+window.resetMemberPortalState = resetMemberPortalState;
 
 async function showMemberPortalApp() {
   document.getElementById('login-page').style.display = 'none';
@@ -248,6 +268,14 @@ async function showMemberPortalApp() {
     if (mAcc) mAcc.textContent = currentMemberUser.account_no || 'ยังไม่ได้ระบุ';
   }
 
+  try {
+    const savedMemberTheme = localStorage.getItem('member_theme_mode');
+    if (savedMemberTheme && typeof applyThemeMode === 'function') {
+      applyThemeMode(savedMemberTheme);
+    }
+  } catch (e) {}
+
+  resetMemberPortalState();
   switchMemberDesktopTab('home');
   switchMemberMobileTab('home');
   await loadCurrentRound();
@@ -474,7 +502,9 @@ function renderMemberPortalTable() {
       const safeId = String(t.id || '').replace(/'/g, "\\'");
       const wtStr = formatNumber(t.final_weight || t.net_weight);
       const totalStr = formatNumber(t.total_price);
-      const typeLabel = t.rubber_type === 'overnight' ? 'ยางพักคืน' : 'ยางก้อนถ้วย';
+      const typeLabel = (typeof RUBBER_TYPES !== 'undefined' && RUBBER_TYPES[t.rubber_type])
+        ? RUBBER_TYPES[t.rubber_type]
+        : (t.rubber_type === 'overnight' ? 'ยางพักคืน' : 'ยางก้อนถ้วย');
       return `
         <button type="button" class="mp-mob-stmt-row" onclick="showReceiptFromMemberPortal('${safeId}')">
           <div style="min-width:0; flex:1;">
@@ -1009,7 +1039,7 @@ async function approveBankChangeRequest(reqId) {
             table_name: 'account_update_requests',
             action: 'UPDATE',
             row_data: JSON.stringify({
-              supabase_id: (localRow && localRow.supabase_id) || targetReq.supabase_id || String(reqCloudId),
+              supabase_id: (localRow && localRow.supabase_id) || targetReq.supabase_id || '',
               status: 'approved',
               reviewed_at: reviewedAt,
               reviewed_by_name: adminName
@@ -1132,7 +1162,7 @@ async function executeRejectBankChangeRequest(reqId, note) {
             table_name: 'account_update_requests',
             action: 'UPDATE',
             row_data: JSON.stringify({
-              supabase_id: targetSupaId || String(cloudTargetId),
+              supabase_id: targetSupaId || '',
               status: 'rejected',
               rejection_note: note || 'ข้อมูลไม่ถูกต้อง',
               reviewed_at: reviewedAt,
@@ -1330,6 +1360,7 @@ function initRealtimeSubscriptions() {
                   created_by_name: t.created_by_name || '',
                   created_by_display_name: t.created_by_display_name || t.created_by_name || '',
                   confirmed_by_display_name: t.confirmed_by_display_name || '',
+                  auction_buyer: t.auction_buyer || t.buyer_name || '',
                   date: t.date || t.created_at || new Date().toISOString(),
                   created_at: t.created_at || t.date || new Date().toISOString(),
                   supabase_id: String(t.id),
@@ -1392,6 +1423,7 @@ function initRealtimeSubscriptions() {
                     truck_number: t.truck_number || '',
                     trailer_type: t.trailer_type || '',
                     confirmed_by_display_name: t.confirmed_by_display_name || '',
+                    auction_buyer: t.auction_buyer || t.buyer_name || '',
                     synced: 1
                   }, { id: localId });
                 }
@@ -1639,7 +1671,7 @@ function initRealtimeSubscriptions() {
               console.warn('Realtime store_transactions SQLite insert error:', e);
             }
           }
-          if (typeof renderStoreSalesHistory === 'function') await renderStoreSalesHistory();
+          if (currentSection === 'store-inventory' && typeof renderStoreSalesHistory === 'function') await renderStoreSalesHistory(true);
           showToast(`มีบิลขายสินค้าใหม่จากเครื่องอื่น: ${st.receipt_no || ''} (${formatNumber(st.total_amount)} ฿)`, 'info');
         } else if (payload.eventType === 'DELETE') {
           const oldSt = payload.old;
@@ -1648,7 +1680,7 @@ function initRealtimeSubscriptions() {
               await window.desktopDB.run('DELETE FROM store_transactions WHERE supabase_id = ?', [String(oldSt.id)]);
             } catch (e) {}
           }
-          if (typeof renderStoreSalesHistory === 'function') await renderStoreSalesHistory();
+          if (currentSection === 'store-inventory' && typeof renderStoreSalesHistory === 'function') await renderStoreSalesHistory(true);
         }
       }
     )
@@ -1859,7 +1891,8 @@ async function loadSettings() {
       };
     }
 
-    applyThemeMode(cachedSettings.theme_mode);
+    const memberThemeOverride = (window.currentMemberUser && localStorage.getItem('member_theme_mode')) || null;
+    applyThemeMode(memberThemeOverride || cachedSettings.theme_mode);
     updatePlantationName();
     if (typeof renderLicenseStatusUI === 'function') renderLicenseStatusUI();
     return cachedSettings;
@@ -2027,7 +2060,14 @@ function toggleSidebar() {
 // saveMember, confirmDeleteMember, deleteMember are now in js/members.js
 
 function closeConfirmModal() {
-  document.getElementById('confirm-modal').classList.remove('show');
+  const modal = document.getElementById('confirm-modal');
+  if (modal) modal.classList.remove('show');
+  const btn = document.getElementById('confirm-action-btn');
+  if (btn) {
+    btn.textContent = 'ยืนยัน';
+    btn.className = 'btn btn-danger';
+    btn.onclick = null;
+  }
 }
 
 // ========== PURCHASE & RECEIPT MANAGEMENT (MOVED TO js/purchase.js) ==========
@@ -2264,6 +2304,7 @@ async function forceSyncData() {
 
   window.isSyncingData = true;
   window.isManualSync = true;
+  window._inFullSync = true;
 
   try {
     let pendingCount = 0;
@@ -2306,9 +2347,11 @@ async function forceSyncData() {
       btn.disabled = false;
       btn.innerHTML = originalText;
     }
+    window._inFullSync = false;
     window.isSyncingData = false;
     window.isManualSync = false;
     await updateSyncQueueCounts();
+    await loadSettings();
 
     // Silently and smoothly refresh current view ONCE
     setTimeout(async () => {
@@ -2319,6 +2362,8 @@ async function forceSyncData() {
           await renderDashboard(false);
         } else if (currentSection === 'rounds' && typeof renderRounds === 'function') {
           await renderRounds();
+        } else if (currentSection === 'settings' && typeof renderSettings === 'function') {
+          await renderSettings();
         }
       } catch (e) {
         console.warn('Post-sync UI refresh error:', e);
@@ -2464,7 +2509,7 @@ function renderLicenseStatusUI() {
 
   if (statusBadge) {
     if (isLocked) {
-      statusBadge.className = 'badge badge-red';
+      statusBadge.className = 'badge badge-danger';
       statusBadge.textContent = 'ระงับการบันทึกชั่วคราว (ดูย้อนหลังได้)';
     } else if (isManualWarn || isExpiredSoft) {
       statusBadge.className = 'badge badge-gold';
@@ -2575,10 +2620,6 @@ async function saveLicenseConfig() {
   const jsonStr = JSON.stringify(newCfg);
   licenseBannerDismissed = false;
 
-  if (!cachedSettings) cachedSettings = {};
-  cachedSettings.license_config = jsonStr;
-  try { localStorage.setItem('setting_license_config', jsonStr); } catch (e) {}
-
   showLoading();
   try {
     let cloudColMissing = false;
@@ -2617,6 +2658,10 @@ async function saveLicenseConfig() {
     } else {
       throw new Error('ไม่สามารถบันทึกสถานะสิทธิ์ขณะออฟไลน์บนเว็บแอพได้');
     }
+
+    if (!cachedSettings) cachedSettings = {};
+    cachedSettings.license_config = jsonStr;
+    try { localStorage.setItem('setting_license_config', jsonStr); } catch (e) {}
 
     renderLicenseStatusUI();
     if (cloudColMissing) {
@@ -3064,6 +3109,7 @@ async function syncOfflineData() {
 
   try {
     if (isDesktopApp()) {
+      window._inFullSync = true;
       if (typeof window.desktopDB.syncAll === 'function') {
         const syncRes = await window.desktopDB.syncAll();
         if (syncRes && syncRes.success) {
@@ -3086,12 +3132,14 @@ async function syncOfflineData() {
         }
       }
 
+      await loadSettings();
       // Refresh current UI section
       if (currentSection === 'dashboard' && typeof renderDashboard === 'function') await renderDashboard();
       if (currentSection === 'history' && typeof renderHistory === 'function') await renderHistory();
       if (currentSection === 'rounds' && typeof renderRounds === 'function') await renderRounds();
     } else {
       // On Web App
+      await loadSettings();
       if (currentSection === 'dashboard' && typeof renderDashboard === 'function') await renderDashboard();
       if (currentSection === 'history' && typeof renderHistory === 'function') await renderHistory();
       if (currentSection === 'rounds' && typeof renderRounds === 'function') await renderRounds();
@@ -3101,6 +3149,7 @@ async function syncOfflineData() {
     console.error('syncOfflineData error:', err);
     showToast('ไม่สามารถเชื่อมต่อคลาวด์ได้ในขณะนี้ (ข้อมูลในเครื่องปลอดภัย 100%)', 'warning');
   } finally {
+    window._inFullSync = false;
     window.isSyncingData = false;
   }
 }
@@ -3124,9 +3173,9 @@ if (typeof window !== 'undefined' && window.desktopDB) {
           updateSyncProgressModal(data.progress, data.total, data.detail || data.message, data.type);
         }
       } else if (data.type === 'upload_complete') {
-        if (!window.isManualSync) {
+        if (!window.isManualSync && !window._inFullSync) {
           window.isSyncingData = false;
-        } else {
+        } else if (window.isManualSync) {
           const itemEl = document.getElementById('sync-modal-current-item');
           if (data.failedCount && data.failedCount > 0) {
             if (itemEl) itemEl.innerText = `ส่งสำเร็จ ${data.successCount} รายการ ติดขัด ${data.failedCount} รายการ`;
@@ -3141,11 +3190,18 @@ if (typeof window !== 'undefined' && window.desktopDB) {
           if (itemEl) itemEl.innerText = data.message || 'กำลังอัปเดตข้อมูลล่าสุดจากคลาวด์...';
         }
       } else if (data.type === 'download_complete') {
-        if (!window.isManualSync) {
+        if (!window.isManualSync && !window._inFullSync) {
           window.isSyncingData = false;
-        } else {
+        } else if (window.isManualSync) {
           const itemEl = document.getElementById('sync-modal-current-item');
           if (itemEl) itemEl.innerText = data.message || 'อัปเดตข้อมูลจากคลาวด์เรียบร้อยแล้ว';
+        }
+      } else if (data.type === 'upload_error' || data.type === 'download_error') {
+        if (!window.isManualSync && !window._inFullSync) {
+          window.isSyncingData = false;
+        } else if (window.isManualSync) {
+          const itemEl = document.getElementById('sync-modal-current-item');
+          if (itemEl) itemEl.innerText = data.message || 'เกิดข้อผิดพลาดในการซิงค์';
         }
       }
     });
@@ -3159,7 +3215,7 @@ async function initAutoUpdater() {
   if (typeof window.desktopUpdater === 'undefined') {
     const verEl = document.getElementById('app-current-version-text');
     if (verEl) {
-      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.30 (เว็บแอพ)';
+      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.31 (เว็บแอพ)';
     }
     return;
   }
