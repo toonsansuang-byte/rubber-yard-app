@@ -209,7 +209,7 @@ function normalizeMemberCodeStr(codeRaw) {
 function escapePostgrestVal(val) {
   const s = String(val ?? '').trim();
   if (!s) return '""';
-  if (/[,"()\\]/.test(s)) {
+  if (/[,"()\\:]/.test(s)) {
     return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
   }
   return s;

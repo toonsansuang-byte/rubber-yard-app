@@ -418,10 +418,10 @@ async function executeSearchPurchaseMember(q) {
         }
       }
     } else if (sb && !isAppOffline()) {
-      const escQ = window.escapePostgrestVal ? window.escapePostgrestVal(q) : q;
+      const escLike = window.escapePostgrestVal ? window.escapePostgrestVal(`%${q}%`) : `%${q}%`;
       const { data } = await sb.from('members')
         .select('*')
-        .or(`code.ilike.%${escQ}%,name.ilike.%${escQ}%`)
+        .or(`code.ilike.${escLike},name.ilike.${escLike}`)
         .order('code')
         .limit(8);
       members = data || [];

@@ -41,14 +41,23 @@ async function loadCurrentRound() {
             if (res.data && res.data.length > 0) {
               const r = res.data[0];
               const existing = await window.desktopDB.query(
-                "SELECT id FROM purchase_rounds WHERE supabase_id = ? OR ((supabase_id IS NULL OR supabase_id = '') AND title = ? AND title != '')",
+                "SELECT id, season_id FROM purchase_rounds WHERE supabase_id = ? OR ((supabase_id IS NULL OR supabase_id = '') AND title = ? AND title != '')",
                 [String(r.id), r.title || '']
               );
+              let mappedSeasonId = (existing && existing[0] && existing[0].season_id) ? existing[0].season_id : 1;
+              if (r.season_id) {
+                try {
+                  const sRow = await window.desktopDB.query('SELECT id FROM seasons WHERE supabase_id = ? OR id = ? LIMIT 1', [String(r.season_id), r.season_id]);
+                  if (sRow && sRow[0]) mappedSeasonId = sRow[0].id;
+                  else if (/^\d+$/.test(String(r.season_id))) mappedSeasonId = Number(r.season_id);
+                } catch (se) {}
+              }
               if (!existing || existing.length === 0) {
                 await window.desktopDB.insert('purchase_rounds', {
                   title: r.title || '',
                   status: 'open',
                   start_date: r.start_date || new Date().toISOString(),
+                  season_id: mappedSeasonId,
                   supabase_id: String(r.id)
                 });
               } else {
@@ -56,9 +65,15 @@ async function loadCurrentRound() {
                   status: 'open',
                   title: r.title || '',
                   start_date: r.start_date || new Date().toISOString(),
+                  season_id: mappedSeasonId,
                   supabase_id: String(r.id)
                 }, { id: existing[0].id });
               }
+              // Close any OTHER stale local open rounds so old closed rounds can NEVER reactivate offline!
+              await window.desktopDB.run(
+                "UPDATE purchase_rounds SET status = 'closed' WHERE status = 'open' AND (supabase_id IS NULL OR supabase_id != ?)",
+                [String(r.id)]
+              );
               const localRoundRows = await window.desktopDB.query(
                 'SELECT * FROM purchase_rounds WHERE supabase_id = ? ORDER BY id DESC LIMIT 1',
                 [String(r.id)]
@@ -161,33 +176,61 @@ async function saveStartNewRound() {
   showLoading();
   try {
     // If there is an active round, close it first
+    const isUUID = (s) => typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
     if (currentRound) {
+      const closedTs = new Date().toISOString();
+      const closedByName = currentUser ? currentUser.display_name : 'ผู้ดูแลระบบ';
       let closePayload = {
         status: 'closed',
-        end_date: new Date().toISOString(),
-        closed_at: new Date().toISOString(),
-        closed_by_name: currentUser ? currentUser.display_name : 'ผู้ดูแลระบบ'
+        end_date: closedTs,
+        closed_at: closedTs,
+        closed_by_name: closedByName
       };
-      if (isAppOffline()) {
+      if (isAppOffline() || !sb) {
         closePayload.id = currentRound.id;
         await saveOfflineRound(closePayload, 'round_close');
       } else {
-        const cloudCloseId = currentRound.supabase_id || currentRound.id;
-        let { error: closeErr } = await sb.from('purchase_rounds').update(closePayload).eq('id', cloudCloseId);
-        if (closeErr) {
-          delete closePayload.closed_at;
-          delete closePayload.closed_by_name;
-          await sb.from('purchase_rounds').update(closePayload).eq('id', cloudCloseId);
-        }
-        // FIX C6: Also close the round in local SQLite (standardize closed_at + end_date)
-        if (isDesktopApp()) {
+        let cloudCloseId = isUUID(String(currentRound.supabase_id || ''))
+          ? String(currentRound.supabase_id)
+          : (isUUID(String(currentRound.id || '')) ? String(currentRound.id) : null);
+        if (isDesktopApp() && !cloudCloseId) {
           try {
-            const closedTs = closePayload.closed_at || closePayload.end_date || new Date().toISOString();
-            await window.desktopDB.run(
-              'UPDATE purchase_rounds SET status = "closed", closed_at = ?, end_date = ?, closed_by_name = ? WHERE id = ? OR supabase_id = ?',
-              [closedTs, closedTs, closePayload.closed_by_name || '', currentRound.id, String(cloudCloseId)]
-            );
-          } catch (e) { console.warn('Close round in SQLite failed:', e); }
+            const rLookup = await window.desktopDB.query('SELECT supabase_id FROM purchase_rounds WHERE id = ? LIMIT 1', [currentRound.id]);
+            if (rLookup && rLookup[0] && isUUID(String(rLookup[0].supabase_id || ''))) {
+              cloudCloseId = String(rLookup[0].supabase_id);
+            }
+          } catch (e) {}
+        }
+        if (isDesktopApp() && !cloudCloseId) {
+          // Offline-created round without a cloud UUID yet -> close locally & queue safely so Cloud won't have 2 open rounds!
+          closePayload.id = currentRound.id;
+          await saveOfflineRound(closePayload, 'round_close');
+        } else {
+          const targetCloseId = cloudCloseId || currentRound.id;
+          const cloudClosePayload = { ...closePayload };
+          let { error: closeErr } = await sb.from('purchase_rounds').update(cloudClosePayload).eq('id', targetCloseId);
+          if (closeErr) {
+            delete cloudClosePayload.closed_at;
+            delete cloudClosePayload.closed_by_name;
+            const retryRes = await sb.from('purchase_rounds').update(cloudClosePayload).eq('id', targetCloseId);
+            closeErr = retryRes.error;
+          }
+          if (closeErr) {
+            if (isDesktopApp()) {
+              closePayload.id = currentRound.id;
+              await saveOfflineRound(closePayload, 'round_close');
+            } else {
+              // On Web, NEVER insert a 2nd open round if closing the previous round failed!
+              throw closeErr;
+            }
+          } else if (isDesktopApp()) {
+            try {
+              await window.desktopDB.run(
+                'UPDATE purchase_rounds SET status = "closed", closed_at = ?, end_date = ?, closed_by_name = ? WHERE id = ? OR supabase_id = ?',
+                [closedTs, closedTs, closedByName, currentRound.id, String(targetCloseId)]
+              );
+            } catch (e) { console.warn('Close round in SQLite failed:', e); }
+          }
         }
       }
     }
@@ -210,7 +253,7 @@ async function saveStartNewRound() {
     }
     
     let data, error;
-    if (isAppOffline()) {
+    if (isAppOffline() || !sb) {
       try {
         data = await saveOfflineRound(payload, 'round_create');
       } catch (err) {
@@ -276,17 +319,20 @@ function confirmCloseRound(roundId) {
 }
 
 async function closeRound(roundId) {
+  if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
   showLoading();
   try {
+    const closedTs = new Date().toISOString();
+    const closedByName = currentUser ? currentUser.display_name : 'ผู้ดูแลระบบ';
     let updatePayload = {
       status: 'closed',
-      end_date: new Date().toISOString(),
-      closed_at: new Date().toISOString(),
-      closed_by_name: currentUser ? currentUser.display_name : 'ผู้ดูแลระบบ'
+      end_date: closedTs,
+      closed_at: closedTs,
+      closed_by_name: closedByName
     };
 
     let error = null;
-    if (isAppOffline()) {
+    if (isAppOffline() || !sb) {
       updatePayload.id = roundId;
       try {
         await saveOfflineRound(updatePayload, 'round_close');
@@ -312,21 +358,21 @@ async function closeRound(roundId) {
         await saveOfflineRound(updatePayload, 'round_close');
       } else {
         const targetId = cloudCloseId || roundId;
-        let res = await sb.from('purchase_rounds').update(updatePayload).eq('id', targetId);
+        const cloudUpdatePayload = { ...updatePayload };
+        let res = await sb.from('purchase_rounds').update(cloudUpdatePayload).eq('id', targetId);
         error = res.error;
         if (error) {
           console.warn('closeRound update fallback executed:', error.message);
-          delete updatePayload.closed_at;
-          delete updatePayload.closed_by_name;
-          res = await sb.from('purchase_rounds').update(updatePayload).eq('id', targetId);
+          delete cloudUpdatePayload.closed_at;
+          delete cloudUpdatePayload.closed_by_name;
+          res = await sb.from('purchase_rounds').update(cloudUpdatePayload).eq('id', targetId);
           error = res.error;
         }
         if (!error && isDesktopApp()) {
           try {
-            const closedTs = updatePayload.closed_at || updatePayload.end_date || new Date().toISOString();
             await window.desktopDB.run(
               'UPDATE purchase_rounds SET status = "closed", closed_at = ?, end_date = ?, closed_by_name = ? WHERE id = ? OR supabase_id = ?',
-              [closedTs, closedTs, updatePayload.closed_by_name || '', localRoundId, String(targetId)]
+              [closedTs, closedTs, closedByName, localRoundId, String(targetId)]
             );
           } catch (e) { console.warn('Close round in SQLite failed:', e); }
         }
@@ -358,11 +404,11 @@ async function renderRounds() {
       if (isDesktopApp()) {
         const roundIds = [String(currentRound.id)];
         if (currentRound.supabase_id) roundIds.push(String(currentRound.supabase_id));
-        txArr = await window.desktopDB.query('SELECT net_weight, final_weight, total_price, member_code FROM transactions WHERE round_id = ? OR round_id = ?', [roundIds[0], roundIds[1] || roundIds[0]]) || [];
+        txArr = await window.desktopDB.query('SELECT net_weight, final_weight, total_price, member_code, truck_number, trailer_type FROM transactions WHERE round_id = ? OR round_id = ?', [roundIds[0], roundIds[1] || roundIds[0]]) || [];
       } else if (sb && !isAppOffline()) {
         const { data: roundTx } = await fetchAllSupabaseRows(() =>
           sb.from('transactions')
-            .select('net_weight, final_weight, total_price, member_code')
+            .select('net_weight, final_weight, total_price, member_code, truck_number, trailer_type')
             .eq('round_id', currentRound.id)
             .order('id', { ascending: true })
         );
@@ -380,7 +426,7 @@ async function renderRounds() {
         const cleanTruck = typeof decodeTripsFromTruckNumber === 'function'
           ? decodeTripsFromTruckNumber(t.truck_number).cleanTruckNumber
           : String(t.truck_number || '').split('__TRIPS__')[0].trim();
-        if (!cleanTruck) return;
+        if (!cleanTruck || cleanTruck === '-- ไม่ระบุ --' || cleanTruck === 'NEW') return;
         if (!truckMap[cleanTruck]) {
           truckMap[cleanTruck] = { truck_number: cleanTruck, head_weight: 0, trailer_weight: 0, total_weight: 0, target_weight: 0 };
         }
@@ -394,10 +440,11 @@ async function renderRounds() {
       });
       const truckDeliveries = Object.values(truckMap).sort((a, b) => String(a.truck_number).localeCompare(String(b.truck_number), 'th', { numeric: true }));
 
-      const sumHeadWeight = truckDeliveries.reduce((s, t) => s + Number(t.head_weight || 0), 0);
-      const sumTrailerWeight = truckDeliveries.reduce((s, t) => s + Number(t.trailer_weight || 0), 0);
-      const sumTotalTruckWeight = truckDeliveries.reduce((s, t) => s + Number(t.total_weight || 0), 0);
-      const discrepancy = totalPurchasedWeight - sumTotalTruckWeight;
+      const sumHeadWeight = Math.round(truckDeliveries.reduce((s, t) => s + Number(t.head_weight || 0), 0) * 100) / 100;
+      const sumTrailerWeight = Math.round(truckDeliveries.reduce((s, t) => s + Number(t.trailer_weight || 0), 0) * 100) / 100;
+      const sumTotalTruckWeight = Math.round(truckDeliveries.reduce((s, t) => s + Number(t.total_weight || 0), 0) * 100) / 100;
+      const rawDiscrepancy = Math.round((totalPurchasedWeight - sumTotalTruckWeight) * 100) / 100;
+      const discrepancy = Math.abs(rawDiscrepancy) < 0.01 ? 0 : rawDiscrepancy;
 
       let discrepancyBadge = '';
       let discrepancyText = '';
@@ -548,8 +595,18 @@ async function renderRounds() {
               const placeholders = cloudIds.map(() => '?').join(',');
               await window.desktopDB.run(`DELETE FROM purchase_rounds WHERE supabase_id IS NOT NULL AND supabase_id != '' AND supabase_id NOT IN (${placeholders})`, cloudIds);
 
+              const localSeasons = await window.desktopDB.query('SELECT id, supabase_id FROM seasons') || [];
+              const seasonMap = {};
+              localSeasons.forEach(s => { if (s.supabase_id) seasonMap[String(s.supabase_id)] = s.id; });
+
               for (const cr of cloudRounds) {
-                const existing = await window.desktopDB.query('SELECT id FROM purchase_rounds WHERE supabase_id = ? OR title = ?', [String(cr.id), cr.title || '']);
+                const existing = await window.desktopDB.query(
+                  "SELECT id, season_id FROM purchase_rounds WHERE supabase_id = ? OR ((supabase_id IS NULL OR supabase_id = '') AND title = ? AND title != '')",
+                  [String(cr.id), cr.title || '']
+                );
+                const mappedSeasonId = cr.season_id
+                  ? (seasonMap[String(cr.season_id)] || (/^\d+$/.test(String(cr.season_id)) ? Number(cr.season_id) : (existing && existing[0] && existing[0].season_id ? existing[0].season_id : 1)))
+                  : (existing && existing[0] && existing[0].season_id ? existing[0].season_id : 1);
                 if (existing && existing.length > 0) {
                   await window.desktopDB.update('purchase_rounds', {
                     title: cr.title || '',
@@ -558,6 +615,7 @@ async function renderRounds() {
                     closed_at: cr.closed_at || cr.end_date || null,
                     end_date: cr.closed_at || cr.end_date || null,
                     closed_by_name: cr.closed_by_name || '',
+                    season_id: mappedSeasonId,
                     supabase_id: String(cr.id)
                   }, { id: existing[0].id });
                 } else {
@@ -568,6 +626,7 @@ async function renderRounds() {
                     closed_at: cr.closed_at || cr.end_date || null,
                     end_date: cr.closed_at || cr.end_date || null,
                     closed_by_name: cr.closed_by_name || '',
+                    season_id: mappedSeasonId,
                     supabase_id: String(cr.id)
                   });
                 }
@@ -955,7 +1014,7 @@ async function exportRoundToExcel(roundId = null) {
   let round = currentReportRound;
   let transactions = currentReportTxList;
 
-  if (roundId && (!round || round.id !== roundId)) {
+  if (roundId && (!round || (String(round.id) !== String(roundId) && String(round.supabase_id || '') !== String(roundId)))) {
     try {
       if (isDesktopApp()) {
         const r = await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE id = ? OR supabase_id = ?', [roundId, String(roundId)]);
@@ -1252,11 +1311,13 @@ async function exportRoundToExcel(roundId = null) {
 
     const blob = new Blob(['\ufeff' + excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8' });
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
+    const objUrl = URL.createObjectURL(blob);
+    link.href = objUrl;
     link.download = fileName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (e) {} }, 1500);
 
     showToast('ดาวน์โหลดไฟล์ Excel สำเร็จ!');
   } catch (err) {
@@ -1635,6 +1696,7 @@ function confirmDeleteRound(roundId) {
 }
 
 async function deleteRound(roundId) {
+  if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
   if (!roundId) return;
   showLoading();
   try {
@@ -1699,11 +1761,14 @@ async function deleteRound(roundId) {
       let cloudDeleted = false;
       if (sb && !isAppOffline() && targetCloudId) {
         try {
-          await sb.from('transactions').delete().eq('round_id', targetCloudId);
-          await sb.from('truck_deliveries').delete().eq('round_id', targetCloudId);
+          const { error: txDelErr } = await sb.from('transactions').delete().eq('round_id', targetCloudId);
+          if (txDelErr) throw txDelErr;
+          try { await sb.from('truck_deliveries').delete().eq('round_id', targetCloudId); } catch (e) {}
           const { error: rDelErr } = await sb.from('purchase_rounds').delete().eq('id', targetCloudId);
           if (!rDelErr) cloudDeleted = true;
-        } catch (e) {}
+        } catch (e) {
+          console.warn('Cloud deleteRound failed, will queue:', e);
+        }
       }
       if (!cloudDeleted && targetCloudId) {
         await window.desktopDB.insert('sync_queue', {
@@ -1714,8 +1779,9 @@ async function deleteRound(roundId) {
         });
       }
     } else if (sb && !isAppOffline()) {
-      await sb.from('transactions').delete().eq('round_id', roundId);
-      await sb.from('truck_deliveries').delete().eq('round_id', roundId);
+      const { error: txDelErr } = await sb.from('transactions').delete().eq('round_id', roundId);
+      if (txDelErr) throw txDelErr;
+      try { await sb.from('truck_deliveries').delete().eq('round_id', roundId); } catch (e) {}
       const { data, error } = await sb.from('purchase_rounds').delete().eq('id', roundId).select();
       if (error) throw error;
     } else {
@@ -2344,11 +2410,13 @@ function exportMarketDeliveryExcel() {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     });
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
+    const objUrl = URL.createObjectURL(blob);
+    link.href = objUrl;
     link.download = fileName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (e) {} }, 1500);
 
     showToast('ดาวน์โหลดรายงานน้ำหนักส่งมอบยาง (.xlsx) พร้อมโลโก้ กยท. สำเร็จ!');
   } catch (err) {
@@ -3089,11 +3157,13 @@ function exportMemberWeightSheetExcel() {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     });
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
+    const objUrl = URL.createObjectURL(blob);
+    link.href = objUrl;
     link.download = fileName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (e) {} }, 1500);
 
     showToast('ดาวน์โหลดใบจดน้ำหนักสมาชิก (.xlsx) พร้อมโลโก้สำเร็จ!');
   } catch (err) {

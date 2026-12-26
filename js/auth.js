@@ -180,8 +180,10 @@
         // If not found in SQLite, try Supabase cloud lookup (if online) and cache into SQLite!
         if (!loggedUser && window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
           try {
-            const { data: cloudUsers } = await window.sb.from('app_users').select('*').ilike('username', username);
-            if (cloudUsers && cloudUsers.length > 0) {
+            const safeLikeUser = String(username || '').trim().replace(/[\\%_*]/g, '\\$&');
+            const { data: rawCloudUsers } = await window.sb.from('app_users').select('*').ilike('username', safeLikeUser);
+            const cloudUsers = (rawCloudUsers || []).filter(u => String(u.username || '').trim().toLowerCase() === String(username || '').trim().toLowerCase());
+            if (cloudUsers.length > 0) {
               for (const u of cloudUsers) {
                 const verifyRes = await window.verifyPassword(password, u.password, u.username);
                 if (verifyRes.isValid) {
@@ -196,7 +198,7 @@
                     await window.desktopDB.update('app_users', {
                       display_name: u.display_name || '',
                       position: u.position || '',
-                      role: u.role || 'staff',
+                      role: u.role === 'admin' ? 'admin' : 'user',
                       password: newHash || u.password
                     }, { id: existing[0].id });
                   } else {
@@ -205,7 +207,7 @@
                       password: newHash || u.password,
                       display_name: u.display_name || '',
                       position: u.position || '',
-                      role: u.role || 'staff'
+                      role: u.role === 'admin' ? 'admin' : 'user'
                     });
                   }
                   break;
@@ -236,11 +238,13 @@
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
         // 2. Web Mode: Try Supabase authentication
         try {
-          const { data: users, error } = await window.sb.from('app_users')
+          const safeLikeUser = String(username || '').trim().replace(/[\\%_*]/g, '\\$&');
+          const { data: rawUsers, error } = await window.sb.from('app_users')
             .select('*')
-            .ilike('username', username);
+            .ilike('username', safeLikeUser);
+          const users = (rawUsers || []).filter(u => String(u.username || '').trim().toLowerCase() === String(username || '').trim().toLowerCase());
 
-          if (!error && users && users.length > 0) {
+          if (!error && users.length > 0) {
             for (const u of users) {
               const verifyRes = await window.verifyPassword(password, u.password, u.username);
               if (verifyRes.isValid) {
@@ -256,7 +260,7 @@
                     username: u.username,
                     password: verifyRes.newHash || u.password,
                     display_name: u.display_name || u.username,
-                    role: u.role || 'staff'
+                    role: u.role === 'admin' ? 'admin' : 'user'
                   };
                   const idx = cachedList.findIndex(x => String(x.username || '').toLowerCase() === String(u.username || '').toLowerCase());
                   if (idx >= 0) cachedList[idx] = userSnap;
@@ -342,7 +346,7 @@
           id: loggedUser.id,
           username: loggedUser.username,
           display_name: loggedUser.display_name || loggedUser.username,
-          role: loggedUser.role || 'staff'
+          role: loggedUser.role === 'admin' ? 'admin' : 'user'
         };
         sessionStorage.setItem('rb_session', 'logged_in');
         sessionStorage.setItem('rb_user', JSON.stringify(window.currentUser));
@@ -708,6 +712,12 @@
 
     const errorEl = document.getElementById('login-error');
     if (errorEl) errorEl.classList.remove('show');
+
+    // Restore staff/yard theme on login page so member portal theme never lingers
+    if (typeof window.applyThemeMode === 'function') {
+      const yardTheme = localStorage.getItem('setting_theme_mode') || 'light';
+      window.applyThemeMode(yardTheme, false);
+    }
   }
 
   // ========== 4. PASSWORD & PROFILE MANAGEMENT ==========
@@ -716,6 +726,7 @@
    * บันทึกแก้ไขชื่อแสดงส่วนตัวของเจ้าหน้าที่ (Profile)
    */
   async function saveProfileName() {
+    if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
     const newName = document.getElementById('profile-display-name').value.trim();
     if (!newName) {
       if (typeof window.showToast === 'function') window.showToast('กรุณากรอกชื่อที่แสดง', 'error');
@@ -742,8 +753,8 @@
         let cloudOk = false;
         if (isOnline && window.currentUser.username) {
           try {
-            const { error: cErr } = await window.sb.from('app_users').update({ display_name: newName }).eq('username', window.currentUser.username);
-            if (!cErr) cloudOk = true;
+            const { data: cData, error: cErr } = await window.sb.from('app_users').update({ display_name: newName }).eq('username', window.currentUser.username).select();
+            if (!cErr && cData && cData.length > 0) cloudOk = true;
           } catch (e) {}
         }
         if (!cloudOk && window.currentUser.username) {
@@ -778,6 +789,7 @@
 
       window.currentUser.display_name = newName;
       sessionStorage.setItem('rb_user', JSON.stringify(window.currentUser));
+      try { localStorage.setItem('rb_user', JSON.stringify(window.currentUser)); } catch (e) {}
       if (typeof window.updateUserSidebarUI === 'function') window.updateUserSidebarUI();
 
       if (typeof window.showToast === 'function') window.showToast('อัปเดตชื่อที่แสดงสำเร็จ!', 'success');
@@ -791,6 +803,7 @@
    * เปลี่ยนรหัสผ่านของเจ้าหน้าที่ (My Password)
    */
   async function changeMyPassword() {
+    if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
     const oldPass = document.getElementById('profile-old-password').value;
     const newPass = document.getElementById('profile-new-password').value;
     const confirmPass = document.getElementById('profile-confirm-password').value;
@@ -851,8 +864,8 @@
         let cloudOk = false;
         if (isOnline && window.currentUser.username) {
           try {
-            const { error: cErr } = await window.sb.from('app_users').update({ password: hashedNew }).eq('username', window.currentUser.username);
-            if (!cErr) cloudOk = true;
+            const { data: cData, error: cErr } = await window.sb.from('app_users').update({ password: hashedNew }).eq('username', window.currentUser.username).select();
+            if (!cErr && cData && cData.length > 0) cloudOk = true;
           } catch (e) {}
         }
         if (!cloudOk && window.currentUser.username) {
@@ -909,6 +922,7 @@
    * บันทึกรหัสผ่านใหม่ของสมาชิก (Member Self-Service)
    */
   async function saveMemberNewPassword() {
+    if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
     if (!window.currentMemberUser || !window.currentMemberUser.code) return;
 
     const oldPwd = document.getElementById('mp-old-pwd')?.value.trim();
@@ -1078,6 +1092,10 @@
    * เปิด Modal แอดมินรีเซ็ตรหัสผ่านให้สมาชิก
    */
   async function openAdminResetMemberPasswordModal(memberIdOrCode) {
+    if (window.currentUser?.role !== 'admin') {
+      if (typeof window.showToast === 'function') window.showToast('เฉพาะแอดมินเท่านั้นที่สามารถรีเซ็ตรหัสผ่านสมาชิกได้', 'error');
+      return;
+    }
     if (!memberIdOrCode) return;
     if (typeof window.showLoading === 'function') window.showLoading();
     try {
@@ -1086,14 +1104,21 @@
         const rows = await window.desktopDB.query('SELECT * FROM members WHERE id = ? OR code = ?', [memberIdOrCode, memberIdOrCode]);
         if (rows && rows.length > 0) member = rows[0];
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-        const escVal = window.escapePostgrestVal ? window.escapePostgrestVal(memberIdOrCode) : memberIdOrCode;
-        const isNum = /^\d+$/.test(String(memberIdOrCode));
-        const orFilter = isNum ? `id.eq.${escVal},code.eq.${escVal}` : `code.eq.${escVal}`;
-        const { data } = await window.sb.from('members')
-          .select('*')
-          .or(orFilter)
-          .maybeSingle();
-        member = data;
+        // Query by exact id first (supports BOTH UUID and numeric Supabase primary keys), then fallback to code
+        try {
+          const { data: byId, error: byIdErr } = await window.sb.from('members')
+            .select('*')
+            .eq('id', memberIdOrCode)
+            .maybeSingle();
+          if (!byIdErr && byId) member = byId;
+        } catch (e) {}
+        if (!member) {
+          const { data: byCode } = await window.sb.from('members')
+            .select('*')
+            .eq('code', String(memberIdOrCode))
+            .limit(1);
+          if (byCode && byCode.length > 0) member = byCode[0];
+        }
       }
 
       if (!member) {
@@ -1142,6 +1167,11 @@
    * ยืนยันแอดมินรีเซ็ตรหัสผ่านให้สมาชิก
    */
   async function confirmAdminResetMemberPassword() {
+    if (window.currentUser?.role !== 'admin') {
+      if (typeof window.showToast === 'function') window.showToast('เฉพาะแอดมินเท่านั้นที่สามารถรีเซ็ตรหัสผ่านสมาชิกได้', 'error');
+      return;
+    }
+    if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
     if (!currentResetTargetMember) return;
 
     const newPwdPlain = document.getElementById('armp-new-pwd')?.value.trim();
@@ -1411,6 +1441,10 @@
    * เปิด Modal เพิ่ม/แก้ไข ผู้ใช้งานระบบ
    */
   async function openUserModal(id = null) {
+    if (window.currentUser?.role !== 'admin') {
+      if (typeof window.showToast === 'function') window.showToast('เฉพาะแอดมินเท่านั้นที่สามารถจัดการผู้ใช้งานได้', 'error');
+      return;
+    }
     const modal = document.getElementById('user-modal');
     const titleEl = document.getElementById('user-modal-title');
     const usernameInput = document.getElementById('user-username');
@@ -1457,7 +1491,7 @@
         passInput.type = 'password';
         passInput.placeholder = 'กรอกรหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)';
       }
-      if (roleInput) roleInput.value = u.role;
+      if (roleInput) roleInput.value = (u.role === 'admin') ? 'admin' : 'user';
     } else {
       if (titleEl) titleEl.textContent = 'เพิ่มผู้ใช้งานใหม่';
       if (hiddenId) hiddenId.value = '';
@@ -1491,6 +1525,11 @@
    * บันทึกข้อมูลผู้ใช้งานระบบ (เพิ่ม/แก้ไข)
    */
   async function saveUser() {
+    if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
+    if (window.currentUser?.role !== 'admin') {
+      if (typeof window.showToast === 'function') window.showToast('เฉพาะแอดมินเท่านั้นที่สามารถจัดการผู้ใช้งานได้', 'error');
+      return;
+    }
     const hiddenId = document.getElementById('user-id-hidden').value;
     const username = document.getElementById('user-username').value.trim();
     const display_name = document.getElementById('user-display-name').value.trim();
@@ -1499,12 +1538,30 @@
       ? (document.getElementById('user-position-custom')?.value.trim() || '')
       : rawPos;
     const password = document.getElementById('user-password').value;
-    const role = document.getElementById('user-role').value;
+    const rawRole = document.getElementById('user-role').value;
+    const role = (rawRole === 'admin') ? 'admin' : 'user';
 
     if (!username) { if (typeof window.showToast === 'function') window.showToast('กรุณากรอกชื่อผู้ใช้ (Username)', 'error'); return; }
-    if (!hiddenId && isSuperAdminUser(username)) {
-      if (typeof window.showToast === 'function') window.showToast('ชื่อผู้ใช้นี้สงวนไว้สำหรับผู้ดูแลระบบหลัก ไม่สามารถสร้างซ้ำได้', 'error');
+    if (isSuperAdminUser(username)) {
+      if (typeof window.showToast === 'function') window.showToast('ชื่อผู้ใช้นี้สงวนไว้สำหรับผู้ดูแลระบบหลัก ไม่สามารถสร้างหรือแก้ไขได้', 'error');
       return;
+    }
+    if (hiddenId) {
+      // Verify the target row by ID is NOT a Super Admin (prevents regular admin from editing/demoting Super Admin via hiddenId)
+      try {
+        let existingU = null;
+        if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
+          const rows = await window.desktopDB.select('app_users', ['username'], { id: hiddenId });
+          existingU = rows && rows[0] ? rows[0] : null;
+        } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
+          const { data } = await window.sb.from('app_users').select('username').eq('id', hiddenId).maybeSingle();
+          existingU = data;
+        }
+        if (existingU && isSuperAdminUser(existingU.username)) {
+          if (typeof window.showToast === 'function') window.showToast('ไม่สามารถแก้ไขบัญชีผู้ดูแลระบบหลักได้', 'error');
+          return;
+        }
+      } catch (e) {}
     }
     if (!display_name) { if (typeof window.showToast === 'function') window.showToast('กรุณากรอกชื่อที่แสดง', 'error'); return; }
     if (!hiddenId && !password) { if (typeof window.showToast === 'function') window.showToast('กรุณากรอกรหัสผ่าน', 'error'); return; }
@@ -1522,8 +1579,16 @@
           let cloudOk = false;
           if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
             try {
-              const { error: cErr } = await window.sb.from('app_users').update(updatePayload).eq('username', username);
-              if (!cErr) cloudOk = true;
+              const cloudUpd = { ...updatePayload };
+              let { data: updRows, error: cErr } = await window.sb.from('app_users').update(cloudUpd).eq('username', username).select('username');
+              if (cErr && cErr.message && cErr.message.includes('position')) {
+                delete cloudUpd.position;
+                const retryRes = await window.sb.from('app_users').update(cloudUpd).eq('username', username).select('username');
+                cErr = retryRes.error;
+                updRows = retryRes.data;
+              }
+              // Only treat as synced if Cloud actually updated a matching row (prevents deleting pending INSERT of offline-created users!)
+              if (!cErr && updRows && updRows.length > 0) cloudOk = true;
             } catch (cloudErr) {
               console.warn('[auth.js] Direct cloud update user error:', cloudErr);
             }
@@ -1531,6 +1596,8 @@
           if (cloudOk) {
             await window.desktopDB.run("DELETE FROM sync_queue WHERE table_name = 'app_users' AND local_id = ?", [hiddenId]);
           } else {
+            // Preserve any pending INSERT queue row for an offline-created user while queuing updated fields
+            await window.desktopDB.run("DELETE FROM sync_queue WHERE table_name = 'app_users' AND action = 'UPDATE' AND local_id = ?", [hiddenId]);
             await window.desktopDB.insert('sync_queue', {
               table_name: 'app_users',
               action: 'UPDATE',
@@ -1540,19 +1607,37 @@
           }
           if (typeof window.showToast === 'function') window.showToast('แก้ไขข้อมูลผู้ใช้งานสำเร็จ!', 'success');
         } else {
+          // Guard against duplicate username in SQLite before inserting
+          const dupLocal = await window.desktopDB.query('SELECT id FROM app_users WHERE LOWER(username) = LOWER(?) LIMIT 1', [username]);
+          if (dupLocal && dupLocal.length > 0) {
+            throw new Error(`ชื่อผู้ใช้ "${username}" มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น`);
+          }
           const hashedPass = await window.hashPassword(password, username);
           const insertPayload = { username, display_name, position, password: hashedPass, role };
-          const inserted = await window.desktopDB.insert('app_users', insertPayload);
 
           let cloudOk = false;
           if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
             try {
-              const { error: cErr } = await window.sb.from('app_users').upsert(insertPayload, { onConflict: 'username' });
+              const safeLikeDup = String(username || '').trim().replace(/[\\%_*]/g, '\\$&');
+              const { data: rawDupCloud } = await window.sb.from('app_users').select('username').ilike('username', safeLikeDup);
+              const dupCloud = (rawDupCloud || []).filter(u => String(u.username || '').trim().toLowerCase() === String(username || '').trim().toLowerCase());
+              if (dupCloud.length > 0) {
+                throw new Error(`ชื่อผู้ใช้ "${username}" มีอยู่บนระบบแล้ว กรุณาใช้ชื่ออื่น`);
+              }
+              const cloudIns = { ...insertPayload };
+              let { error: cErr } = await window.sb.from('app_users').insert(cloudIns).select();
+              if (cErr && cErr.message && cErr.message.includes('position')) {
+                delete cloudIns.position;
+                const retryRes = await window.sb.from('app_users').insert(cloudIns).select();
+                cErr = retryRes.error;
+              }
               if (!cErr) cloudOk = true;
             } catch (cloudErr) {
+              if (cloudErr.message && cloudErr.message.includes('มีอยู่บนระบบแล้ว')) throw cloudErr;
               console.warn('[auth.js] Direct cloud insert user error:', cloudErr);
             }
           }
+          const inserted = await window.desktopDB.insert('app_users', insertPayload);
           if (!cloudOk) {
             await window.desktopDB.insert('sync_queue', {
               table_name: 'app_users',
@@ -1636,6 +1721,11 @@
    * ลบผู้ใช้งานออกจากระบบ
    */
   async function deleteUser(id, username = null) {
+    if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
+    if (window.currentUser?.role !== 'admin') {
+      if (typeof window.showToast === 'function') window.showToast('เฉพาะแอดมินเท่านั้นที่สามารถลบผู้ใช้งานได้', 'error');
+      return;
+    }
     if (!id && !username) return;
     if (isSuperAdminUser(username)) {
       if (typeof window.showToast === 'function') window.showToast('ไม่สามารถลบบัญชีผู้ดูแลระบบหลักได้', 'error');
@@ -1695,12 +1785,23 @@
           }
         } catch (e) {}
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
+        let targetUsername = username;
+        if (!targetUsername && id) {
+          const { data: targetU } = await window.sb.from('app_users').select('username').eq('id', id).maybeSingle();
+          if (targetU && targetU.username) targetUsername = targetU.username;
+        }
+        if (isSuperAdminUser(targetUsername)) {
+          throw new Error('ไม่สามารถลบบัญชีผู้ดูแลระบบหลักได้');
+        }
+        if (window.currentUser && targetUsername && String(targetUsername).trim().toLowerCase() === String(window.currentUser.username || '').trim().toLowerCase()) {
+          throw new Error('ไม่สามารถลบบัญชีของตัวเองได้');
+        }
         if (id) {
           const { error } = await window.sb.from('app_users').delete().eq('id', id);
           if (error) throw error;
         }
-        if (username) {
-          const { error } = await window.sb.from('app_users').delete().eq('username', username);
+        if (targetUsername) {
+          const { error } = await window.sb.from('app_users').delete().eq('username', targetUsername);
           if (error) throw error;
         }
       } else {

@@ -392,12 +392,18 @@ async function renderHistory() {
           if (!hasPendingRoundQ) {
             const { data: cloudRounds } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false });
             if (cloudRounds && cloudRounds.length > 0) {
+              const localSeasons = await window.desktopDB.query('SELECT id, supabase_id FROM seasons') || [];
+              const seasonMap = {};
+              localSeasons.forEach(s => { if (s.supabase_id) seasonMap[String(s.supabase_id)] = s.id; });
               for (const cr of cloudRounds) {
                 const existing = await window.desktopDB.query(
                   "SELECT id, season_id FROM purchase_rounds WHERE supabase_id = ? OR ((supabase_id IS NULL OR supabase_id = '') AND title = ? AND title != '')",
                   [String(cr.id), cr.title || '']
                 );
                 const resolvedClosedAt = cr.closed_at || cr.end_date || null;
+                const mappedSeasonId = cr.season_id
+                  ? (seasonMap[String(cr.season_id)] || (/^\d+$/.test(String(cr.season_id)) ? Number(cr.season_id) : (existing && existing[0] && existing[0].season_id ? existing[0].season_id : 1)))
+                  : (existing && existing[0] && existing[0].season_id ? existing[0].season_id : 1);
                 if (existing && existing.length > 0) {
                   await window.desktopDB.update('purchase_rounds', {
                     title: cr.title || '',
@@ -406,6 +412,7 @@ async function renderHistory() {
                     closed_at: resolvedClosedAt,
                     end_date: resolvedClosedAt,
                     closed_by_name: cr.closed_by_name || '',
+                    season_id: mappedSeasonId,
                     supabase_id: String(cr.id)
                   }, { id: existing[0].id });
                 } else {
@@ -416,6 +423,7 @@ async function renderHistory() {
                     closed_at: resolvedClosedAt,
                     end_date: resolvedClosedAt,
                     closed_by_name: cr.closed_by_name || '',
+                    season_id: mappedSeasonId,
                     supabase_id: String(cr.id)
                   });
                 }
@@ -608,6 +616,7 @@ function confirmDeleteSelectedHistory() {
 }
 
 async function deleteSelectedHistory(ids) {
+  if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
   if (!ids || ids.length === 0) return;
   showLoading();
   try {
@@ -681,10 +690,20 @@ async function deleteSelectedHistory(ids) {
         }
       }
     } else if (sb && !isAppOffline()) {
-      for (let i = 0; i < ids.length; i += 100) {
-        const cChunk = ids.slice(i, i + 100);
-        const { error } = await sb.from('transactions').delete().in('id', cChunk);
-        if (error) throw error;
+      let deletedChunks = 0;
+      try {
+        for (let i = 0; i < ids.length; i += 100) {
+          const cChunk = ids.slice(i, i + 100);
+          const { error } = await sb.from('transactions').delete().in('id', cChunk);
+          if (error) throw error;
+          deletedChunks++;
+        }
+      } catch (chunkErr) {
+        if (deletedChunks > 0) {
+          closeConfirmModal();
+          await filterHistory();
+        }
+        throw chunkErr;
       }
     } else {
       throw new Error('ไม่สามารถลบรายการได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
@@ -721,6 +740,7 @@ function confirmDeleteAllFilteredHistory() {
 }
 
 async function deleteAllFilteredHistory() {
+  if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
   const ids = (currentHistoryDisplayList || []).map(t => t.id);
   if (ids.length === 0) return;
 
@@ -795,10 +815,20 @@ async function deleteAllFilteredHistory() {
         }
       }
     } else if (sb && !isAppOffline()) {
-      for (let i = 0; i < ids.length; i += 100) {
-        const cChunk = ids.slice(i, i + 100);
-        const { error } = await sb.from('transactions').delete().in('id', cChunk);
-        if (error) throw error;
+      let deletedChunks = 0;
+      try {
+        for (let i = 0; i < ids.length; i += 100) {
+          const cChunk = ids.slice(i, i + 100);
+          const { error } = await sb.from('transactions').delete().in('id', cChunk);
+          if (error) throw error;
+          deletedChunks++;
+        }
+      } catch (chunkErr) {
+        if (deletedChunks > 0) {
+          closeConfirmModal();
+          await filterHistory();
+        }
+        throw chunkErr;
       }
     } else {
       throw new Error('ไม่สามารถลบรายการได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
@@ -929,8 +959,8 @@ async function renderTruckWeights(targetRoundId = null) {
           };
         }
         const grp = truckGroups[cleanTruckNum];
-        const trailer = t.trailer_type || 'head';
-        if (trailer === 'trailer') {
+        const trailer = String(t.trailer_type || 'head').trim().toLowerCase();
+        if (trailer === 'trailer' || trailer === 'ลูก' || trailer === 'ตัวลูก') {
           grp.trailer_weight += wt;
         } else {
           grp.head_weight += wt;
@@ -942,7 +972,7 @@ async function renderTruckWeights(targetRoundId = null) {
       }
     });
 
-    const truckList = Object.values(truckGroups).sort((a, b) => a.truck_number.localeCompare(b.truck_number));
+    const truckList = Object.values(truckGroups).sort((a, b) => String(a.truck_number || '').localeCompare(String(b.truck_number || ''), 'th', { numeric: true }));
     const sumHeadWeight = truckList.reduce((s, t) => s + t.head_weight, 0);
     const sumTrailerWeight = truckList.reduce((s, t) => s + t.trailer_weight, 0);
     const sumTotalTruckWeight = truckList.reduce((s, t) => s + t.total_weight, 0);
@@ -1208,7 +1238,7 @@ async function printTruckWeightsReport() {
       }
     });
 
-    const truckList = Object.values(truckGroups).sort((a, b) => a.truck_number.localeCompare(b.truck_number));
+    const truckList = Object.values(truckGroups).sort((a, b) => String(a.truck_number || '').localeCompare(String(b.truck_number || ''), 'th', { numeric: true }));
     const sumHeadWeight = truckList.reduce((s, t) => s + t.head_weight, 0);
     const sumTrailerWeight = truckList.reduce((s, t) => s + t.trailer_weight, 0);
     const sumTotalTruckWeight = truckList.reduce((s, t) => s + t.total_weight, 0);
@@ -1390,9 +1420,7 @@ async function goToHistoryForUnassignedTruck(roundId) {
   if (link) link.classList.add('active');
   if (typeof window.currentSection !== 'undefined') window.currentSection = 'history';
 
-  await renderHistory();
-
-  // Reset stale date/member/rubber-type filters so unassigned weight rows are never hidden!
+  // Reset stale date/member/rubber-type filters BEFORE renderHistory so we never run a wasted query!
   const df = document.getElementById('history-date-from');
   const dt = document.getElementById('history-date-to');
   const mf = document.getElementById('history-member-filter');
@@ -1401,14 +1429,17 @@ async function goToHistoryForUnassignedTruck(roundId) {
   if (dt) dt.value = '';
   if (mf) mf.value = '';
   if (rf) rf.value = '';
+
+  await renderHistory();
+
   const mobTitle = document.getElementById('mobile-top-title');
   if (mobTitle) mobTitle.textContent = 'ประวัติธุรกรรม';
   document.querySelectorAll('#mobile-bottom-nav .mobile-tab-item').forEach(b => b.classList.remove('active'));
-  const mobHistTab = document.getElementById('mob-tab-history');
+  const mobHistTab = document.getElementById('mnav-history');
   if (mobHistTab) mobHistTab.classList.add('active');
 
+  const roundSelect = document.getElementById('history-round-filter');
   if (roundId && roundId !== 'all') {
-    const roundSelect = document.getElementById('history-round-filter');
     if (roundSelect) {
       let matchedVal = '';
       // Match directly or resolve local id -> supabase_id on Desktop
@@ -1425,8 +1456,10 @@ async function goToHistoryForUnassignedTruck(roundId) {
           }
         } catch (e) {}
       }
-      if (matchedVal) roundSelect.value = matchedVal;
+      roundSelect.value = matchedVal || '';
     }
+  } else if (roundSelect) {
+    roundSelect.value = '';
   }
   window.historyFilterOnlyUnassigned = true;
   const btn = document.getElementById('history-unassigned-truck-btn');
@@ -1535,6 +1568,7 @@ function closeQuickAssignTruckModal() {
 }
 
 async function confirmQuickAssignTruck() {
+  if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
   if (!window.quickAssignTargetTxId) return;
   const truckSelect = document.getElementById('qat-truck-number');
   const trailerSelect = document.getElementById('qat-trailer-type');
@@ -1675,6 +1709,7 @@ function confirmDeleteTransaction(id) {
 }
 
 async function deleteTransaction(id) {
+  if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
   if (!id) return;
   showLoading();
   try {

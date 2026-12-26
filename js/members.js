@@ -78,12 +78,17 @@
           }
         }
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-        let query = window.sb.from('members').select('*').order('code');
-        if (filter) {
-          const escF = window.escapePostgrestVal ? window.escapePostgrestVal(filter) : filter;
-          query = query.or(`code.ilike.%${escF}%,name.ilike.%${escF}%`);
-        }
-        const { data, error } = await query;
+        const fetcher = () => {
+          let query = window.sb.from('members').select('*').order('code');
+          if (filter) {
+            const escLike = window.escapePostgrestVal ? window.escapePostgrestVal(`%${filter}%`) : `%${filter}%`;
+            query = query.or(`code.ilike.${escLike},name.ilike.${escLike}`);
+          }
+          return query;
+        };
+        const { data, error } = typeof window.fetchAllSupabaseRows === 'function'
+          ? await window.fetchAllSupabaseRows(fetcher)
+          : await fetcher();
         if (error) throw error;
         members = data || [];
       }
@@ -137,7 +142,7 @@
             <td>${window.formatDate ? window.formatDate(m.created_at) : escHtml(m.created_at || '-')}</td>
             <td>
               <button class="btn btn-secondary btn-sm btn-icon" onclick="openMemberModal('${escHtml(m.id)}')" title="แก้ไขข้อมูล"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
-              <button class="btn btn-warning btn-sm btn-icon" onclick="openAdminResetMemberPasswordModal('${escHtml(m.id)}')" title="รีเซ็ตรหัสผ่าน" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg></button>
+              ${window.currentUser?.role === 'admin' ? `<button class="btn btn-warning btn-sm btn-icon" onclick="openAdminResetMemberPasswordModal('${escHtml(m.id)}')" title="รีเซ็ตรหัสผ่าน" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg></button>` : ''}
               <button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteMember('${escHtml(m.id)}', '${escHtml(String(m.code || '').replace(/'/g, "\\'"))}', '${escHtml(String(m.name || '').replace(/'/g, "\\'"))}')" title="ลบสมาชิก" style="margin-left:4px;"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
             </td>
           </tr>
@@ -189,6 +194,10 @@
       if (passwordInput) {
         passwordInput.value = '';
         passwordInput.placeholder = 'เว้นว่างหากไม่เปลี่ยนรหัสผ่าน';
+        const pwdGroup = passwordInput.closest('.form-group');
+        const isAdmin = window.currentUser?.role === 'admin';
+        if (pwdGroup) pwdGroup.style.display = isAdmin ? '' : 'none';
+        passwordInput.disabled = !isAdmin;
       }
     } else {
       if (titleEl) titleEl.textContent = 'เพิ่มสมาชิกใหม่';
@@ -196,7 +205,12 @@
       if (nameInput) nameInput.value = '';
       if (phoneInput) phoneInput.value = '';
       if (accountInput) accountInput.value = '';
-      if (passwordInput) passwordInput.value = '';
+      if (passwordInput) {
+        passwordInput.value = '';
+        passwordInput.disabled = false;
+        const pwdGroup = passwordInput.closest('.form-group');
+        if (pwdGroup) pwdGroup.style.display = '';
+      }
 
       // แนะนำรหัสสมาชิกลำดับถัดไปแบบอัตโนมัติ
       let members = [];
@@ -238,6 +252,11 @@
     const account_no = document.getElementById('member-account').value.trim();
     const passwordInput = document.getElementById('member-password');
     const password = passwordInput ? passwordInput.value.trim() : '';
+
+    if (hiddenId && password && window.currentUser?.role !== 'admin') {
+      if (typeof window.showToast === 'function') window.showToast('เฉพาะแอดมินเท่านั้นที่สามารถเปลี่ยนรหัสผ่านสมาชิกได้', 'error');
+      return;
+    }
 
     if (!code) { if (typeof window.showToast === 'function') window.showToast('กรุณากรอกรหัสสมาชิก', 'error'); return; }
     if (!name) { if (typeof window.showToast === 'function') window.showToast('กรุณากรอกชื่อ-นามสกุล', 'error'); return; }
@@ -359,10 +378,11 @@
     const modal = document.getElementById('confirm-modal');
     const msg = document.getElementById('confirm-message');
     const btn = document.getElementById('confirm-action-btn');
+    const escHtml = typeof window.escapeHTML === 'function' ? window.escapeHTML : (v => String(v ?? ''));
     if (msg) {
       msg.innerHTML = `
         <span class="confirm-icon"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
-        ต้องการลบสมาชิก <strong>${code} - ${name || ''}</strong> ใช่หรือไม่?
+        ต้องการลบสมาชิก <strong>${escHtml(code)} - ${escHtml(name || '')}</strong> ใช่หรือไม่?
       `;
     }
     if (btn) btn.onclick = () => deleteMember(id);
@@ -373,6 +393,7 @@
    * ลบสมาชิกออกจากระบบ
    */
   async function deleteMember(id) {
+    if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
     if (!id) return;
     if (typeof window.showLoading === 'function') window.showLoading();
     try {
