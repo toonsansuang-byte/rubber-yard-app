@@ -314,7 +314,7 @@ function onTripGrossKeydown(e, index) {
 
 function renderTrips() {
   const container = document.getElementById('trips-container');
-  const cartWeight = parseFloat(document.getElementById('cart-weight')?.value) || 0;
+  const cartWeight = Math.max(0, parseFloat(document.getElementById('cart-weight')?.value) || 0);
 
   container.innerHTML = trips.map((trip, i) => {
     const isDirectRubber = trip.grossWeight > 0 && trip.grossWeight <= cartWeight;
@@ -353,7 +353,7 @@ function onTripInput(index, value) {
   trips[index].grossWeight = grossVal;
 
   // Live-update direct-rubber alert card without re-rendering <input> so cursor focus is preserved
-  const cartWeight = parseFloat(document.getElementById('cart-weight')?.value) || 0;
+  const cartWeight = Math.max(0, parseFloat(document.getElementById('cart-weight')?.value) || 0);
   const isDirectRubber = grossVal > 0 && cartWeight > 0 && grossVal <= cartWeight;
   const net = isDirectRubber ? grossVal : Math.max(0, Math.round((grossVal - cartWeight) * 100) / 100);
 
@@ -626,7 +626,7 @@ function selectRubberType(type, savePreference = true) {
 window.selectRubberType = selectRubberType;
 
 function calculatePrice() {
-  const cartWeight = parseFloat(document.getElementById('cart-weight').value) || 0;
+  const cartWeight = Math.max(0, parseFloat(document.getElementById('cart-weight').value) || 0);
   const auctionPrice = parseFloat(document.getElementById('price-per-kg').value) || 0;
   let yardFee = (cachedSettings && cachedSettings.yard_fee !== undefined && cachedSettings.yard_fee !== null && !isNaN(Number(cachedSettings.yard_fee)))
     ? Number(cachedSettings.yard_fee)
@@ -720,7 +720,7 @@ async function saveTransaction(confirmOpts = {}) {
   }
   if (!selectedMember) { showToast('กรุณาเลือกสมาชิก', 'error'); return; }
 
-  const cartWeight = parseFloat(document.getElementById('cart-weight').value) || 0;
+  const cartWeight = Math.max(0, parseFloat(document.getElementById('cart-weight').value) || 0);
   const auctionPrice = parseFloat(document.getElementById('price-per-kg').value) || 0;
   let yardFee = (cachedSettings && cachedSettings.yard_fee !== undefined && cachedSettings.yard_fee !== null && !isNaN(Number(cachedSettings.yard_fee)))
     ? Number(cachedSettings.yard_fee)
@@ -1425,22 +1425,30 @@ function buildReceiptCopyHTML(tx, plantName) {
     tripsArr = [{ gross_weight: tx.gross_weight || tx.net_weight, cart_weight: tx.cart_weight || 0, net_weight: tx.net_weight }];
   }
 
-  let tripGridCellsHtml = '';
-  const maxBoxes = 8;
-  for (let i = 0; i < maxBoxes; i++) {
-    const trip = tripsArr[i];
-    let val = undefined;
-    if (typeof trip === 'number') {
-      val = trip;
-    } else if (typeof trip === 'string' && !isNaN(parseFloat(trip))) {
-      val = parseFloat(trip);
-    } else if (trip && typeof trip === 'object') {
-      val = trip.gross_weight !== undefined ? trip.gross_weight :
+  const extractTripVal = (trip) => {
+    if (typeof trip === 'number') return trip;
+    if (typeof trip === 'string' && !isNaN(parseFloat(trip))) return parseFloat(trip);
+    if (trip && typeof trip === 'object') {
+      return trip.gross_weight !== undefined ? trip.gross_weight :
             (trip.grossWeight !== undefined ? trip.grossWeight :
             (trip.gross !== undefined ? trip.gross :
             (trip.net_weight !== undefined ? trip.net_weight : trip.netWeight)));
     }
-    const displayVal = (val !== undefined && Number(val) > 0) ? formatNumber(val) : '-';
+    return undefined;
+  };
+  let tripGridCellsHtml = '';
+  const maxBoxes = 8;
+  for (let i = 0; i < maxBoxes; i++) {
+    let displayVal = '-';
+    if (i === maxBoxes - 1 && tripsArr.length > maxBoxes) {
+      // Combine trips 8..N into the 8th cell so printed breakdown ALWAYS adds up to totalGross!
+      const extraCount = tripsArr.length - (maxBoxes - 1);
+      const extraSum = tripsArr.slice(maxBoxes - 1).reduce((s, t) => s + (Number(extractTripVal(t)) || 0), 0);
+      displayVal = `${formatNumber(extraSum)}<div style="font-size:9px;font-weight:normal;">(รวม ${extraCount} เที่ยว)</div>`;
+    } else {
+      const val = extractTripVal(tripsArr[i]);
+      if (val !== undefined && Number(val) > 0) displayVal = formatNumber(val);
+    }
     tripGridCellsHtml += `<td style="border:1px solid #000; padding:3px 2px; width:12.5%; text-align:center; font-size:13px; font-weight:bold;">${displayVal}</td>`;
   }
 
@@ -1667,14 +1675,12 @@ function closeReceiptModal() {
     return;
   }
   if (receiptSourceSection === 'purchase') {
+    // navigateTo('purchase') already calls initPurchase() once cleanly — avoid duplicate overlapping calls!
     navigateTo('purchase');
-    if (typeof initPurchase === 'function') {
-      initPurchase();
-    }
     setTimeout(() => {
       const memberSearchInput = document.getElementById('purchase-member-search');
       if (memberSearchInput) memberSearchInput.focus();
-    }, 200);
+    }, 220);
   }
 }
 
@@ -1774,20 +1780,8 @@ function printReceipt() {
   frameDoc.write(htmlContent);
   frameDoc.close();
 
-  // Close receipt modal immediately
-  const wasReturningToHistory = Boolean(window.returnToHistoryAfterEdit);
+  // Close receipt modal immediately (handles returning to history or single clean purchase reset)
   closeReceiptModal();
-
-  if (!wasReturningToHistory && receiptSourceSection === 'purchase') {
-    navigateTo('purchase');
-    if (typeof initPurchase === 'function') {
-      initPurchase();
-    }
-    setTimeout(() => {
-      const memberSearchInput = document.getElementById('purchase-member-search');
-      if (memberSearchInput) memberSearchInput.focus();
-    }, 250);
-  }
 
   // Trigger print via iframe without popup window
   setTimeout(() => {

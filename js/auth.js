@@ -405,7 +405,10 @@
     const userIn = document.getElementById('login-username');
     const passIn = document.getElementById('login-password');
     if (userIn) userIn.value = '';
-    if (passIn) passIn.value = '';
+    if (passIn) {
+      passIn.value = '';
+      passIn.type = 'password';
+    }
 
     const errorEl = document.getElementById('login-error');
     if (errorEl) errorEl.classList.remove('show');
@@ -682,6 +685,9 @@
     sessionStorage.removeItem('rb_member_session');
     sessionStorage.removeItem('rb_member_user');
     window.currentMemberUser = null;
+    if (typeof window.resetMemberPortalState === 'function') {
+      window.resetMemberPortalState();
+    }
 
     const mpPage = document.getElementById('member-portal-page');
     if (mpPage) mpPage.style.display = 'none';
@@ -695,7 +701,10 @@
     const codeIn = document.getElementById('member-login-code');
     const passIn = document.getElementById('member-login-password');
     if (codeIn) codeIn.value = '';
-    if (passIn) passIn.value = '';
+    if (passIn) {
+      passIn.value = '';
+      passIn.type = 'password';
+    }
 
     const errorEl = document.getElementById('login-error');
     if (errorEl) errorEl.classList.remove('show');
@@ -882,9 +891,9 @@
     const oldPwd = document.getElementById('mp-old-pwd');
     const newPwd = document.getElementById('mp-new-pwd');
     const confirmPwd = document.getElementById('mp-confirm-pwd');
-    if (oldPwd) oldPwd.value = '';
-    if (newPwd) newPwd.value = '';
-    if (confirmPwd) confirmPwd.value = '';
+    if (oldPwd) { oldPwd.value = ''; oldPwd.type = 'password'; }
+    if (newPwd) { newPwd.value = ''; newPwd.type = 'password'; }
+    if (confirmPwd) { confirmPwd.value = ''; confirmPwd.type = 'password'; }
     if (modal) modal.classList.add('show');
   }
 
@@ -998,40 +1007,52 @@
       const hashedNewPwd = await window.hashPassword(newPwd, code);
       let cloudUpdated = false;
 
-      // 1. อัปเดตบน Supabase Cloud ก่อน และตรวจสอบ Error จริงเสมอ (ห้ามบันทึกแค่ localStorage หลอกๆ!)
+      // 1. อัปเดตบน Supabase Cloud ก่อน และตรวจสอบ Error จริงเสมอ (ฝั่ง Desktop ถ้าเน็ตหลุดชั่วคราวให้บันทึกลงเครื่องแล้วเข้าคิวซิงค์)
       if (isOnline) {
-        const { data: updatedRows, error: cloudErr } = await window.sb.from('members')
-          .update({ password: hashedNewPwd })
-          .or(`code.eq.${escCode},code.eq.${escCodeNorm}`)
-          .select('code');
+        try {
+          const { data: updatedRows, error: cloudErr } = await window.sb.from('members')
+            .update({ password: hashedNewPwd })
+            .or(`code.eq.${escCode},code.eq.${escCodeNorm}`)
+            .select('code');
 
-        if (cloudErr) {
-          console.error('[auth.js] Supabase member password update error:', cloudErr);
-          const isMissingCol = cloudErr.code === '42703' || (cloudErr.message && cloudErr.message.includes('password'));
-          if (isMissingCol) {
-            throw new Error('ฐานข้อมูลเซิร์ฟเวอร์ (Supabase) ยังไม่มีคอลัมน์ password ในตาราง members กรุณาแจ้งแอดมินเพิ่มคอลัมน์ก่อนเปลี่ยนรหัสผ่าน');
+          if (cloudErr) {
+            console.error('[auth.js] Supabase member password update error:', cloudErr);
+            const isMissingCol = cloudErr.code === '42703' || (cloudErr.message && cloudErr.message.includes('password'));
+            if (isMissingCol) {
+              throw new Error('ฐานข้อมูลเซิร์ฟเวอร์ (Supabase) ยังไม่มีคอลัมน์ password ในตาราง members กรุณาแจ้งแอดมินเพิ่มคอลัมน์ก่อนเปลี่ยนรหัสผ่าน');
+            }
+            if (!isDesktop) {
+              throw new Error('ไม่สามารถบันทึกรหัสผ่านขึ้นเซิร์ฟเวอร์ได้: ' + cloudErr.message);
+            }
+          } else if (!updatedRows || updatedRows.length === 0) {
+            if (!isDesktop) {
+              throw new Error('ไม่พบข้อมูลสมาชิกบนเซิร์ฟเวอร์ หรือไม่มีสิทธิ์แก้ไขรหัสผ่าน');
+            }
+          } else {
+            cloudUpdated = true;
           }
-          throw new Error('ไม่สามารถบันทึกรหัสผ่านขึ้นเซิร์ฟเวอร์ได้: ' + cloudErr.message);
+        } catch (cloudCatchErr) {
+          if (!isDesktop || (cloudCatchErr.message && cloudCatchErr.message.includes('คอลัมน์ password'))) {
+            throw cloudCatchErr;
+          }
+          console.warn('[auth.js] Transient cloud member password update error, queuing on Desktop:', cloudCatchErr);
         }
-        if (!updatedRows || updatedRows.length === 0) {
-          throw new Error('ไม่พบข้อมูลสมาชิกบนเซิร์ฟเวอร์ หรือไม่มีสิทธิ์แก้ไขรหัสผ่าน');
-        }
-        cloudUpdated = true;
       }
 
-      // 2. อัปเดต SQLite local DB (ฝั่ง Desktop) และเข้าคิวซิงค์หากออฟไลน์
+      // 2. อัปเดต SQLite local DB (ฝั่ง Desktop) และเข้าคิวซิงค์หากออฟไลน์หรือส่งขึ้นคลาวด์ไม่สำเร็จ
       if (isDesktop) {
         await window.desktopDB.run(
           'UPDATE members SET password = ? WHERE code = ? OR code = ?',
           [hashedNewPwd, code, codeNorm]
         );
         if (!cloudUpdated) {
-          const localRows = await window.desktopDB.query('SELECT id FROM members WHERE code = ? OR code = ? LIMIT 1', [code, codeNorm]);
+          const localRows = await window.desktopDB.query('SELECT id, code FROM members WHERE code = ? OR code = ? LIMIT 1', [code, codeNorm]);
           const localId = localRows && localRows[0] ? localRows[0].id : null;
+          const exactCode = (localRows && localRows[0] && localRows[0].code) || member.code || codeNorm || code;
           await window.desktopDB.insert('sync_queue', {
             table_name: 'members',
             action: 'UPDATE',
-            row_data: JSON.stringify({ code: codeNorm || code, password: hashedNewPwd }),
+            row_data: JSON.stringify({ code: exactCode, password: hashedNewPwd }),
             local_id: localId
           });
         }
@@ -1144,23 +1165,31 @@
       let cloudUpdated = false;
       // 1. อัปเดตใน Supabase members table โดยจับคู่ด้วย code (เพราะ SQLite id ไม่ตรงกับ Supabase id)
       if (isOnline) {
-        const escMemCode = window.escapePostgrestVal ? window.escapePostgrestVal(member.code) : member.code;
-        const escMemNorm = window.escapePostgrestVal ? window.escapePostgrestVal(codeNorm) : codeNorm;
-        const { data: updatedRows, error: cloudErr } = await window.sb.from('members')
-          .update({ password: hashedPwd })
-          .or(`code.eq.${escMemCode},code.eq.${escMemNorm}`)
-          .select('code');
+        try {
+          const escMemCode = window.escapePostgrestVal ? window.escapePostgrestVal(member.code) : member.code;
+          const escMemNorm = window.escapePostgrestVal ? window.escapePostgrestVal(codeNorm) : codeNorm;
+          const { data: updatedRows, error: cloudErr } = await window.sb.from('members')
+            .update({ password: hashedPwd })
+            .or(`code.eq.${escMemCode},code.eq.${escMemNorm}`)
+            .select('code');
 
-        if (cloudErr) {
-          console.error('[auth.js] Supabase admin reset password error:', cloudErr);
-          const isMissingCol = cloudErr.code === '42703' || (cloudErr.message && cloudErr.message.includes('password'));
-          if (isMissingCol) {
-            throw new Error('ฐานข้อมูล Supabase ยังไม่มีคอลัมน์ password ในตาราง members กรุณาเพิ่มคอลัมน์ password บน Supabase ก่อน');
+          if (cloudErr) {
+            console.error('[auth.js] Supabase admin reset password error:', cloudErr);
+            const isMissingCol = cloudErr.code === '42703' || (cloudErr.message && cloudErr.message.includes('password'));
+            if (isMissingCol) {
+              throw new Error('ฐานข้อมูล Supabase ยังไม่มีคอลัมน์ password ในตาราง members กรุณาเพิ่มคอลัมน์ password บน Supabase ก่อน');
+            }
+            if (!isDesktop) {
+              throw new Error('อัปเดตรหัสผ่านขึ้นเซิร์ฟเวอร์ไม่สำเร็จ: ' + cloudErr.message);
+            }
+          } else if (updatedRows && updatedRows.length > 0) {
+            cloudUpdated = true;
           }
-          throw new Error('อัปเดตรหัสผ่านขึ้นเซิร์ฟเวอร์ไม่สำเร็จ: ' + cloudErr.message);
-        }
-        if (updatedRows && updatedRows.length > 0) {
-          cloudUpdated = true;
+        } catch (cloudCatchErr) {
+          if (!isDesktop || (cloudCatchErr.message && cloudCatchErr.message.includes('คอลัมน์ password'))) {
+            throw cloudCatchErr;
+          }
+          console.warn('[auth.js] Transient cloud admin reset password error, queuing on Desktop:', cloudCatchErr);
         }
       }
 
@@ -1284,11 +1313,29 @@
       if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
         if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
           try {
+            let pendingUserIds = new Set();
+            let pendingUsernames = new Set();
+            try {
+              const qUsers = await window.desktopDB.query("SELECT local_id, row_data FROM sync_queue WHERE table_name = 'app_users'");
+              (qUsers || []).forEach(qr => {
+                if (qr.local_id !== null && qr.local_id !== undefined) pendingUserIds.add(String(qr.local_id));
+                if (qr.row_data) {
+                  try {
+                    const rd = JSON.parse(qr.row_data);
+                    if (rd.username) pendingUsernames.add(String(rd.username).trim().toLowerCase());
+                  } catch (pe) {}
+                }
+              });
+            } catch (qe) {}
+
             const { data: cloudUsers } = await window.sb.from('app_users').select('*').order('created_at');
             if (cloudUsers && cloudUsers.length > 0) {
               for (const u of cloudUsers) {
+                const unameLower = String(u.username || '').trim().toLowerCase();
+                if (unameLower && pendingUsernames.has(unameLower)) continue;
                 const existing = await window.desktopDB.query('SELECT id FROM app_users WHERE LOWER(username) = LOWER(?)', [u.username]);
                 if (existing && existing.length > 0) {
+                  if (pendingUserIds.has(String(existing[0].id))) continue;
                   await window.desktopDB.update('app_users', {
                     display_name: u.display_name || '',
                     position: u.position || '',
@@ -1407,6 +1454,7 @@
       applyPositionSelection(u.position);
       if (passInput) {
         passInput.value = '';
+        passInput.type = 'password';
         passInput.placeholder = 'กรอกรหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)';
       }
       if (roleInput) roleInput.value = u.role;
@@ -1421,6 +1469,7 @@
       applyPositionSelection('');
       if (passInput) {
         passInput.value = '';
+        passInput.type = 'password';
         passInput.placeholder = 'กรอกรหัสผ่าน';
       }
       if (roleInput) roleInput.value = 'user';
@@ -1555,6 +1604,8 @@
           if (error) throw error;
           if (typeof window.showToast === 'function') window.showToast('เพิ่มผู้ใช้งานใหม่สำเร็จ!', 'success');
         }
+      } else {
+        throw new Error('ไม่สามารถบันทึกข้อมูลผู้ใช้งานได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
       }
       closeUserModal();
       await renderUsers();
@@ -1590,7 +1641,10 @@
       if (typeof window.showToast === 'function') window.showToast('ไม่สามารถลบบัญชีผู้ดูแลระบบหลักได้', 'error');
       return;
     }
-    if (window.currentUser && (id === window.currentUser.id || username === window.currentUser.username)) {
+    if (window.currentUser && (
+      (id !== null && id !== undefined && String(id) === String(window.currentUser.id)) ||
+      (username && String(username).trim().toLowerCase() === String(window.currentUser.username || '').trim().toLowerCase())
+    )) {
       if (typeof window.showToast === 'function') window.showToast('ไม่สามารถลบบัญชีของตัวเองได้', 'error');
       return;
     }
@@ -1604,6 +1658,9 @@
           const u = (userRows && userRows.length > 0) ? userRows[0] : null;
           if (u) targetUsername = u.username;
         }
+        if (isSuperAdminUser(targetUsername)) {
+          throw new Error('ไม่สามารถลบบัญชีผู้ดูแลระบบหลักได้');
+        }
 
         if (id) {
           await window.desktopDB.delete('app_users', { id });
@@ -1614,12 +1671,22 @@
           await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "app_users" AND row_data LIKE ?', [`%"username":"${targetUsername}"%`]);
         }
 
+        let cloudDeleted = false;
         if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline() && targetUsername) {
           try {
-            await window.sb.from('app_users').delete().eq('username', targetUsername);
+            const { error: delErr } = await window.sb.from('app_users').delete().eq('username', targetUsername);
+            if (!delErr) cloudDeleted = true;
           } catch (e) {
             console.warn('[auth.js] Cloud delete user error:', e);
           }
+        }
+        if (!cloudDeleted && targetUsername) {
+          await window.desktopDB.insert('sync_queue', {
+            table_name: 'app_users',
+            action: 'DELETE',
+            row_data: JSON.stringify({ username: targetUsername }),
+            local_id: id || null
+          });
         }
 
         try {
@@ -1628,8 +1695,16 @@
           }
         } catch (e) {}
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-        if (id) await window.sb.from('app_users').delete().eq('id', id);
-        if (username) await window.sb.from('app_users').delete().eq('username', username);
+        if (id) {
+          const { error } = await window.sb.from('app_users').delete().eq('id', id);
+          if (error) throw error;
+        }
+        if (username) {
+          const { error } = await window.sb.from('app_users').delete().eq('username', username);
+          if (error) throw error;
+        }
+      } else {
+        throw new Error('ไม่สามารถลบผู้ใช้งานได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
       }
 
       if (typeof window.closeConfirmModal === 'function') {

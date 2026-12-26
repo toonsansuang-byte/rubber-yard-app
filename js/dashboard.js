@@ -220,14 +220,14 @@ async function renderDashboardLeaderboard() {
         if (!targetRound) {
           const rounds = await window.desktopDB.query('SELECT * FROM purchase_rounds ORDER BY id DESC LIMIT 10');
           for (const r of (rounds || [])) {
-            const check = await window.desktopDB.query('SELECT id FROM transactions WHERE round_id = ? OR round_id = ? LIMIT 1', [r.id, r.supabase_id || '']);
+            const check = await window.desktopDB.query('SELECT id FROM transactions WHERE round_id = ? OR round_id = ? LIMIT 1', [r.id, r.supabase_id || String(r.id)]);
             if (check && check.length > 0) { targetRound = r; break; }
           }
           if (!targetRound && rounds && rounds.length > 0) targetRound = rounds[0];
         }
 
         if (targetRound) {
-          txs = await window.desktopDB.query('SELECT * FROM transactions WHERE round_id = ? OR round_id = ?', [targetRound.id, targetRound.supabase_id || '']) || [];
+          txs = await window.desktopDB.query('SELECT * FROM transactions WHERE round_id = ? OR round_id = ?', [targetRound.id, targetRound.supabase_id || String(targetRound.id)]) || [];
         } else {
           txs = await window.desktopDB.query('SELECT * FROM transactions ORDER BY id DESC LIMIT 50') || [];
         }
@@ -252,7 +252,7 @@ async function renderDashboardLeaderboard() {
       } else if (scope.startsWith('round_')) {
         const targetRoundId = scope.replace('round_', '');
         txs = await window.desktopDB.query(
-          'SELECT * FROM transactions WHERE round_id = ? OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ?) OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ?)',
+          "SELECT * FROM transactions WHERE round_id = ? OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ? AND supabase_id IS NOT NULL AND supabase_id != '') OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id IS NOT NULL AND supabase_id != '' AND supabase_id = ?)",
           [targetRoundId, targetRoundId, targetRoundId]
         ) || [];
       }

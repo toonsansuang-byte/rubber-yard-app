@@ -104,15 +104,30 @@
         if (isOnline) {
           try {
             let pendingProdIds = new Set();
+            let pendingDeleteProdSupaIds = new Set();
+            let pendingDeleteProdNames = new Set();
             try {
-              const qRows = await window.desktopDB.query("SELECT local_id FROM sync_queue WHERE table_name = 'store_products'");
-              (qRows || []).forEach(r => { if (r.local_id !== null && r.local_id !== undefined) pendingProdIds.add(String(r.local_id)); });
+              const qRows = await window.desktopDB.query("SELECT local_id, action, row_data FROM sync_queue WHERE table_name = 'store_products'");
+              (qRows || []).forEach(r => {
+                if (r.local_id !== null && r.local_id !== undefined) pendingProdIds.add(String(r.local_id));
+                if (r.action === 'DELETE' && r.row_data) {
+                  try {
+                    const rd = JSON.parse(r.row_data);
+                    if (rd.supabase_id) pendingDeleteProdSupaIds.add(String(rd.supabase_id));
+                    if (rd.id) pendingDeleteProdSupaIds.add(String(rd.id));
+                    if (rd.name) pendingDeleteProdNames.add(String(rd.name).trim().toLowerCase());
+                  } catch (pe) {}
+                }
+              });
             } catch (qe) {}
 
             const { data: cloudProducts, error } = await sb.from('store_products').select('*');
             if (!error && cloudProducts && cloudProducts.length > 0) {
               for (const cp of cloudProducts) {
                 const cpNameTrim = (cp.name || '').trim().toLowerCase();
+                if (pendingDeleteProdSupaIds.has(String(cp.id)) || (cpNameTrim && pendingDeleteProdNames.has(cpNameTrim))) {
+                  continue;
+                }
                 const match = products.find(p => 
                   (p.supabase_id && String(p.supabase_id) === String(cp.id)) || 
                   (p.name && (p.name || '').trim().toLowerCase() === cpNameTrim)
@@ -327,7 +342,7 @@
           showToast(`สินค้า "${prod.name}" ในสต๊อกคงเหลือเพียง ${formatStock(stock)} ${prod.unit || 'ชิ้น'}`, 'warning');
         }
       }
-      existing.quantity += 1;
+      existing.quantity = Math.round((parseFloat(existing.quantity || 0) + 1) * 100) / 100;
     } else {
       if (stock <= 0) {
         if (typeof showToast === 'function') {
@@ -668,8 +683,8 @@
     if (!changeAmountEl) return;
 
     const cart = window.posCart || [];
-    const totalAmount = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-    const cash = parseFloat(cashInput?.value || '0');
+    const totalAmount = Math.round(cart.reduce((sum, item) => sum + (item.price * item.quantity), 0) * 100) / 100;
+    const cash = Math.round(parseFloat(cashInput?.value || '0') * 100) / 100;
 
     if (totalAmount === 0 || isNaN(cash) || cash === 0) {
       changeAmountEl.innerText = '0.00 บาท';
@@ -681,7 +696,7 @@
       return;
     }
 
-    const change = cash - totalAmount;
+    const change = Math.round((cash - totalAmount) * 100) / 100;
     const changeStr = typeof formatNumber === 'function' ? formatNumber(Math.abs(change)) : Math.abs(change).toLocaleString('th-TH', { minimumFractionDigits: 2 });
 
     if (change >= 0) {
@@ -706,7 +721,7 @@
     if (!cashInput) return;
 
     const cart = window.posCart || [];
-    const totalAmount = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    const totalAmount = Math.round(cart.reduce((sum, item) => sum + (item.price * item.quantity), 0) * 100) / 100;
 
     if (preset === 'exact') {
       cashInput.value = totalAmount > 0 ? totalAmount.toFixed(2) : '0';
@@ -841,6 +856,7 @@
         const deducted = Math.round(Math.min(avail, qtyVal) * 100) / 100;
         return {
           product_id: i.product_id,
+          supabase_id: prod ? (prod.supabase_id || null) : null,
           name: i.name,
           unit: i.unit,
           cost_price: i.cost_price,
@@ -888,6 +904,9 @@
             const newStock = Math.round(Math.max(0, currentQty - item.stock_deducted) * 100) / 100;
             await window.desktopDB.update('store_products', { stock_quantity: newStock }, { id: prod.id });
             prod.stock_quantity = newStock;
+            try {
+              await window.desktopDB.run("DELETE FROM sync_queue WHERE table_name = 'store_products' AND action = 'UPDATE' AND local_id = ?", [Number(prod.id)]);
+            } catch (qDelErr) {}
 
             let stockSynced = false;
             if (isOnline && prod.supabase_id) {
@@ -1263,15 +1282,34 @@
         sales = await window.desktopDB.select('store_transactions', ['*']);
         sales = sales || [];
 
-        // If online, sync down any new cloud store transactions (paginated)
+        // If online, sync down any new cloud store transactions (paginated, respecting pending offline DELETEs)
         if (isOnline) {
           try {
+            let pendingDelTxSupaIds = new Set();
+            let pendingDelReceipts = new Set();
+            try {
+              const qDelRows = await window.desktopDB.query("SELECT row_data FROM sync_queue WHERE table_name = 'store_transactions' AND action = 'DELETE'");
+              (qDelRows || []).forEach(r => {
+                if (r.row_data) {
+                  try {
+                    const rd = JSON.parse(r.row_data);
+                    if (rd.supabase_id) pendingDelTxSupaIds.add(String(rd.supabase_id));
+                    if (rd.id) pendingDelTxSupaIds.add(String(rd.id));
+                    if (rd.receipt_no) pendingDelReceipts.add(String(rd.receipt_no));
+                  } catch (pe) {}
+                }
+              });
+            } catch (qe) {}
+
             const { data: cloudTxs, error } = await fetchAllSupabaseRows(() =>
               sb.from('store_transactions').select('*').order('created_at', { ascending: false })
             );
             if (!error && cloudTxs && cloudTxs.length > 0) {
               let hasNew = false;
               for (const ctx of cloudTxs) {
+                if (pendingDelTxSupaIds.has(String(ctx.id)) || (ctx.receipt_no && pendingDelReceipts.has(String(ctx.receipt_no)))) {
+                  continue;
+                }
                 const match = sales.find(s => 
                   (s.supabase_id && String(s.supabase_id) === String(ctx.id)) || 
                   (s.receipt_no && ctx.receipt_no && s.receipt_no === ctx.receipt_no)
@@ -1593,6 +1631,7 @@
   }
 
   async function deleteStoreSale(txId, restoreStock = true) {
+    if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
     if (!txId) return;
     const confirmModal = document.getElementById('confirm-modal');
     if (confirmModal) confirmModal.classList.remove('show');
@@ -1625,10 +1664,13 @@
           const qtyToRestore = Math.round((rawRestore || 0) * 100) / 100;
           if (qtyToRestore <= 0) continue;
 
-          let prod = (window.currentStoreProducts || []).find(p => 
-            (item.product_id && String(p.id) === String(item.product_id)) || 
-            (p.name && item.name && p.name.trim() === item.name.trim())
-          );
+          const itemNameNorm = (item.name || '').trim().toLowerCase();
+          const allProds = window.currentStoreProducts || [];
+          let prod =
+            (item.supabase_id && allProds.find(p => p.supabase_id && String(p.supabase_id) === String(item.supabase_id))) ||
+            (itemNameNorm && allProds.find(p => p.name && p.name.trim().toLowerCase() === itemNameNorm)) ||
+            (item.product_id && allProds.find(p => String(p.id) === String(item.product_id))) ||
+            null;
 
           if (isDesktop) {
             let currentStock = prod ? parseFloat(prod.stock_quantity || 0) : 0;
@@ -1638,7 +1680,13 @@
 
             if (!prodId) {
               try {
-                const dbRows = await window.desktopDB.query("SELECT id, name, stock_quantity, supabase_id FROM store_products WHERE name = ? LIMIT 1", [item.name]);
+                let dbRows = null;
+                if (item.supabase_id) {
+                  dbRows = await window.desktopDB.query("SELECT id, name, stock_quantity, supabase_id FROM store_products WHERE supabase_id = ? LIMIT 1", [String(item.supabase_id)]);
+                }
+                if ((!dbRows || dbRows.length === 0) && itemNameNorm) {
+                  dbRows = await window.desktopDB.query("SELECT id, name, stock_quantity, supabase_id FROM store_products WHERE TRIM(LOWER(name)) = ? LIMIT 1", [itemNameNorm]);
+                }
                 const dbProd = dbRows && dbRows.length > 0 ? dbRows[0] : null;
                 if (dbProd) {
                   prodId = dbProd.id;
@@ -1653,6 +1701,9 @@
               const newStock = Math.round((currentStock + qtyToRestore) * 100) / 100;
               await window.desktopDB.update('store_products', { stock_quantity: newStock }, { id: prodId });
               if (prod) prod.stock_quantity = newStock;
+              try {
+                await window.desktopDB.run("DELETE FROM sync_queue WHERE table_name = 'store_products' AND action = 'UPDATE' AND local_id = ?", [Number(prodId)]);
+              } catch (qDelErr) {}
 
               let stockSynced = false;
               if (isOnline && prodSupabaseId) {
@@ -1671,11 +1722,21 @@
               }
             }
           } else if (isOnline) {
-            let prodQuery = sb.from('store_products').select('id, stock_quantity');
-            if (item.product_id) prodQuery = prodQuery.eq('id', item.product_id);
-            else prodQuery = prodQuery.eq('name', item.name);
-            const { data: dbProds, error: prodSelErr } = await prodQuery.limit(1);
-            if (prodSelErr) throw prodSelErr;
+            const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+            const cloudProdUuid = (item.supabase_id && uuidRe.test(String(item.supabase_id)))
+              ? String(item.supabase_id)
+              : ((item.product_id && uuidRe.test(String(item.product_id))) ? String(item.product_id) : null);
+            let dbProds = null;
+            if (cloudProdUuid) {
+              const { data, error: prodSelErr } = await sb.from('store_products').select('id, stock_quantity').eq('id', cloudProdUuid).limit(1);
+              if (prodSelErr) throw prodSelErr;
+              dbProds = data;
+            }
+            if ((!dbProds || dbProds.length === 0) && item.name) {
+              const { data, error: prodSelErr2 } = await sb.from('store_products').select('id, stock_quantity').eq('name', item.name).limit(1);
+              if (prodSelErr2) throw prodSelErr2;
+              dbProds = data;
+            }
             if (dbProds && dbProds.length > 0) {
               const p = dbProds[0];
               const newStock = Math.round(((parseFloat(p.stock_quantity) || 0) + qtyToRestore) * 100) / 100;
@@ -1770,7 +1831,7 @@
     const profitText = (typeof formatNumber === 'function' ? formatNumber(profit) : profit.toFixed(2));
 
     if (profit > 0) {
-      textEl.innerText = `+${profitText} บาท / ${escapeHTML(unit)} (+${marginPercent}%)`;
+      textEl.innerText = `+${profitText} บาท / ${unit} (+${marginPercent}%)`;
       textEl.style.color = '#22c55e';
       previewEl.style.borderColor = 'rgba(34, 197, 94, 0.4)';
       previewEl.style.background = 'rgba(34, 197, 94, 0.1)';
@@ -1780,7 +1841,7 @@
       previewEl.style.borderColor = 'rgba(255, 255, 255, 0.2)';
       previewEl.style.background = 'rgba(255, 255, 255, 0.05)';
     } else {
-      textEl.innerText = `ขาดทุน ${(typeof formatNumber === 'function' ? formatNumber(Math.abs(profit)) : Math.abs(profit).toFixed(2))} บาท / ${escapeHTML(unit)}`;
+      textEl.innerText = `ขาดทุน ${(typeof formatNumber === 'function' ? formatNumber(Math.abs(profit)) : Math.abs(profit).toFixed(2))} บาท / ${unit}`;
       textEl.style.color = '#ef4444';
       previewEl.style.borderColor = 'rgba(239, 68, 68, 0.4)';
       previewEl.style.background = 'rgba(239, 68, 68, 0.1)';
@@ -1933,6 +1994,7 @@
   }
 
   async function saveProduct() {
+    if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
     const nameInput = document.getElementById('product-name-input');
     const costInput = document.getElementById('product-cost-input');
     const priceInput = document.getElementById('product-price-input');
@@ -2255,10 +2317,15 @@
           if (activeStoreTab === 'history') {
             await renderStoreSalesHistory(true);
           } else if (activeStoreTab === 'inventory') {
-            await renderStoreProducts(true);
+            await loadStoreProductsData();
+            const invQ = document.getElementById('store-product-search')?.value || '';
+            if (invQ.trim()) filterStoreProducts(invQ);
+            else renderStoreProductTable(window.currentStoreProducts || []);
           } else if (activeStoreTab === 'pos') {
             await loadStoreProductsData();
-            renderPosProducts();
+            const posQ = document.getElementById('pos-product-search')?.value || '';
+            if (posQ.trim()) filterPosProducts(posQ);
+            else renderPosProducts();
           }
         }
       } catch (e) {}

@@ -387,28 +387,38 @@ async function renderHistory() {
     if (isDesktopApp()) {
       if (sb && !isAppOffline()) {
         try {
-          const { data: cloudRounds } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false });
-          if (cloudRounds && cloudRounds.length > 0) {
-            for (const cr of cloudRounds) {
-              const existing = await window.desktopDB.query('SELECT id FROM purchase_rounds WHERE supabase_id = ? OR title = ?', [String(cr.id), cr.title || '']);
-              if (existing && existing.length > 0) {
-                await window.desktopDB.update('purchase_rounds', {
-                  title: cr.title || '',
-                  status: cr.status,
-                  start_date: cr.start_date,
-                  closed_at: cr.closed_at,
-                  closed_by_name: cr.closed_by_name || '',
-                  supabase_id: String(cr.id)
-                }, { id: existing[0].id });
-              } else {
-                await window.desktopDB.insert('purchase_rounds', {
-                  title: cr.title || '',
-                  status: cr.status || 'open',
-                  start_date: cr.start_date || new Date().toISOString(),
-                  closed_at: cr.closed_at || null,
-                  closed_by_name: cr.closed_by_name || '',
-                  supabase_id: String(cr.id)
-                });
+          const pendingQ = await window.desktopDB.query("SELECT COUNT(*) as cnt FROM sync_queue WHERE table_name = 'purchase_rounds'");
+          const hasPendingRoundQ = pendingQ && pendingQ[0] && pendingQ[0].cnt > 0;
+          if (!hasPendingRoundQ) {
+            const { data: cloudRounds } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false });
+            if (cloudRounds && cloudRounds.length > 0) {
+              for (const cr of cloudRounds) {
+                const existing = await window.desktopDB.query(
+                  "SELECT id, season_id FROM purchase_rounds WHERE supabase_id = ? OR ((supabase_id IS NULL OR supabase_id = '') AND title = ? AND title != '')",
+                  [String(cr.id), cr.title || '']
+                );
+                const resolvedClosedAt = cr.closed_at || cr.end_date || null;
+                if (existing && existing.length > 0) {
+                  await window.desktopDB.update('purchase_rounds', {
+                    title: cr.title || '',
+                    status: cr.status,
+                    start_date: cr.start_date,
+                    closed_at: resolvedClosedAt,
+                    end_date: resolvedClosedAt,
+                    closed_by_name: cr.closed_by_name || '',
+                    supabase_id: String(cr.id)
+                  }, { id: existing[0].id });
+                } else {
+                  await window.desktopDB.insert('purchase_rounds', {
+                    title: cr.title || '',
+                    status: cr.status || 'open',
+                    start_date: cr.start_date || new Date().toISOString(),
+                    closed_at: resolvedClosedAt,
+                    end_date: resolvedClosedAt,
+                    closed_by_name: cr.closed_by_name || '',
+                    supabase_id: String(cr.id)
+                  });
+                }
               }
             }
           }
@@ -466,7 +476,7 @@ async function filterHistory(silent = false) {
       let sql = 'SELECT * FROM transactions WHERE 1=1';
       const params = [];
       if (roundId) {
-        sql += ' AND (round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ? OR id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ?))';
+        sql += " AND (round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE (supabase_id IS NOT NULL AND supabase_id != '' AND supabase_id = ?) OR id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ? AND supabase_id IS NOT NULL AND supabase_id != ''))";
         params.push(roundId, roundId, roundId, roundId);
       }
       if (dateFromUtc) { sql += ' AND date >= ?'; params.push(dateFromUtc); }
@@ -475,7 +485,7 @@ async function filterHistory(silent = false) {
       if (rubberTypeFilter) { sql += ' AND rubber_type = ?'; params.push(rubberTypeFilter); }
       sql += ' ORDER BY date DESC, id DESC';
       filtered = await window.desktopDB.query(sql, params);
-    } else {
+    } else if (sb && !isAppOffline()) {
       const { data, error } = await fetchAllSupabaseRows(() => {
         let query = sb.from('transactions').select('*').order('date', { ascending: false }).order('id', { ascending: false });
         if (roundId) query = query.eq('round_id', roundId);
@@ -487,6 +497,8 @@ async function filterHistory(silent = false) {
       });
       if (error) throw error;
       filtered = data || [];
+    } else {
+      filtered = [];
     }
 
     currentFilteredHistory = filtered || [];
@@ -600,18 +612,23 @@ async function deleteSelectedHistory(ids) {
   showLoading();
   try {
     if (isDesktopApp()) {
-      const placeholders = ids.map(() => '?').join(', ');
-      const txRows = await window.desktopDB.query(`SELECT * FROM transactions WHERE id IN (${placeholders})`, ids);
+      const txRows = [];
+      for (let i = 0; i < ids.length; i += 400) {
+        const chunk = ids.slice(i, i + 400);
+        const ph = chunk.map(() => '?').join(', ');
+        const rows = await window.desktopDB.query(`SELECT * FROM transactions WHERE id IN (${ph})`, chunk) || [];
+        txRows.push(...rows);
+        await window.desktopDB.run(`DELETE FROM transactions WHERE id IN (${ph})`, chunk);
+        await window.desktopDB.run(`DELETE FROM sync_queue WHERE table_name = 'transactions' AND local_id IN (${ph})`, chunk);
+      }
 
-      await window.desktopDB.run(`DELETE FROM transactions WHERE id IN (${placeholders})`, ids);
-      await window.desktopDB.run(`DELETE FROM sync_queue WHERE table_name = 'transactions' AND local_id IN (${placeholders})`, ids);
-
-      if (sb && !isAppOffline() && txRows && txRows.length > 0) {
+      if (sb && !isAppOffline() && txRows.length > 0) {
         let cloudDelFailed = false;
         try {
           const cloudIds = txRows.map(r => r.supabase_id).filter(Boolean);
-          if (cloudIds.length > 0) {
-            const { error: cErr } = await sb.from('transactions').delete().in('id', cloudIds);
+          for (let i = 0; i < cloudIds.length; i += 100) {
+            const cChunk = cloudIds.slice(i, i + 100);
+            const { error: cErr } = await sb.from('transactions').delete().in('id', cChunk);
             if (cErr) {
               console.warn('Cloud batch delete error:', cErr);
               cloudDelFailed = true;
@@ -646,8 +663,8 @@ async function deleteSelectedHistory(ids) {
             }
           }
         }
-      } else if (isAppOffline() && txRows && txRows.length > 0) {
-        // Queue offline deletes so bills do NOT resurrect when back online
+      } else if (txRows.length > 0) {
+        // Queue offline / no-sb deletes so bills do NOT resurrect when back online
         for (const tx of txRows) {
           if (tx.supabase_id) {
             try {
@@ -664,8 +681,11 @@ async function deleteSelectedHistory(ids) {
         }
       }
     } else if (sb && !isAppOffline()) {
-      const { error } = await sb.from('transactions').delete().in('id', ids);
-      if (error) throw error;
+      for (let i = 0; i < ids.length; i += 100) {
+        const cChunk = ids.slice(i, i + 100);
+        const { error } = await sb.from('transactions').delete().in('id', cChunk);
+        if (error) throw error;
+      }
     } else {
       throw new Error('ไม่สามารถลบรายการได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
@@ -707,18 +727,23 @@ async function deleteAllFilteredHistory() {
   showLoading();
   try {
     if (isDesktopApp()) {
-      const placeholders = ids.map(() => '?').join(', ');
-      const txRows = await window.desktopDB.query(`SELECT * FROM transactions WHERE id IN (${placeholders})`, ids);
+      const txRows = [];
+      for (let i = 0; i < ids.length; i += 400) {
+        const chunk = ids.slice(i, i + 400);
+        const ph = chunk.map(() => '?').join(', ');
+        const rows = await window.desktopDB.query(`SELECT * FROM transactions WHERE id IN (${ph})`, chunk) || [];
+        txRows.push(...rows);
+        await window.desktopDB.run(`DELETE FROM transactions WHERE id IN (${ph})`, chunk);
+        await window.desktopDB.run(`DELETE FROM sync_queue WHERE table_name = 'transactions' AND local_id IN (${ph})`, chunk);
+      }
 
-      await window.desktopDB.run(`DELETE FROM transactions WHERE id IN (${placeholders})`, ids);
-      await window.desktopDB.run(`DELETE FROM sync_queue WHERE table_name = 'transactions' AND local_id IN (${placeholders})`, ids);
-
-      if (sb && !isAppOffline() && txRows && txRows.length > 0) {
+      if (sb && !isAppOffline() && txRows.length > 0) {
         let cloudDelFailed = false;
         try {
           const cloudIds = txRows.map(r => r.supabase_id).filter(Boolean);
-          if (cloudIds.length > 0) {
-            const { error: cErr } = await sb.from('transactions').delete().in('id', cloudIds);
+          for (let i = 0; i < cloudIds.length; i += 100) {
+            const cChunk = cloudIds.slice(i, i + 100);
+            const { error: cErr } = await sb.from('transactions').delete().in('id', cChunk);
             if (cErr) {
               console.warn('Cloud deleteAllFilteredHistory error:', cErr);
               cloudDelFailed = true;
@@ -753,7 +778,7 @@ async function deleteAllFilteredHistory() {
             }
           }
         }
-      } else if (isAppOffline() && txRows && txRows.length > 0) {
+      } else if (txRows.length > 0) {
         for (const tx of txRows) {
           if (tx.supabase_id) {
             try {
@@ -770,8 +795,11 @@ async function deleteAllFilteredHistory() {
         }
       }
     } else if (sb && !isAppOffline()) {
-      const { error } = await sb.from('transactions').delete().in('id', ids);
-      if (error) throw error;
+      for (let i = 0; i < ids.length; i += 100) {
+        const cChunk = ids.slice(i, i + 100);
+        const { error } = await sb.from('transactions').delete().in('id', cChunk);
+        if (error) throw error;
+      }
     } else {
       throw new Error('ไม่สามารถลบรายการได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
@@ -1364,6 +1392,21 @@ async function goToHistoryForUnassignedTruck(roundId) {
 
   await renderHistory();
 
+  // Reset stale date/member/rubber-type filters so unassigned weight rows are never hidden!
+  const df = document.getElementById('history-date-from');
+  const dt = document.getElementById('history-date-to');
+  const mf = document.getElementById('history-member-filter');
+  const rf = document.getElementById('history-rubber-type-filter');
+  if (df) df.value = '';
+  if (dt) dt.value = '';
+  if (mf) mf.value = '';
+  if (rf) rf.value = '';
+  const mobTitle = document.getElementById('mobile-top-title');
+  if (mobTitle) mobTitle.textContent = 'ประวัติธุรกรรม';
+  document.querySelectorAll('#mobile-bottom-nav .mobile-tab-item').forEach(b => b.classList.remove('active'));
+  const mobHistTab = document.getElementById('mob-tab-history');
+  if (mobHistTab) mobHistTab.classList.add('active');
+
   if (roundId && roundId !== 'all') {
     const roundSelect = document.getElementById('history-round-filter');
     if (roundSelect) {
@@ -1441,18 +1484,30 @@ async function openQuickAssignTruckModal(txId) {
     const truckSelect = document.getElementById('qat-truck-number');
     const trailerSelect = document.getElementById('qat-trailer-type');
 
-    // Populate truck options
+    // Populate truck options (Desktop + Web App custom trucks!)
     let trucks = ['คันที่ 1', 'คันที่ 2', 'คันที่ 3', 'คันที่ 4', 'คันที่ 5'];
-    if (isDesktopApp() && tx.round_id) {
+    if (tx.round_id) {
       try {
-        const rows = await window.desktopDB.query('SELECT DISTINCT truck_number FROM transactions WHERE (round_id = ? OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ?)) AND truck_number != ""', [tx.round_id, tx.round_id]);
-        const existing = (rows || []).map(r => decodeTripsFromTruckNumber(r.truck_number).cleanTruckNumber).filter(Boolean);
-        trucks = Array.from(new Set([...trucks, ...existing])).filter(t => t !== 'NEW');
+        if (isDesktopApp()) {
+          const rows = await window.desktopDB.query(
+            'SELECT DISTINCT truck_number FROM transactions WHERE (round_id = ? OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ? AND supabase_id != "") OR round_id = (SELECT CAST(id AS TEXT) FROM purchase_rounds WHERE supabase_id = ?)) AND truck_number != ""',
+            [tx.round_id, tx.round_id, String(tx.round_id)]
+          );
+          const existing = (rows || []).map(r => decodeTripsFromTruckNumber(r.truck_number).cleanTruckNumber).filter(Boolean);
+          trucks = Array.from(new Set([...trucks, ...existing])).filter(t => t !== 'NEW');
+        } else if (sb && !isAppOffline()) {
+          const { data: rows } = await sb.from('transactions').select('truck_number').eq('round_id', tx.round_id).neq('truck_number', '');
+          const existing = (rows || []).map(r => decodeTripsFromTruckNumber(r.truck_number).cleanTruckNumber).filter(Boolean);
+          trucks = Array.from(new Set([...trucks, ...existing])).filter(t => t !== 'NEW');
+        }
       } catch (e) {}
+    }
+    const currentClean = decodeTripsFromTruckNumber(tx.truck_number).cleanTruckNumber;
+    if (currentClean && currentClean !== 'NEW' && !trucks.includes(currentClean)) {
+      trucks.push(currentClean);
     }
     if (truckSelect) {
       truckSelect.innerHTML = trucks.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
-      const currentClean = decodeTripsFromTruckNumber(tx.truck_number).cleanTruckNumber;
       if (currentClean && currentClean !== 'NEW' && trucks.includes(currentClean)) {
         truckSelect.value = currentClean;
       } else {
@@ -1633,13 +1688,13 @@ async function deleteTransaction(id) {
       if (sb && !isAppOffline() && tx) {
         let cloudDelFailed = false;
         try {
+          const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
           if (tx.supabase_id) {
             const { error: cErr } = await sb.from('transactions').delete().eq('id', tx.supabase_id);
             if (cErr) cloudDelFailed = true;
-          } else if (tx.id) {
+          } else if (tx.id && uuidRe.test(String(tx.id))) {
             await sb.from('transactions').delete().eq('id', tx.id);
-          }
-          if (tx.member_code && tx.total_price) {
+          } else if (tx.member_code && tx.total_price && tx.date) {
             await sb.from('transactions').delete().match({
               member_code: tx.member_code,
               total_price: tx.total_price,
@@ -1662,7 +1717,7 @@ async function deleteTransaction(id) {
             });
           } catch (qErr) {}
         }
-      } else if (isAppOffline() && tx && tx.supabase_id) {
+      } else if (tx && tx.supabase_id) {
         // FIX C2: Queue DELETE for cloud sync when back online (prevent resurrection)
         try {
           await window.desktopDB.insert('sync_queue', {

@@ -59,7 +59,11 @@
         }
 
         if (filter) {
-          members = await window.desktopDB.search('members', filter, ['code', 'name']);
+          const likeQ = `%${filter}%`;
+          members = await window.desktopDB.query(
+            'SELECT * FROM members WHERE code LIKE ? OR name LIKE ? ORDER BY CAST(code AS INTEGER) ASC, code ASC',
+            [likeQ, likeQ]
+          );
         } else {
           members = await window.desktopDB.query('SELECT * FROM members ORDER BY CAST(code AS INTEGER) ASC, code ASC');
           // หากฐานข้อมูล SQLite ว่างเปล่า ให้เติมค่าเริ่มต้นจาก SEED_MEMBERS
@@ -226,6 +230,7 @@
    * บันทึกข้อมูลสมาชิก (เพิ่มใหม่ / แก้ไข)
    */
   async function saveMember() {
+    if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
     const hiddenId = document.getElementById('member-id-hidden').value;
     const code = document.getElementById('member-code').value.trim();
     const name = document.getElementById('member-name').value.trim();

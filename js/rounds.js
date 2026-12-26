@@ -37,9 +37,13 @@ async function loadCurrentRound() {
             data = await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE status = "open" ORDER BY created_at DESC LIMIT 1');
           } else {
             const res = await sb.from('purchase_rounds').select('*').eq('status', 'open').order('created_at', { ascending: false }).limit(1);
+            if (res.error) throw res.error;
             if (res.data && res.data.length > 0) {
               const r = res.data[0];
-              const existing = await window.desktopDB.query('SELECT id FROM purchase_rounds WHERE supabase_id = ? OR title = ?', [String(r.id), r.title || '']);
+              const existing = await window.desktopDB.query(
+                "SELECT id FROM purchase_rounds WHERE supabase_id = ? OR ((supabase_id IS NULL OR supabase_id = '') AND title = ? AND title != '')",
+                [String(r.id), r.title || '']
+              );
               if (!existing || existing.length === 0) {
                 await window.desktopDB.insert('purchase_rounds', {
                   title: r.title || '',
@@ -56,12 +60,12 @@ async function loadCurrentRound() {
                 }, { id: existing[0].id });
               }
               const localRoundRows = await window.desktopDB.query(
-                'SELECT * FROM purchase_rounds WHERE supabase_id = ? OR title = ? ORDER BY id DESC LIMIT 1',
-                [String(r.id), r.title || '']
+                'SELECT * FROM purchase_rounds WHERE supabase_id = ? ORDER BY id DESC LIMIT 1',
+                [String(r.id)]
               );
               data = (localRoundRows && localRoundRows.length > 0) ? localRoundRows : [{ ...r, supabase_id: String(r.id) }];
             } else {
-              await window.desktopDB.run('UPDATE purchase_rounds SET status = "closed" WHERE status = "open"');
+              await window.desktopDB.run("UPDATE purchase_rounds SET status = 'closed' WHERE status = 'open' AND supabase_id IS NOT NULL AND supabase_id != ''");
               data = null;
             }
           }
@@ -147,6 +151,7 @@ function closeStartRoundModal() {
 }
 
 async function saveStartNewRound() {
+  if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
   const title = document.getElementById('round-title-input').value.trim();
   if (!title) {
     showToast('กรุณากรอกชื่อรอบการรับซื้อ', 'error');
@@ -192,6 +197,7 @@ async function saveStartNewRound() {
       await loadActiveSeason();
     }
     const activeSeasonId = currentActiveSeason ? currentActiveSeason.id : null;
+    const activeCloudSeasonId = currentActiveSeason ? (currentActiveSeason.supabase_id || currentActiveSeason.id) : null;
 
     // Insert new open round
     const payload = {
@@ -212,6 +218,7 @@ async function saveStartNewRound() {
       }
     } else {
       const cloudPayload = { ...payload };
+      if (activeCloudSeasonId) cloudPayload.season_id = activeCloudSeasonId;
       let res = await sb.from('purchase_rounds').insert(cloudPayload).select().single();
       while (res && res.error && res.error.message && res.error.message.includes('column')) {
         const match = res.error.message.match(/Could not find the '([^']+)' column/);
@@ -252,6 +259,7 @@ async function saveStartNewRound() {
     if (currentSection === 'dashboard') renderDashboard();
   } catch (err) {
     showToast('ไม่สามารถเริ่มรอบใหม่ได้: ' + err.message, 'error');
+    try { await loadCurrentRound(); } catch (e) {}
   }
   hideLoading();
 }
@@ -286,33 +294,42 @@ async function closeRound(roundId) {
         error = err;
       }
     } else {
-      let cloudCloseId = roundId;
+      const isUUID = (s) => typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+      let cloudCloseId = isUUID(String(roundId)) ? String(roundId) : null;
+      let localRoundId = roundId;
       if (isDesktopApp()) {
         try {
           const rRows = await window.desktopDB.query('SELECT id, supabase_id FROM purchase_rounds WHERE id = ? OR supabase_id = ? LIMIT 1', [roundId, String(roundId)]);
-          if (rRows && rRows.length > 0 && rRows[0].supabase_id) {
-            cloudCloseId = rRows[0].supabase_id;
+          if (rRows && rRows.length > 0) {
+            localRoundId = rRows[0].id;
+            if (isUUID(String(rRows[0].supabase_id || ''))) cloudCloseId = String(rRows[0].supabase_id);
           }
         } catch (e) {}
       }
-      let res = await sb.from('purchase_rounds').update(updatePayload).eq('id', cloudCloseId);
-      error = res.error;
-      if (error) {
-        console.warn('closeRound update fallback executed:', error.message);
-        delete updatePayload.closed_at;
-        delete updatePayload.closed_by_name;
-        res = await sb.from('purchase_rounds').update(updatePayload).eq('id', cloudCloseId);
+      if (isDesktopApp() && !cloudCloseId) {
+        // Offline-created round without a cloud UUID yet -> close locally & queue safely!
+        updatePayload.id = localRoundId;
+        await saveOfflineRound(updatePayload, 'round_close');
+      } else {
+        const targetId = cloudCloseId || roundId;
+        let res = await sb.from('purchase_rounds').update(updatePayload).eq('id', targetId);
         error = res.error;
-      }
-      // FIX C6: Also update local SQLite when closing round online (standardize closed_at + end_date)
-      if (!error && isDesktopApp()) {
-        try {
-          const closedTs = updatePayload.closed_at || updatePayload.end_date || new Date().toISOString();
-          await window.desktopDB.run(
-            'UPDATE purchase_rounds SET status = "closed", closed_at = ?, end_date = ?, closed_by_name = ? WHERE id = ? OR supabase_id = ?',
-            [closedTs, closedTs, updatePayload.closed_by_name || '', roundId, String(cloudCloseId)]
-          );
-        } catch (e) { console.warn('Close round in SQLite failed:', e); }
+        if (error) {
+          console.warn('closeRound update fallback executed:', error.message);
+          delete updatePayload.closed_at;
+          delete updatePayload.closed_by_name;
+          res = await sb.from('purchase_rounds').update(updatePayload).eq('id', targetId);
+          error = res.error;
+        }
+        if (!error && isDesktopApp()) {
+          try {
+            const closedTs = updatePayload.closed_at || updatePayload.end_date || new Date().toISOString();
+            await window.desktopDB.run(
+              'UPDATE purchase_rounds SET status = "closed", closed_at = ?, end_date = ?, closed_by_name = ? WHERE id = ? OR supabase_id = ?',
+              [closedTs, closedTs, updatePayload.closed_by_name || '', localRoundId, String(targetId)]
+            );
+          } catch (e) { console.warn('Close round in SQLite failed:', e); }
+        }
       }
     }
 
@@ -357,27 +374,29 @@ async function renderRounds() {
       const totalPurchasedWeight = Math.round(txArr.reduce((s, t) => s + Number(t.final_weight || t.net_weight || 0), 0) * 100) / 100;
       const totalPurchasedAmount = Math.round(txArr.reduce((s, t) => s + (Math.round(Number(t.total_price || 0) * 100) / 100), 0) * 100) / 100;
 
-      // 2. Query independent truck_deliveries table for active round (match both local ID and cloud supabase_id)
-      let truckDeliveries = [];
-      try {
-        if (isDesktopApp()) {
-          const tdRoundIds = [String(currentRound.id), String(currentRound.supabase_id || currentRound.id)];
-          truckDeliveries = await window.desktopDB.query(
-            'SELECT * FROM truck_deliveries WHERE round_id = ? OR round_id = ? ORDER BY truck_number ASC',
-            tdRoundIds
-          ) || [];
-        } else if (sb && !isAppOffline()) {
-          const { data: tdData } = await sb.from('truck_deliveries')
-            .select('*')
-            .eq('round_id', currentRound.supabase_id || currentRound.id)
-            .order('truck_number', { ascending: true });
-          truckDeliveries = tdData || [];
+      // 2. Aggregate truck weights directly from this round's transactions (matches Truck Weights page 100%!)
+      const truckMap = {};
+      txArr.forEach(t => {
+        const cleanTruck = typeof decodeTripsFromTruckNumber === 'function'
+          ? decodeTripsFromTruckNumber(t.truck_number).cleanTruckNumber
+          : String(t.truck_number || '').split('__TRIPS__')[0].trim();
+        if (!cleanTruck) return;
+        if (!truckMap[cleanTruck]) {
+          truckMap[cleanTruck] = { truck_number: cleanTruck, head_weight: 0, trailer_weight: 0, total_weight: 0, target_weight: 0 };
         }
-      } catch (e) { /* ignore if table missing */ }
+        const wt = Number(t.final_weight || t.net_weight || 0);
+        if (t.trailer_type === 'trailer' || t.trailer_type === 'ลูก' || t.trailer_type === 'ตัวลูก') {
+          truckMap[cleanTruck].trailer_weight = Math.round((truckMap[cleanTruck].trailer_weight + wt) * 100) / 100;
+        } else {
+          truckMap[cleanTruck].head_weight = Math.round((truckMap[cleanTruck].head_weight + wt) * 100) / 100;
+        }
+        truckMap[cleanTruck].total_weight = Math.round((truckMap[cleanTruck].head_weight + truckMap[cleanTruck].trailer_weight) * 100) / 100;
+      });
+      const truckDeliveries = Object.values(truckMap).sort((a, b) => String(a.truck_number).localeCompare(String(b.truck_number), 'th', { numeric: true }));
 
-      const sumHeadWeight = truckDeliveries.reduce((s, t) => s + Number(t.head_weight ?? t.gross_weight ?? 0), 0);
-      const sumTrailerWeight = truckDeliveries.reduce((s, t) => s + Number(t.trailer_weight ?? t.tare_weight ?? 0), 0);
-      const sumTotalTruckWeight = truckDeliveries.reduce((s, t) => s + Number(t.total_weight ?? t.net_weight ?? 0), 0);
+      const sumHeadWeight = truckDeliveries.reduce((s, t) => s + Number(t.head_weight || 0), 0);
+      const sumTrailerWeight = truckDeliveries.reduce((s, t) => s + Number(t.trailer_weight || 0), 0);
+      const sumTotalTruckWeight = truckDeliveries.reduce((s, t) => s + Number(t.total_weight || 0), 0);
       const discrepancy = totalPurchasedWeight - sumTotalTruckWeight;
 
       let discrepancyBadge = '';
@@ -636,7 +655,7 @@ async function showRoundReport(roundId) {
       }
 
       transactions = await window.desktopDB.query(
-        'SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ?) ORDER BY sequence_no ASC, id ASC',
+        "SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id IS NOT NULL AND supabase_id != '' AND supabase_id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ? AND supabase_id IS NOT NULL AND supabase_id != '') ORDER BY sequence_no ASC, id ASC",
         [String(roundId), String(round?.supabase_id || roundId), String(roundId), roundId]
       ) || [];
 
@@ -758,7 +777,7 @@ function renderRoundReportContent(round, transactions, format) {
     }
   });
 
-  const memberRows = Object.values(memberSummary).sort((a, b) => a.code.localeCompare(b.code));
+  const memberRows = Object.values(memberSummary).sort((a, b) => String(a.code || '').localeCompare(String(b.code || '')));
   const cupWeight = sortedTxs.filter(t => t.rubber_type !== 'overnight').reduce((s, t) => s + Number(t.final_weight || t.net_weight || 0), 0);
   const overnightWeight = sortedTxs.filter(t => t.rubber_type === 'overnight').reduce((s, t) => s + Number(t.final_weight || t.net_weight || 0), 0);
 
@@ -941,7 +960,7 @@ async function exportRoundToExcel(roundId = null) {
       if (isDesktopApp()) {
         const r = await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE id = ? OR supabase_id = ?', [roundId, String(roundId)]);
         if (r && r.length > 0) round = r[0];
-        transactions = await window.desktopDB.query('SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ?) ORDER BY sequence_no ASC, id ASC', [roundId, String(round?.supabase_id || roundId), String(roundId)]) || [];
+        transactions = await window.desktopDB.query("SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id IS NOT NULL AND supabase_id != '' AND supabase_id = ?) ORDER BY sequence_no ASC, id ASC", [roundId, String(round?.supabase_id || roundId), String(roundId)]) || [];
       } else if (sb && !isAppOffline()) {
         const { data } = await sb.from('purchase_rounds').select('*').eq('id', roundId).single();
         if (data) round = data;
@@ -961,7 +980,7 @@ async function exportRoundToExcel(roundId = null) {
   if (!transactions || transactions.length === 0) {
     if (isDesktopApp()) {
       transactions = await window.desktopDB.query(
-        'SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ?) ORDER BY sequence_no ASC, id ASC',
+        "SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id IS NOT NULL AND supabase_id != '' AND supabase_id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ? AND supabase_id IS NOT NULL AND supabase_id != '') ORDER BY sequence_no ASC, id ASC",
         [round.id, String(round.supabase_id || round.id), String(round.id), round.id]
       ) || [];
     }
@@ -1049,7 +1068,7 @@ async function exportRoundToExcel(roundId = null) {
       }
     });
 
-    const memberRows = Object.values(memberSummary).sort((a, b) => a.code.localeCompare(b.code));
+    const memberRows = Object.values(memberSummary).sort((a, b) => String(a.code || '').localeCompare(String(b.code || '')));
 
     let tableRowsHtml = '';
     let tableHeaderHtml = '';
@@ -1228,7 +1247,7 @@ async function exportRoundToExcel(roundId = null) {
       </html>
     `;
 
-    const cleanTitle = round.title.replace(/[\/\s]/g, '_');
+    const cleanTitle = String(round.title || 'round').replace(/[\/\s]/g, '_');
     const fileName = `${filePrefix}_${cleanTitle}.xls`;
 
     const blob = new Blob(['\ufeff' + excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8' });
@@ -1257,7 +1276,7 @@ async function printRoundReport(roundId = null) {
         const r = await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE id = ? OR supabase_id = ?', [roundId, String(roundId)]);
         if (r && r.length > 0) round = r[0];
         transactions = await window.desktopDB.query(
-          'SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ?) ORDER BY sequence_no ASC, id ASC',
+          "SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id IS NOT NULL AND supabase_id != '' AND supabase_id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ? AND supabase_id IS NOT NULL AND supabase_id != '') ORDER BY sequence_no ASC, id ASC",
           [String(roundId), String(round?.supabase_id || roundId), String(roundId), roundId]
         ) || [];
         if ((!transactions || transactions.length === 0) && sb && !isAppOffline() && round) {
@@ -1362,7 +1381,7 @@ async function printRoundReport(roundId = null) {
     }
   });
 
-  const memberRows = Object.values(memberSummary).sort((a, b) => a.code.localeCompare(b.code));
+  const memberRows = Object.values(memberSummary).sort((a, b) => String(a.code || '').localeCompare(String(b.code || '')));
 
   // Resolve President name for dynamic signature (with offline Desktop SQLite fallback)
   let presidentName = '';
@@ -1620,29 +1639,31 @@ async function deleteRound(roundId) {
   showLoading();
   try {
     if (isDesktopApp()) {
-      const r = await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE id = ? OR supabase_id = ?', [roundId, String(roundId)]);
+      const r = await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE id = ? OR (supabase_id != "" AND supabase_id = ?)', [roundId, String(roundId)]);
       const roundObj = r && r.length > 0 ? r[0] : null;
       const targetLocalId = roundObj ? roundObj.id : roundId;
-      const targetCloudId = roundObj ? roundObj.supabase_id : (typeof roundId === 'string' && roundId.includes('-') ? roundId : null);
+      const targetCloudId = (roundObj && roundObj.supabase_id) ? String(roundObj.supabase_id).trim() : (typeof roundId === 'string' && roundId.includes('-') ? roundId.trim() : '');
+
+      // Build STRICT non-empty round ID matchers (NEVER pass '' into OR supabase_id = '' which would wipe ALL unsynced rounds!)
+      const matchRoundIds = Array.from(new Set([String(targetLocalId), String(roundId), targetCloudId].filter(v => v && v !== 'null' && v !== 'undefined')));
+      const roundPh = matchRoundIds.map(() => '?').join(', ');
 
       const roundTxRows = await window.desktopDB.query(
-        'SELECT id FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = ?',
-        [String(targetLocalId), String(targetCloudId || ''), String(roundId)]
+        `SELECT id FROM transactions WHERE round_id IN (${roundPh})`,
+        matchRoundIds
       ) || [];
       const deletedTxIdSet = new Set(roundTxRows.map(x => String(x.id)));
 
-      await window.desktopDB.run(
-        'DELETE FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = ?',
-        [String(targetLocalId), String(targetCloudId || ''), String(roundId)]
-      );
-      await window.desktopDB.run(
-        'DELETE FROM truck_deliveries WHERE round_id = ? OR round_id = ? OR round_id = ?',
-        [String(targetLocalId), String(targetCloudId || ''), String(roundId)]
-      );
-      await window.desktopDB.run(
-        'DELETE FROM purchase_rounds WHERE id = ? OR supabase_id = ? OR id = ?',
-        [targetLocalId, String(targetCloudId || ''), roundId]
-      );
+      await window.desktopDB.run(`DELETE FROM transactions WHERE round_id IN (${roundPh})`, matchRoundIds);
+      await window.desktopDB.run(`DELETE FROM truck_deliveries WHERE round_id IN (${roundPh})`, matchRoundIds);
+      if (targetCloudId) {
+        await window.desktopDB.run(
+          'DELETE FROM purchase_rounds WHERE id = ? OR supabase_id = ?',
+          [targetLocalId, targetCloudId]
+        );
+      } else {
+        await window.desktopDB.run('DELETE FROM purchase_rounds WHERE id = ?', [targetLocalId]);
+      }
 
       // ลบเฉพาะรายการ sync_queue ที่ตรงกับรอบนี้จริงๆ (ห้ามใช้ LIKE '%1%' ที่จะไปลบคิวอื่นมั่ว!)
       try {
@@ -2126,7 +2147,7 @@ async function openMarketDeliveryModal(roundId = null) {
           } catch (e) {}
         }
         transactions = await window.desktopDB.query(
-          'SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ?) ORDER BY sequence_no ASC, id ASC',
+          "SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id IS NOT NULL AND supabase_id != '' AND supabase_id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ? AND supabase_id IS NOT NULL AND supabase_id != '') ORDER BY sequence_no ASC, id ASC",
           [String(roundId), String(round?.supabase_id || roundId), String(roundId), roundId]
         ) || [];
         if ((!transactions || transactions.length === 0) && sb && !isAppOffline() && round) {
@@ -2620,7 +2641,7 @@ async function openMemberWeightSheetModal(roundId = null) {
           } catch (e) {}
         }
         transactions = await window.desktopDB.query(
-          'SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ?) ORDER BY sequence_no ASC, id ASC',
+          "SELECT * FROM transactions WHERE round_id = ? OR round_id = ? OR round_id = (SELECT id FROM purchase_rounds WHERE supabase_id IS NOT NULL AND supabase_id != '' AND supabase_id = ?) OR round_id = (SELECT supabase_id FROM purchase_rounds WHERE id = ? AND supabase_id IS NOT NULL AND supabase_id != '') ORDER BY sequence_no ASC, id ASC",
           [String(roundId), String(round?.supabase_id || roundId), String(roundId), roundId]
         ) || [];
         if ((!transactions || transactions.length === 0) && sb && !isAppOffline() && round) {
