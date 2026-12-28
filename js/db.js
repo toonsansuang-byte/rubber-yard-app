@@ -217,6 +217,71 @@ async function fetchAllSupabaseRows(buildQueryFn, pageSize = 1000) {
 }
 
 // ========================================================
+// 3. SMART IN-MEMORY CACHE FOR WEB APP (Instant Navigation)
+// ========================================================
+const WEB_CACHE_TTL_MS = 45000; // 45s safety TTL (also invalidated immediately on any write or Realtime event)
+window.__webCache = window.__webCache || {
+  transactions: null,
+  rounds: null,
+  members: null,
+  ts: { transactions: 0, rounds: 0, members: 0 }
+};
+
+function invalidateWebCache(keys) {
+  if (!window.__webCache) return;
+  const targets = !keys
+    ? ['transactions', 'rounds', 'members']
+    : (Array.isArray(keys) ? keys : [keys]);
+  targets.forEach(k => {
+    window.__webCache[k] = null;
+    if (window.__webCache.ts) window.__webCache.ts[k] = 0;
+  });
+}
+
+async function getCachedWebTransactions(force = false) {
+  const now = Date.now();
+  if (!force && Array.isArray(window.__webCache.transactions) && (now - (window.__webCache.ts.transactions || 0)) < WEB_CACHE_TTL_MS) {
+    return window.__webCache.transactions;
+  }
+  if (!sb || isAppOffline()) return window.__webCache.transactions || [];
+  const { data, error } = await fetchAllSupabaseRows(() =>
+    sb.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false })
+  );
+  if (error) throw error;
+  window.__webCache.transactions = data || [];
+  window.__webCache.ts.transactions = Date.now();
+  return window.__webCache.transactions;
+}
+
+async function getCachedWebRounds(force = false) {
+  const now = Date.now();
+  if (!force && Array.isArray(window.__webCache.rounds) && (now - (window.__webCache.ts.rounds || 0)) < WEB_CACHE_TTL_MS) {
+    return window.__webCache.rounds;
+  }
+  if (!sb || isAppOffline()) return window.__webCache.rounds || [];
+  const { data, error } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false });
+  if (error) throw error;
+  window.__webCache.rounds = data || [];
+  window.__webCache.ts.rounds = Date.now();
+  return window.__webCache.rounds;
+}
+
+async function getCachedWebMembers(force = false) {
+  const now = Date.now();
+  if (!force && Array.isArray(window.__webCache.members) && (now - (window.__webCache.ts.members || 0)) < WEB_CACHE_TTL_MS) {
+    return window.__webCache.members;
+  }
+  if (!sb || isAppOffline()) return window.__webCache.members || [];
+  const { data, error } = await fetchAllSupabaseRows(() =>
+    sb.from('members').select('id, code, name, phone, account_no, created_at').order('code')
+  );
+  if (error) throw error;
+  window.__webCache.members = data || [];
+  window.__webCache.ts.members = Date.now();
+  return window.__webCache.members;
+}
+
+// ========================================================
 // GLOBAL EXPORT
 // ========================================================
 window.SUPABASE_URL = SUPABASE_URL;
@@ -229,6 +294,10 @@ window.dbQuery = dbQuery;
 window.dbInsert = dbInsert;
 window.dbUpdate = dbUpdate;
 window.fetchAllSupabaseRows = fetchAllSupabaseRows;
+window.invalidateWebCache = invalidateWebCache;
+window.getCachedWebTransactions = getCachedWebTransactions;
+window.getCachedWebRounds = getCachedWebRounds;
+window.getCachedWebMembers = getCachedWebMembers;
 
 // Auto-initialize Supabase client immediately when script loads
 if (typeof window !== 'undefined') {

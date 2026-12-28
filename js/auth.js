@@ -1337,56 +1337,13 @@
   async function renderUsers() {
     if (window.currentUser?.role !== 'admin') return;
 
-    if (typeof window.showLoading === 'function') window.showLoading();
+    const isDesktop = typeof window.isDesktopApp === 'function' && window.isDesktopApp();
+    const shouldShowSpinner = !isDesktop && typeof window.showLoading === 'function';
+    if (shouldShowSpinner) window.showLoading();
     try {
       let users = [];
-      if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
-        if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-          try {
-            let pendingUserIds = new Set();
-            let pendingUsernames = new Set();
-            try {
-              const qUsers = await window.desktopDB.query("SELECT local_id, row_data FROM sync_queue WHERE table_name = 'app_users'");
-              (qUsers || []).forEach(qr => {
-                if (qr.local_id !== null && qr.local_id !== undefined) pendingUserIds.add(String(qr.local_id));
-                if (qr.row_data) {
-                  try {
-                    const rd = JSON.parse(qr.row_data);
-                    if (rd.username) pendingUsernames.add(String(rd.username).trim().toLowerCase());
-                  } catch (pe) {}
-                }
-              });
-            } catch (qe) {}
-
-            const { data: cloudUsers } = await window.sb.from('app_users').select('*').order('created_at');
-            if (cloudUsers && cloudUsers.length > 0) {
-              for (const u of cloudUsers) {
-                const unameLower = String(u.username || '').trim().toLowerCase();
-                if (unameLower && pendingUsernames.has(unameLower)) continue;
-                const existing = await window.desktopDB.query('SELECT id FROM app_users WHERE LOWER(username) = LOWER(?)', [u.username]);
-                if (existing && existing.length > 0) {
-                  if (pendingUserIds.has(String(existing[0].id))) continue;
-                  await window.desktopDB.update('app_users', {
-                    display_name: u.display_name || '',
-                    position: u.position || '',
-                    role: u.role || 'user',
-                    password: u.password
-                  }, { id: existing[0].id });
-                } else {
-                  await window.desktopDB.insert('app_users', {
-                    username: u.username,
-                    password: u.password,
-                    display_name: u.display_name || '',
-                    position: u.position || '',
-                    role: u.role || 'user'
-                  });
-                }
-              }
-            }
-          } catch (e) {
-            console.warn('[auth.js] Desktop fetch cloud users error:', e);
-          }
-        }
+      if (isDesktop) {
+        // Instant Local-First read from SQLite (< 2ms; SyncEngine + Realtime app_users keep SQLite synced)
         users = await window.desktopDB.query('SELECT * FROM app_users ORDER BY created_at ASC') || [];
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
         const { data, error } = await window.sb.from('app_users').select('*').order('created_at');
@@ -1434,7 +1391,7 @@
     } catch (err) {
       if (typeof window.showToast === 'function') window.showToast('โหลดรายชื่อผู้ใช้ไม่สำเร็จ: ' + err.message, 'error');
     }
-    if (typeof window.hideLoading === 'function') window.hideLoading();
+    if (shouldShowSpinner && typeof window.hideLoading === 'function') window.hideLoading();
   }
 
   /**

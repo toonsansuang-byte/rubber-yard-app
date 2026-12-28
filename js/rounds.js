@@ -22,18 +22,17 @@
   }
 
 // ========== PURCHASE ROUNDS MANAGEMENT ==========
-async function loadCurrentRound() {
+async function loadCurrentRound(forceCloudCheck = false) {
   try {
     let data = null;
     if (isDesktopApp()) {
-      if (sb && !isAppOffline()) {
+      if (forceCloudCheck && sb && !isAppOffline()) {
         try {
           const pendingRoundSync = await window.desktopDB.query(
             'SELECT COUNT(*) as cnt FROM sync_queue WHERE table_name = "purchase_rounds"'
           );
           const hasPending = pendingRoundSync && pendingRoundSync[0] && pendingRoundSync[0].cnt > 0;
           if (hasPending) {
-            // ห้ามเอาสถานะจาก Cloud มาทับขณะยังมีคิวเปิด/ปิดรอบรอส่ง (กันรอบที่ปิดออฟไลน์โดนเปิดกลับ)
             data = await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE status = "open" ORDER BY created_at DESC LIMIT 1');
           } else {
             const res = await sb.from('purchase_rounds').select('*').eq('status', 'open').order('created_at', { ascending: false }).limit(1);
@@ -41,7 +40,7 @@ async function loadCurrentRound() {
             if (res.data && res.data.length > 0) {
               const r = res.data[0];
               const existing = await window.desktopDB.query(
-                "SELECT id, season_id FROM purchase_rounds WHERE supabase_id = ? OR ((supabase_id IS NULL OR supabase_id = '') AND title = ? AND title != '')",
+                "SELECT id, title, status, start_date, season_id, supabase_id FROM purchase_rounds WHERE supabase_id = ? OR ((supabase_id IS NULL OR supabase_id = '') AND title = ? AND title != '')",
                 [String(r.id), r.title || '']
               );
               let mappedSeasonId = (existing && existing[0] && existing[0].season_id) ? existing[0].season_id : 1;
@@ -61,26 +60,38 @@ async function loadCurrentRound() {
                   supabase_id: String(r.id)
                 });
               } else {
-                await window.desktopDB.update('purchase_rounds', {
-                  status: 'open',
-                  title: r.title || '',
-                  start_date: r.start_date || new Date().toISOString(),
-                  season_id: mappedSeasonId,
-                  supabase_id: String(r.id)
-                }, { id: existing[0].id });
+                const ex = existing[0];
+                // Skip redundant disk write when local SQLite already matches cloud
+                if (ex.status !== 'open' || ex.title !== (r.title || '') || String(ex.supabase_id || '') !== String(r.id) || Number(ex.season_id || 1) !== Number(mappedSeasonId)) {
+                  await window.desktopDB.update('purchase_rounds', {
+                    status: 'open',
+                    title: r.title || '',
+                    start_date: r.start_date || new Date().toISOString(),
+                    season_id: mappedSeasonId,
+                    supabase_id: String(r.id)
+                  }, { id: ex.id });
+                }
               }
-              // Close any OTHER stale local open rounds so old closed rounds can NEVER reactivate offline!
-              await window.desktopDB.run(
-                "UPDATE purchase_rounds SET status = 'closed' WHERE status = 'open' AND (supabase_id IS NULL OR supabase_id != ?)",
+              const staleOpen = await window.desktopDB.query(
+                "SELECT id FROM purchase_rounds WHERE status = 'open' AND (supabase_id IS NULL OR supabase_id != ?) LIMIT 1",
                 [String(r.id)]
               );
+              if (staleOpen && staleOpen.length > 0) {
+                await window.desktopDB.run(
+                  "UPDATE purchase_rounds SET status = 'closed' WHERE status = 'open' AND (supabase_id IS NULL OR supabase_id != ?)",
+                  [String(r.id)]
+                );
+              }
               const localRoundRows = await window.desktopDB.query(
                 'SELECT * FROM purchase_rounds WHERE supabase_id = ? ORDER BY id DESC LIMIT 1',
                 [String(r.id)]
               );
               data = (localRoundRows && localRoundRows.length > 0) ? localRoundRows : [{ ...r, supabase_id: String(r.id) }];
             } else {
-              await window.desktopDB.run("UPDATE purchase_rounds SET status = 'closed' WHERE status = 'open' AND supabase_id IS NOT NULL AND supabase_id != ''");
+              const staleOpen = await window.desktopDB.query("SELECT id FROM purchase_rounds WHERE status = 'open' AND supabase_id IS NOT NULL AND supabase_id != '' LIMIT 1");
+              if (staleOpen && staleOpen.length > 0) {
+                await window.desktopDB.run("UPDATE purchase_rounds SET status = 'closed' WHERE status = 'open' AND supabase_id IS NOT NULL AND supabase_id != ''");
+              }
               data = null;
             }
           }
@@ -90,16 +101,16 @@ async function loadCurrentRound() {
           data = openRounds;
         }
       } else {
+        // Instant Local-First read from SQLite (< 1ms; background syncAll & Realtime keep SQLite synced!)
         const openRounds = await window.desktopDB.query('SELECT * FROM purchase_rounds WHERE status = "open" ORDER BY created_at DESC LIMIT 1');
         data = openRounds;
       }
     } else if (sb && !isAppOffline()) {
-      const res = await sb.from('purchase_rounds')
-        .select('*')
-        .eq('status', 'open')
-        .order('created_at', { ascending: false })
-        .limit(1);
-      data = res.data;
+      const roundsList = typeof getCachedWebRounds === 'function'
+        ? await getCachedWebRounds(forceCloudCheck)
+        : (await sb.from('purchase_rounds').select('*').eq('status', 'open').order('created_at', { ascending: false }).limit(1)).data;
+      const openList = (roundsList || []).filter(r => r.status === 'open');
+      data = openList.length > 0 ? [openList[0]] : [];
     }
 
     if (data && data.length > 0) {
@@ -293,6 +304,7 @@ async function saveStartNewRound() {
 
     if (error) throw error;
 
+    if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache(['rounds', 'transactions']);
     currentRound = data;
     showToast(`เริ่มรอบใหม่ "${title}" สำเร็จ!`);
     closeStartRoundModal();
@@ -381,6 +393,7 @@ async function closeRound(roundId) {
 
     if (error) throw error;
 
+    if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache(['rounds', 'transactions']);
     closeConfirmModal();
     showToast('ปิดรอบการรับซื้อสำเร็จ!');
     await loadCurrentRound();
@@ -394,25 +407,34 @@ async function closeRound(roundId) {
 }
 
 async function renderRounds() {
-  showLoading();
+  const isDesk = isDesktopApp();
+  const hasWarmCache = !isDesk && Array.isArray(window.__webCache?.rounds) && (Date.now() - (window.__webCache?.ts?.rounds || 0)) < 45000;
+  const shouldShowSpinner = !isDesk && !hasWarmCache;
+  if (shouldShowSpinner) showLoading();
   try {
     // Render active round detail card
     const activeDetailEl = document.getElementById('active-round-detail');
     if (currentRound) {
       // 1. Query member transactions summary for active round
       let txArr = [];
-      if (isDesktopApp()) {
+      if (isDesk) {
         const roundIds = [String(currentRound.id)];
         if (currentRound.supabase_id) roundIds.push(String(currentRound.supabase_id));
         txArr = await window.desktopDB.query('SELECT net_weight, final_weight, total_price, member_code, truck_number, trailer_type FROM transactions WHERE round_id = ? OR round_id = ?', [roundIds[0], roundIds[1] || roundIds[0]]) || [];
       } else if (sb && !isAppOffline()) {
-        const { data: roundTx } = await fetchAllSupabaseRows(() =>
-          sb.from('transactions')
-            .select('net_weight, final_weight, total_price, member_code, truck_number, trailer_type')
-            .eq('round_id', currentRound.id)
-            .order('id', { ascending: true })
-        );
-        txArr = roundTx || [];
+        if (typeof getCachedWebTransactions === 'function') {
+          const allWebTx = await getCachedWebTransactions();
+          const targetId = String(currentRound.id);
+          txArr = (allWebTx || []).filter(t => String(t.round_id) === targetId);
+        } else {
+          const { data: roundTx } = await fetchAllSupabaseRows(() =>
+            sb.from('transactions')
+              .select('net_weight, final_weight, total_price, member_code, truck_number, trailer_type')
+              .eq('round_id', currentRound.id)
+              .order('id', { ascending: true })
+          );
+          txArr = roundTx || [];
+        }
       }
 
       const totalCount = txArr.length;
@@ -582,68 +604,20 @@ async function renderRounds() {
       `;
     }
 
-    // Render rounds table
+    // Render rounds table (Instant Local-First on Desktop; Cached on Web)
     let rounds = [];
-    if (isDesktopApp()) {
-      if (sb && !isAppOffline()) {
-        try {
-          const pendingRoundSync = await window.desktopDB.query('SELECT id FROM sync_queue WHERE table_name = "purchase_rounds" LIMIT 1');
-          if (!pendingRoundSync || pendingRoundSync.length === 0) {
-            const { data: cloudRounds } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false });
-            if (cloudRounds && cloudRounds.length > 0) {
-              const cloudIds = cloudRounds.map(c => String(c.id));
-              const placeholders = cloudIds.map(() => '?').join(',');
-              await window.desktopDB.run(`DELETE FROM purchase_rounds WHERE supabase_id IS NOT NULL AND supabase_id != '' AND supabase_id NOT IN (${placeholders})`, cloudIds);
-
-              const localSeasons = await window.desktopDB.query('SELECT id, supabase_id FROM seasons') || [];
-              const seasonMap = {};
-              localSeasons.forEach(s => { if (s.supabase_id) seasonMap[String(s.supabase_id)] = s.id; });
-
-              for (const cr of cloudRounds) {
-                const existing = await window.desktopDB.query(
-                  "SELECT id, season_id FROM purchase_rounds WHERE supabase_id = ? OR ((supabase_id IS NULL OR supabase_id = '') AND title = ? AND title != '')",
-                  [String(cr.id), cr.title || '']
-                );
-                const mappedSeasonId = cr.season_id
-                  ? (seasonMap[String(cr.season_id)] || (/^\d+$/.test(String(cr.season_id)) ? Number(cr.season_id) : (existing && existing[0] && existing[0].season_id ? existing[0].season_id : 1)))
-                  : (existing && existing[0] && existing[0].season_id ? existing[0].season_id : 1);
-                if (existing && existing.length > 0) {
-                  await window.desktopDB.update('purchase_rounds', {
-                    title: cr.title || '',
-                    status: cr.status,
-                    start_date: cr.start_date,
-                    closed_at: cr.closed_at || cr.end_date || null,
-                    end_date: cr.closed_at || cr.end_date || null,
-                    closed_by_name: cr.closed_by_name || '',
-                    season_id: mappedSeasonId,
-                    supabase_id: String(cr.id)
-                  }, { id: existing[0].id });
-                } else {
-                  await window.desktopDB.insert('purchase_rounds', {
-                    title: cr.title || '',
-                    status: cr.status || 'open',
-                    start_date: cr.start_date || new Date().toISOString(),
-                    closed_at: cr.closed_at || cr.end_date || null,
-                    end_date: cr.closed_at || cr.end_date || null,
-                    closed_by_name: cr.closed_by_name || '',
-                    season_id: mappedSeasonId,
-                    supabase_id: String(cr.id)
-                  });
-                }
-              }
-            }
-          }
-        } catch (e) {
-          console.warn('Sync rounds in renderRounds error:', e);
-        }
-      }
+    if (isDesk) {
       rounds = await window.desktopDB.query('SELECT * FROM purchase_rounds ORDER BY created_at DESC') || [];
     } else if (sb && !isAppOffline()) {
-      const { data, error } = await sb.from('purchase_rounds')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      rounds = data || [];
+      if (typeof getCachedWebRounds === 'function') {
+        rounds = await getCachedWebRounds();
+      } else {
+        const { data, error } = await sb.from('purchase_rounds')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        rounds = data || [];
+      }
     }
 
     const tbody = document.getElementById('rounds-table-body');
@@ -694,7 +668,7 @@ async function renderRounds() {
   } catch (err) {
     showToast('โหลดข้อมูลรอบไม่สำเร็จ: ' + err.message, 'error');
   }
-  hideLoading();
+  if (shouldShowSpinner) hideLoading();
 }
 
 async function showRoundReport(roundId) {
@@ -1788,6 +1762,7 @@ async function deleteRound(roundId) {
       throw new Error('ไม่สามารถลบรอบได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
 
+    if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache(['rounds', 'transactions']);
     closeConfirmModal();
     showToast('ลบรอบส่งมอบยางและรายการทั้งหมดในรอบเรียบร้อยแล้ว!');
 

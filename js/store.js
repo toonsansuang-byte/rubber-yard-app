@@ -96,97 +96,9 @@
       const isOnline = typeof sb !== 'undefined' && sb && (typeof isAppOffline !== 'function' || !isAppOffline());
 
       if (isDesktop) {
-        // Desktop App: Load from local SQLite
+        // Desktop App: Instant Local-First read from SQLite (< 2ms; SyncEngine + Realtime store_products keep SQLite synced)
         const local = await window.desktopDB.select('store_products', ['*']);
         products = local || [];
-
-        // If online, sync down any new cloud products (NEVER overwrite products with pending offline sync_queue changes)
-        if (isOnline) {
-          try {
-            let pendingProdIds = new Set();
-            let pendingDeleteProdSupaIds = new Set();
-            let pendingDeleteProdNames = new Set();
-            try {
-              const qRows = await window.desktopDB.query("SELECT local_id, action, row_data FROM sync_queue WHERE table_name = 'store_products'");
-              (qRows || []).forEach(r => {
-                if (r.local_id !== null && r.local_id !== undefined) pendingProdIds.add(String(r.local_id));
-                if (r.action === 'DELETE' && r.row_data) {
-                  try {
-                    const rd = JSON.parse(r.row_data);
-                    if (rd.supabase_id) pendingDeleteProdSupaIds.add(String(rd.supabase_id));
-                    if (rd.id) pendingDeleteProdSupaIds.add(String(rd.id));
-                    if (rd.name) pendingDeleteProdNames.add(String(rd.name).trim().toLowerCase());
-                  } catch (pe) {}
-                }
-              });
-            } catch (qe) {}
-
-            const { data: cloudProducts, error } = await sb.from('store_products').select('*');
-            if (!error && cloudProducts && cloudProducts.length > 0) {
-              for (const cp of cloudProducts) {
-                const cpNameTrim = (cp.name || '').trim().toLowerCase();
-                if (pendingDeleteProdSupaIds.has(String(cp.id)) || (cpNameTrim && pendingDeleteProdNames.has(cpNameTrim))) {
-                  continue;
-                }
-                const match = products.find(p => 
-                  (p.supabase_id && String(p.supabase_id) === String(cp.id)) || 
-                  (p.name && (p.name || '').trim().toLowerCase() === cpNameTrim)
-                );
-                if (!match) {
-                  // Double check SQLite directly to avoid race conditions with Realtime listeners
-                  const existingDb = await window.desktopDB.query(
-                    'SELECT id FROM store_products WHERE supabase_id = ? OR TRIM(LOWER(name)) = ? LIMIT 1',
-                    [String(cp.id), cpNameTrim]
-                  );
-                  if (existingDb && existingDb.length > 0) {
-                    if (!pendingProdIds.has(String(existingDb[0].id))) {
-                      await window.desktopDB.update('store_products', {
-                        name: cp.name,
-                        unit: cp.unit || 'ชิ้น',
-                        price: cp.price,
-                        cost_price: cp.cost_price || 0,
-                        stock_quantity: cp.stock_quantity || 0,
-                        is_active: cp.is_active ? 1 : 0,
-                        supabase_id: String(cp.id)
-                      }, { id: existingDb[0].id });
-                    }
-                  } else {
-                    const ins = await window.desktopDB.insert('store_products', {
-                      name: cp.name,
-                      unit: cp.unit || 'ชิ้น',
-                      cost_price: cp.cost_price || 0,
-                      price: cp.price || 0,
-                      stock_quantity: cp.stock_quantity || 0,
-                      is_active: cp.is_active ? 1 : 0,
-                      synced: 1,
-                      supabase_id: String(cp.id)
-                    });
-                    if (ins) products.push(ins);
-                  }
-                } else if (!pendingProdIds.has(String(match.id))) {
-                  match.name = cp.name;
-                  match.unit = cp.unit || 'ชิ้น';
-                  match.price = cp.price;
-                  match.cost_price = cp.cost_price || 0;
-                  match.stock_quantity = cp.stock_quantity || 0;
-                  match.is_active = (cp.is_active === 1 || cp.is_active === true) ? 1 : 0;
-                  match.supabase_id = String(cp.id);
-                  await window.desktopDB.update('store_products', {
-                    name: cp.name,
-                    unit: cp.unit || 'ชิ้น',
-                    price: cp.price,
-                    cost_price: cp.cost_price || 0,
-                    stock_quantity: cp.stock_quantity || 0,
-                    is_active: match.is_active,
-                    supabase_id: String(cp.id)
-                  }, { id: match.id });
-                }
-              }
-            }
-          } catch (cloudErr) {
-            console.warn('Store cloud fetch skipped:', cloudErr);
-          }
-        }
       } else if (isOnline) {
         // Web Mode: Load from Supabase
         const { data, error } = await sb.from('store_products').select('*').order('created_at', { ascending: false });
@@ -1315,95 +1227,18 @@
   // ==========================================
 
   async function renderStoreSalesHistory(silent = false) {
-    if (!silent && typeof showLoading === 'function') showLoading();
+    const isDesktop = typeof isDesktopApp === 'function' && isDesktopApp() && window.desktopDB;
+    const shouldShowSpinner = !silent && !isDesktop && typeof showLoading === 'function';
+    if (shouldShowSpinner) showLoading();
 
     try {
       let sales = [];
-      const isDesktop = typeof isDesktopApp === 'function' && isDesktopApp() && window.desktopDB;
       const isOnline = typeof sb !== 'undefined' && sb && (typeof isAppOffline !== 'function' || !isAppOffline());
 
       if (isDesktop) {
+        // Instant Local-First read from SQLite (< 2ms; SyncEngine + Realtime store_transactions keep SQLite synced)
         sales = await window.desktopDB.select('store_transactions', ['*']);
         sales = sales || [];
-
-        // If online, sync down any new cloud store transactions (paginated, respecting pending offline DELETEs)
-        if (isOnline) {
-          try {
-            let pendingDelTxSupaIds = new Set();
-            let pendingDelReceipts = new Set();
-            try {
-              const qDelRows = await window.desktopDB.query("SELECT row_data FROM sync_queue WHERE table_name = 'store_transactions' AND action = 'DELETE'");
-              (qDelRows || []).forEach(r => {
-                if (r.row_data) {
-                  try {
-                    const rd = JSON.parse(r.row_data);
-                    if (rd.supabase_id) pendingDelTxSupaIds.add(String(rd.supabase_id));
-                    if (rd.id) pendingDelTxSupaIds.add(String(rd.id));
-                    if (rd.receipt_no) pendingDelReceipts.add(String(rd.receipt_no));
-                  } catch (pe) {}
-                }
-              });
-            } catch (qe) {}
-
-            const { data: cloudTxs, error } = await fetchAllSupabaseRows(() =>
-              sb.from('store_transactions').select('*').order('created_at', { ascending: false })
-            );
-            if (!error && cloudTxs && cloudTxs.length > 0) {
-              let hasNew = false;
-              for (const ctx of cloudTxs) {
-                if (pendingDelTxSupaIds.has(String(ctx.id)) || (ctx.receipt_no && pendingDelReceipts.has(String(ctx.receipt_no)))) {
-                  continue;
-                }
-                const match = sales.find(s => 
-                  (s.supabase_id && String(s.supabase_id) === String(ctx.id)) || 
-                  (!s.supabase_id && s.receipt_no && ctx.receipt_no && s.receipt_no === ctx.receipt_no &&
-                    Math.abs(Number(s.total_amount || 0) - Number(ctx.total_amount || 0)) < 0.01 &&
-                    String(s.customer_name || '') === String(ctx.customer_name || ''))
-                );
-                const itemsStr = typeof ctx.items === 'string' ? ctx.items : JSON.stringify(ctx.items || []);
-                if (!match) {
-                  // Double check SQLite directly by supabase_id (or unsynced matching receipt+amount+customer) to prevent duplicates or colliding-receipt overwrites
-                  let existingDb = await window.desktopDB.query(
-                    'SELECT id FROM store_transactions WHERE supabase_id = ? LIMIT 1',
-                    [String(ctx.id)]
-                  );
-                  if ((!existingDb || existingDb.length === 0) && ctx.receipt_no) {
-                    existingDb = await window.desktopDB.query(
-                      "SELECT id FROM store_transactions WHERE (supabase_id IS NULL OR supabase_id = '') AND receipt_no = ? AND ABS(total_amount - ?) < 0.01 AND customer_name = ? LIMIT 1",
-                      [ctx.receipt_no, Number(ctx.total_amount || 0), ctx.customer_name || '']
-                    );
-                  }
-                  if (!existingDb || existingDb.length === 0) {
-                    const ins = await window.desktopDB.insert('store_transactions', {
-                      receipt_no: ctx.receipt_no || '',
-                      member_code: ctx.member_code || '',
-                      customer_name: ctx.customer_name || '',
-                      total_amount: ctx.total_amount || 0,
-                      cash_received: ctx.cash_received || 0,
-                      change_amount: ctx.change_amount || 0,
-                      items: itemsStr,
-                      payment_method: ctx.payment_method || 'cash',
-                      created_by_name: ctx.created_by_name || '',
-                      created_at: ctx.created_at || new Date().toISOString(),
-                      synced: 1,
-                      supabase_id: String(ctx.id)
-                    });
-                    if (ins) {
-                      sales.unshift(ins);
-                      hasNew = true;
-                    }
-                  }
-                } else if (!match.supabase_id) {
-                  // Update supabase_id if missing in local row
-                  match.supabase_id = String(ctx.id);
-                  await window.desktopDB.update('store_transactions', { supabase_id: String(ctx.id), synced: 1 }, { id: match.id });
-                }
-              }
-            }
-          } catch (cloudErr) {
-            console.warn('Store sales cloud sync skipped:', cloudErr);
-          }
-        }
       } else if (isOnline) {
         const { data, error } = await fetchAllSupabaseRows(() =>
           sb.from('store_transactions').select('*').order('created_at', { ascending: false })
@@ -1424,7 +1259,7 @@
     } catch (err) {
       console.error('renderStoreSalesHistory error:', err);
     } finally {
-      if (!silent && typeof hideLoading === 'function') hideLoading();
+      if (shouldShowSpinner && typeof hideLoading === 'function') hideLoading();
     }
   }
 

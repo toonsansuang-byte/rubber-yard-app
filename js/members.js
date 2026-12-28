@@ -16,56 +16,28 @@
    * ดึงและแสดงผลตารางรายชื่อสมาชิกทั้งหมด (รองรับค้นหาแบบ Filter)
    */
   async function renderMembers(filter = '') {
-    if (typeof window.showLoading === 'function') window.showLoading('กำลังโหลดรายชื่อสมาชิก...');
+    const isDesktop = typeof window.isDesktopApp === 'function' && window.isDesktopApp();
+    const hasWarmWebCache = !isDesktop && Array.isArray(window.__webCache?.members) && (Date.now() - (window.__webCache?.ts?.members || 0)) < 45000;
+    const shouldShowSpinner = !isDesktop && !hasWarmWebCache && typeof window.showLoading === 'function';
+    if (shouldShowSpinner) window.showLoading('กำลังโหลดรายชื่อสมาชิก...');
     try {
       let members = [];
-      if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
-        // ซิงค์สมาชิกจาก Cloud ลง SQLite ถ้าออนไลน์และไม่ได้ค้นหา (ข้ามเมื่อมีคิว members ค้างส่ง)
-        if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline() && !filter) {
-          try {
-            const pendingMemQueue = await window.desktopDB.query("SELECT id FROM sync_queue WHERE table_name = 'members' LIMIT 1");
-            if (!pendingMemQueue || pendingMemQueue.length === 0) {
-              const { data: cloudMembers } = await window.sb.from('members').select('*').order('code');
-              if (cloudMembers && cloudMembers.length > 0) {
-                for (const cm of cloudMembers) {
-                  const existing = await window.desktopDB.select('members', ['id'], { code: cm.code });
-                  if (existing && existing.length > 0) {
-                    const updateFields = {
-                      name: cm.name,
-                      phone: cm.phone || '',
-                      account_no: cm.account_no || '',
-                      created_at: cm.created_at || new Date().toISOString()
-                    };
-                    if (Object.prototype.hasOwnProperty.call(cm, 'password')) {
-                      updateFields.password = cm.password || '';
-                    }
-                    await window.desktopDB.update('members', updateFields, { code: cm.code });
-                  } else {
-                    await window.desktopDB.insert('members', {
-                      code: cm.code,
-                      name: cm.name,
-                      phone: cm.phone || '',
-                      account_no: cm.account_no || '',
-                      password: cm.password || '',
-                      created_at: cm.created_at || new Date().toISOString()
-                    });
-                  }
-                }
-              }
-            }
-          } catch (mErr) {
-            console.warn('[members.js] Render members sync error:', mErr);
-          }
-        }
-
+      let totalAllCount = null;
+      if (isDesktop) {
+        // Instant Local-First read from SQLite (< 5ms; SyncEngine + Realtime keep SQLite synced in background)
         if (filter) {
           const likeQ = `%${filter}%`;
-          members = await window.desktopDB.query(
-            'SELECT * FROM members WHERE code LIKE ? OR name LIKE ? ORDER BY CAST(code AS INTEGER) ASC, code ASC',
-            [likeQ, likeQ]
-          );
+          const [filteredRows, countVal] = await Promise.all([
+            window.desktopDB.query(
+              'SELECT * FROM members WHERE code LIKE ? OR name LIKE ? ORDER BY CAST(code AS INTEGER) ASC, code ASC',
+              [likeQ, likeQ]
+            ),
+            window.desktopDB.count('members')
+          ]);
+          members = filteredRows || [];
+          totalAllCount = countVal;
         } else {
-          members = await window.desktopDB.query('SELECT * FROM members ORDER BY CAST(code AS INTEGER) ASC, code ASC');
+          members = await window.desktopDB.query('SELECT * FROM members ORDER BY CAST(code AS INTEGER) ASC, code ASC') || [];
           // หากฐานข้อมูล SQLite ว่างเปล่า ให้เติมค่าเริ่มต้นจาก SEED_MEMBERS
           if ((!members || members.length === 0) && typeof window.SEED_MEMBERS !== 'undefined' && window.SEED_MEMBERS.length > 0) {
             for (const sm of window.SEED_MEMBERS) {
@@ -74,23 +46,25 @@
                 await window.desktopDB.insert('members', sm);
               }
             }
-            members = await window.desktopDB.query('SELECT * FROM members ORDER BY CAST(code AS INTEGER) ASC, code ASC');
+            members = await window.desktopDB.query('SELECT * FROM members ORDER BY CAST(code AS INTEGER) ASC, code ASC') || [];
           }
         }
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-        const fetcher = () => {
-          let query = window.sb.from('members').select('*').order('code');
-          if (filter) {
-            const escLike = window.escapePostgrestVal ? window.escapePostgrestVal(`%${filter}%`) : `%${filter}%`;
-            query = query.or(`code.ilike.${escLike},name.ilike.${escLike}`);
-          }
-          return query;
-        };
-        const { data, error } = typeof window.fetchAllSupabaseRows === 'function'
-          ? await window.fetchAllSupabaseRows(fetcher)
-          : await fetcher();
-        if (error) throw error;
-        members = data || [];
+        const allWebMembers = typeof window.getCachedWebMembers === 'function'
+          ? await window.getCachedWebMembers()
+          : ((typeof window.fetchAllSupabaseRows === 'function'
+              ? await window.fetchAllSupabaseRows(() => window.sb.from('members').select('id, code, name, phone, account_no, created_at').order('code'))
+              : await window.sb.from('members').select('id, code, name, phone, account_no, created_at').order('code')).data || []);
+        totalAllCount = allWebMembers.length;
+        if (filter) {
+          const qLower = String(filter).trim().toLowerCase();
+          members = allWebMembers.filter(m =>
+            String(m.code || '').toLowerCase().includes(qLower) ||
+            String(m.name || '').toLowerCase().includes(qLower)
+          );
+        } else {
+          members = allWebMembers;
+        }
       }
 
       const tbody = document.getElementById('members-table-body');
@@ -99,13 +73,7 @@
 
       if (countEl) {
         if (filter) {
-          let totalAll = members.length;
-          if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
-            totalAll = await window.desktopDB.count('members');
-          } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-            const { count } = await window.sb.from('members').select('*', { count: 'exact', head: true });
-            totalAll = count || members.length;
-          }
+          const totalAll = totalAllCount !== null ? totalAllCount : members.length;
           countEl.textContent = `${members.length} / ${totalAll} คน`;
         } else {
           countEl.textContent = `${members.length} คน`;
@@ -113,7 +81,7 @@
       }
 
       if (!tbody) {
-        if (typeof window.hideLoading === 'function') window.hideLoading();
+        if (shouldShowSpinner && typeof window.hideLoading === 'function') window.hideLoading();
         return;
       }
 
@@ -151,7 +119,7 @@
     } catch (err) {
       if (typeof window.showToast === 'function') window.showToast('โหลดข้อมูลสมาชิกไม่สำเร็จ: ' + err.message, 'error');
     }
-    if (typeof window.hideLoading === 'function') window.hideLoading();
+    if (shouldShowSpinner && typeof window.hideLoading === 'function') window.hideLoading();
   }
 
   /**
@@ -363,6 +331,7 @@
       } else {
         throw new Error('ไม่สามารถบันทึกข้อมูลสมาชิกขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
       }
+      if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('members');
       closeMemberModal();
       await renderMembers();
     } catch (err) {
@@ -441,6 +410,7 @@
         if (modal) modal.classList.remove('show');
       }
 
+      if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('members');
       await renderMembers();
       if (typeof window.showToast === 'function') window.showToast('ลบสมาชิกเรียบร้อยแล้ว!', 'success');
     } catch (err) {

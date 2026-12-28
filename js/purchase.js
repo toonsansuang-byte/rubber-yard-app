@@ -1020,6 +1020,7 @@ async function saveTransaction(confirmOpts = {}) {
       calculatePrice();
       updatePurchaseTruckIndicator();
 
+      if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('transactions');
       hideLoading();
       showToast('บันทึกการแก้ไขธุรกรรมสำเร็จ!', 'success');
       showReceipt(receiptObj, wasReturnToHistory ? 'history' : 'purchase');
@@ -1254,6 +1255,7 @@ async function saveTransaction(confirmOpts = {}) {
 
       if (error) throw error;
 
+      if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('transactions');
       const receiptObj = {
         ...(data || payload),
         buyer_name: currentAuctionBuyer,

@@ -12,39 +12,44 @@
 
 // ========== DASHBOARD ==========
 async function renderDashboard(showSpinner = true, newTransaction = null) {
-  if (showSpinner) showLoading();
+  const webCacheWarm = !isDesktopApp() && window.__webCache && Array.isArray(window.__webCache.transactions);
+  const shouldShowSpinner = showSpinner && !isDesktopApp() && !webCacheWarm;
+  if (shouldShowSpinner) showLoading();
   try {
-    await loadCurrentRound();
-
     let allTx = [];
     let recentTx = [];
     let memberCount = 0;
     let totalRoundsCount = 0;
+    let cachedRoundsList = null;
 
     if (isDesktopApp()) {
-      allTx = await window.desktopDB.query(
-        'SELECT * FROM transactions ORDER BY date DESC, id DESC'
-      ) || [];
+      const [_, txRows, mCount, rounds] = await Promise.all([
+        loadCurrentRound(),
+        window.desktopDB.query('SELECT * FROM transactions ORDER BY date DESC, id DESC'),
+        window.desktopDB.count('members'),
+        window.desktopDB.query('SELECT id, title, start_date, closed_at, status, supabase_id, season_id FROM purchase_rounds ORDER BY id DESC')
+      ]);
+      allTx = txRows || [];
       recentTx = allTx.slice(0, 10);
-      memberCount = await window.desktopDB.count('members') || 0;
-      const rounds = await window.desktopDB.query('SELECT id FROM purchase_rounds') || [];
-      totalRoundsCount = rounds.length;
-    } else {
-      if (sb && !isAppOffline()) {
-        const { data: txList } = await fetchAllSupabaseRows(() =>
-          sb.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false })
-        );
-        allTx = txList || [];
-        recentTx = allTx.slice(0, 10);
-
-        const { count: mCount } = await sb.from('members')
-          .select('*', { count: 'exact', head: true });
-        memberCount = mCount || 0;
-
-        const { count: rCount } = await sb.from('purchase_rounds')
-          .select('*', { count: 'exact', head: true });
-        totalRoundsCount = rCount || 0;
-      }
+      memberCount = mCount || 0;
+      cachedRoundsList = rounds || [];
+      totalRoundsCount = cachedRoundsList.length;
+    } else if (sb && !isAppOffline()) {
+      const [_, txList, rList, mRes] = await Promise.all([
+        loadCurrentRound(),
+        typeof getCachedWebTransactions === 'function'
+          ? getCachedWebTransactions(false)
+          : fetchAllSupabaseRows(() => sb.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false })).then(r => r.data || []),
+        typeof getCachedWebRounds === 'function'
+          ? getCachedWebRounds(false)
+          : sb.from('purchase_rounds').select('*').order('created_at', { ascending: false }).then(r => r.data || []),
+        sb.from('members').select('*', { count: 'exact', head: true })
+      ]);
+      allTx = txList || [];
+      recentTx = allTx.slice(0, 10);
+      cachedRoundsList = rList || [];
+      totalRoundsCount = cachedRoundsList.length;
+      memberCount = mRes?.count || 0;
     }
 
     const totalTxCount = allTx.length;
@@ -83,10 +88,10 @@ async function renderDashboard(showSpinner = true, newTransaction = null) {
       }
     }
 
-    // Populate scope filter and render Leaderboard
+    // Populate scope filter and render Leaderboard (reuse already-fetched rows — zero duplicate queries!)
     try {
-      await populateDashboardScopeFilter();
-      await renderDashboardLeaderboard();
+      await populateDashboardScopeFilter(cachedRoundsList);
+      await renderDashboardLeaderboard(allTx, cachedRoundsList);
     } catch (lbErr) {
       console.warn('Leaderboard render error:', lbErr);
     }
@@ -123,7 +128,7 @@ async function renderDashboard(showSpinner = true, newTransaction = null) {
   } catch (err) {
     showToast('โหลดข้อมูลแดชบอร์ดไม่สำเร็จ: ' + err.message, 'error');
   }
-  if (showSpinner) hideLoading();
+  if (shouldShowSpinner) hideLoading();
 }
 
 // ========== DASHBOARD LEADERBOARD & TABS ==========
@@ -159,7 +164,7 @@ function switchDashboardView(viewName) {
   }
 }
 
-async function populateDashboardScopeFilter() {
+async function populateDashboardScopeFilter(preloadedRounds = null) {
   const selectEl = document.getElementById('dashboard-scope-filter');
   if (!selectEl) return;
 
@@ -167,11 +172,15 @@ async function populateDashboardScopeFilter() {
 
   let rounds = [];
   try {
-    if (isDesktopApp()) {
+    if (Array.isArray(preloadedRounds)) {
+      rounds = preloadedRounds.slice(0, 20);
+    } else if (isDesktopApp()) {
       rounds = await window.desktopDB.query('SELECT id, title, start_date, closed_at, status FROM purchase_rounds ORDER BY id DESC LIMIT 20') || [];
     } else if (sb && !isAppOffline()) {
-      const { data } = await sb.from('purchase_rounds').select('id, title, start_date, closed_at, status').order('created_at', { ascending: false }).limit(20);
-      rounds = data || [];
+      const allR = typeof getCachedWebRounds === 'function'
+        ? await getCachedWebRounds(false)
+        : (await sb.from('purchase_rounds').select('id, title, start_date, closed_at, status').order('created_at', { ascending: false }).limit(20)).data || [];
+      rounds = (allR || []).slice(0, 20);
     }
   } catch (e) {
     console.warn('Load rounds for dashboard filter error:', e);
@@ -200,7 +209,7 @@ async function populateDashboardScopeFilter() {
   }
 }
 
-async function renderDashboardLeaderboard() {
+async function renderDashboardLeaderboard(preloadedTx = null, preloadedRounds = null) {
   const selectEl = document.getElementById('dashboard-scope-filter');
   const scope = selectEl ? selectEl.value : 'current';
 
@@ -214,7 +223,49 @@ async function renderDashboardLeaderboard() {
     const today = new Date();
     const startOfYear = new Date(today.getFullYear(), 0, 1).toISOString();
 
-    if (isDesktopApp()) {
+    // Fast-path: filter in-memory when renderDashboard already loaded allTx & rounds (zero duplicate queries!)
+    if (Array.isArray(preloadedTx) && Array.isArray(preloadedRounds)) {
+      if (scope === 'current') {
+        let targetRound = currentRound;
+        if (!targetRound) {
+          for (const r of preloadedRounds.slice(0, 10)) {
+            const matchIds = new Set([String(r.id), String(r.supabase_id || '')].filter(Boolean));
+            if (preloadedTx.some(t => matchIds.has(String(t.round_id || '')))) {
+              targetRound = r;
+              break;
+            }
+          }
+          if (!targetRound && preloadedRounds.length > 0) targetRound = preloadedRounds[0];
+        }
+        if (targetRound) {
+          const matchIds = new Set([String(targetRound.id), String(targetRound.supabase_id || '')].filter(Boolean));
+          txs = preloadedTx.filter(t => matchIds.has(String(t.round_id || '')));
+        } else {
+          txs = preloadedTx.slice(0, 50);
+        }
+      } else if (scope === 'season') {
+        const activeSeasonId = window.currentActiveSeason ? window.currentActiveSeason.id : null;
+        const activeSeasonSupaId = window.currentActiveSeason?.supabase_id || null;
+        if (activeSeasonId) {
+          const sIds = new Set([String(activeSeasonId), String(activeSeasonSupaId || '')].filter(Boolean));
+          const rIds = new Set();
+          preloadedRounds.forEach(r => {
+            if (sIds.has(String(r.season_id || ''))) {
+              if (r.id) rIds.add(String(r.id));
+              if (r.supabase_id) rIds.add(String(r.supabase_id));
+            }
+          });
+          txs = rIds.size > 0 ? preloadedTx.filter(t => rIds.has(String(t.round_id || ''))) : [];
+        } else {
+          txs = preloadedTx.filter(t => String(t.date || '') >= startOfYear);
+        }
+      } else if (scope.startsWith('round_')) {
+        const targetRoundId = scope.replace('round_', '');
+        const rObj = preloadedRounds.find(r => String(r.id) === String(targetRoundId) || String(r.supabase_id || '') === String(targetRoundId));
+        const matchIds = new Set([String(targetRoundId), String(rObj?.id || ''), String(rObj?.supabase_id || '')].filter(Boolean));
+        txs = preloadedTx.filter(t => matchIds.has(String(t.round_id || '')));
+      }
+    } else if (isDesktopApp()) {
       if (scope === 'current') {
         let targetRound = currentRound;
         if (!targetRound) {

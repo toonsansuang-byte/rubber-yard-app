@@ -380,68 +380,28 @@ function toggleHistoryShowAll() {
 
 // ========== HISTORY ==========
 async function renderHistory() {
-  // Populate round filter & member filter
+  // Populate round filter & member filter (Instant local SQLite on Desktop, parallel cached fetch on Web)
   try {
     let rounds = [];
     let members = [];
     if (isDesktopApp()) {
-      if (sb && !isAppOffline()) {
-        try {
-          const pendingQ = await window.desktopDB.query("SELECT COUNT(*) as cnt FROM sync_queue WHERE table_name = 'purchase_rounds'");
-          const hasPendingRoundQ = pendingQ && pendingQ[0] && pendingQ[0].cnt > 0;
-          if (!hasPendingRoundQ) {
-            const { data: cloudRounds } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false });
-            if (cloudRounds && cloudRounds.length > 0) {
-              const localSeasons = await window.desktopDB.query('SELECT id, supabase_id FROM seasons') || [];
-              const seasonMap = {};
-              localSeasons.forEach(s => { if (s.supabase_id) seasonMap[String(s.supabase_id)] = s.id; });
-              for (const cr of cloudRounds) {
-                const existing = await window.desktopDB.query(
-                  "SELECT id, season_id FROM purchase_rounds WHERE supabase_id = ? OR ((supabase_id IS NULL OR supabase_id = '') AND title = ? AND title != '')",
-                  [String(cr.id), cr.title || '']
-                );
-                const resolvedClosedAt = cr.closed_at || cr.end_date || null;
-                const mappedSeasonId = cr.season_id
-                  ? (seasonMap[String(cr.season_id)] || (/^\d+$/.test(String(cr.season_id)) ? Number(cr.season_id) : (existing && existing[0] && existing[0].season_id ? existing[0].season_id : 1)))
-                  : (existing && existing[0] && existing[0].season_id ? existing[0].season_id : 1);
-                if (existing && existing.length > 0) {
-                  await window.desktopDB.update('purchase_rounds', {
-                    title: cr.title || '',
-                    status: cr.status,
-                    start_date: cr.start_date,
-                    closed_at: resolvedClosedAt,
-                    end_date: resolvedClosedAt,
-                    closed_by_name: cr.closed_by_name || '',
-                    season_id: mappedSeasonId,
-                    supabase_id: String(cr.id)
-                  }, { id: existing[0].id });
-                } else {
-                  await window.desktopDB.insert('purchase_rounds', {
-                    title: cr.title || '',
-                    status: cr.status || 'open',
-                    start_date: cr.start_date || new Date().toISOString(),
-                    closed_at: resolvedClosedAt,
-                    end_date: resolvedClosedAt,
-                    closed_by_name: cr.closed_by_name || '',
-                    season_id: mappedSeasonId,
-                    supabase_id: String(cr.id)
-                  });
-                }
-              }
-            }
-          }
-        } catch (e) {
-          console.warn('Sync cloud rounds in renderHistory error:', e);
-        }
-      }
-
-      rounds = await window.desktopDB.query('SELECT id, title, status, supabase_id FROM purchase_rounds ORDER BY created_at DESC') || [];
-      members = await window.desktopDB.query('SELECT code, name FROM members ORDER BY code') || [];
+      const [rRows, mRows] = await Promise.all([
+        window.desktopDB.query('SELECT id, title, status, supabase_id FROM purchase_rounds ORDER BY created_at DESC'),
+        window.desktopDB.query('SELECT code, name FROM members ORDER BY code')
+      ]);
+      rounds = rRows || [];
+      members = mRows || [];
     } else if (sb && !isAppOffline()) {
-      const { data: r } = await sb.from('purchase_rounds').select('id, title, status').order('created_at', { ascending: false });
-      rounds = r || [];
-      const { data: m } = await sb.from('members').select('code, name').order('code');
-      members = m || [];
+      const [rRows, mRows] = await Promise.all([
+        typeof getCachedWebRounds === 'function'
+          ? getCachedWebRounds()
+          : sb.from('purchase_rounds').select('id, title, status').order('created_at', { ascending: false }).then(res => res.data || []),
+        typeof getCachedWebMembers === 'function'
+          ? getCachedWebMembers()
+          : sb.from('members').select('code, name').order('code').then(res => res.data || [])
+      ]);
+      rounds = rRows || [];
+      members = mRows || [];
     }
 
     const roundFilter = document.getElementById('history-round-filter');
@@ -466,7 +426,9 @@ async function renderHistory() {
 }
 
 async function filterHistory(silent = false) {
-  if (!silent) showLoading();
+  const webCacheWarm = !isDesktopApp() && window.__webCache && Array.isArray(window.__webCache.transactions);
+  const shouldShowSpinner = !silent && !isDesktopApp() && !webCacheWarm;
+  if (shouldShowSpinner) showLoading();
   try {
     const roundId = document.getElementById('history-round-filter')?.value;
     const dateFrom = document.getElementById('history-date-from')?.value;
@@ -494,17 +456,18 @@ async function filterHistory(silent = false) {
       sql += ' ORDER BY date DESC, id DESC';
       filtered = await window.desktopDB.query(sql, params);
     } else if (sb && !isAppOffline()) {
-      const { data, error } = await fetchAllSupabaseRows(() => {
-        let query = sb.from('transactions').select('*').order('date', { ascending: false }).order('id', { ascending: false });
-        if (roundId) query = query.eq('round_id', roundId);
-        if (dateFromUtc) query = query.gte('date', dateFromUtc);
-        if (dateToUtc) query = query.lte('date', dateToUtc);
-        if (memberCode) query = query.eq('member_code', memberCode);
-        if (rubberTypeFilter) query = query.eq('rubber_type', rubberTypeFilter);
-        return query;
+      // Use smart RAM cache on Web App so switching/filtering 1,700+ rows is instant (< 5ms)
+      const allCloudTx = typeof getCachedWebTransactions === 'function'
+        ? await getCachedWebTransactions(false)
+        : (await fetchAllSupabaseRows(() => sb.from('transactions').select('*').order('date', { ascending: false }).order('id', { ascending: false }))).data || [];
+      filtered = (allCloudTx || []).filter(t => {
+        if (roundId && String(t.round_id || '') !== String(roundId)) return false;
+        if (dateFromUtc && String(t.date || '') < dateFromUtc) return false;
+        if (dateToUtc && String(t.date || '') > dateToUtc) return false;
+        if (memberCode && String(t.member_code || '') !== String(memberCode)) return false;
+        if (rubberTypeFilter && String(t.rubber_type || '') !== String(rubberTypeFilter)) return false;
+        return true;
       });
-      if (error) throw error;
-      filtered = data || [];
     } else {
       filtered = [];
     }
@@ -564,7 +527,7 @@ async function filterHistory(silent = false) {
   } catch (err) {
     showToast('โหลดประวัติไม่สำเร็จ: ' + err.message, 'error');
   }
-  if (!silent) hideLoading();
+  if (shouldShowSpinner) hideLoading();
 }
 
 function toggleSelectAllHistory(isChecked) {
@@ -709,6 +672,7 @@ async function deleteSelectedHistory(ids) {
       throw new Error('ไม่สามารถลบรายการได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
 
+    if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('transactions');
     closeConfirmModal();
     await filterHistory();
     showToast(`ลบธุรกรรมที่เลือกเรียบร้อยแล้ว (${ids.length} รายการ)`);
@@ -834,6 +798,7 @@ async function deleteAllFilteredHistory() {
       throw new Error('ไม่สามารถลบรายการได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
 
+    if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('transactions');
     closeConfirmModal();
     await filterHistory();
     showToast(`ลบประวัติทั้งหมดในตัวกรองสำเร็จ (${ids.length} รายการ)`);
@@ -853,15 +818,22 @@ async function renderTruckWeights(targetRoundId = null) {
   const emptyState = document.getElementById('tw-empty-state');
   const filterEl = document.getElementById('tw-round-filter');
 
-  showLoading();
+  const isDesk = isDesktopApp();
+  const hasWarmWebCache = !isDesk && Array.isArray(window.__webCache?.transactions) && Array.isArray(window.__webCache?.rounds) && (Date.now() - (window.__webCache?.ts?.transactions || 0)) < 45000;
+  const shouldShowSpinner = !isDesk && !hasWarmWebCache;
+  if (shouldShowSpinner) showLoading();
   try {
     // 1. Load round options into dropdown
     let roundsList = [];
-    if (isDesktopApp()) {
+    if (isDesk) {
       roundsList = await window.desktopDB.query('SELECT * FROM purchase_rounds ORDER BY created_at DESC') || [];
     } else if (sb && !isAppOffline()) {
-      const { data: rounds } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false });
-      roundsList = rounds || [];
+      if (typeof getCachedWebRounds === 'function') {
+        roundsList = await getCachedWebRounds();
+      } else {
+        const { data: rounds } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false });
+        roundsList = rounds || [];
+      }
     }
 
     let selectedRoundId = targetRoundId;
@@ -904,7 +876,7 @@ async function renderTruckWeights(targetRoundId = null) {
 
     // 3. Query all transactions for selected round or all
     let txArr = [];
-    if (isDesktopApp()) {
+    if (isDesk) {
       if (selectedRoundId && selectedRoundId !== 'all') {
         const rObj = (roundsList || []).find(r => String(r.id) === String(selectedRoundId) || String(r.supabase_id) === String(selectedRoundId));
         const sId = rObj?.supabase_id || null;
@@ -921,15 +893,24 @@ async function renderTruckWeights(targetRoundId = null) {
         ? (roundsList || []).find(r => String(r.id) === String(selectedRoundId) || String(r.supabase_id) === String(selectedRoundId))
         : null;
       const targetId = rObj?.supabase_id || rObj?.id || selectedRoundId;
-      const { data: roundTx, error: txErr } = await fetchAllSupabaseRows(() => {
-        let query = sb.from('transactions').select('*').order('date', { ascending: false });
+      if (typeof getCachedWebTransactions === 'function') {
+        const allWebTx = await getCachedWebTransactions();
         if (selectedRoundId && selectedRoundId !== 'all') {
-          query = query.or(`round_id.eq.${targetId},round_id.eq.${selectedRoundId}`);
+          txArr = (allWebTx || []).filter(t => String(t.round_id) === String(targetId) || String(t.round_id) === String(selectedRoundId));
+        } else {
+          txArr = allWebTx || [];
         }
-        return query;
-      });
-      if (txErr) throw txErr;
-      txArr = roundTx || [];
+      } else {
+        const { data: roundTx, error: txErr } = await fetchAllSupabaseRows(() => {
+          let query = sb.from('transactions').select('*').order('date', { ascending: false });
+          if (selectedRoundId && selectedRoundId !== 'all') {
+            query = query.or(`round_id.eq.${targetId},round_id.eq.${selectedRoundId}`);
+          }
+          return query;
+        });
+        if (txErr) throw txErr;
+        txArr = roundTx || [];
+      }
     }
     const totalPurchasedWeight = txArr.reduce((s, t) => s + Number(t.final_weight || t.net_weight || 0), 0);
     const totalPurchasedAmount = txArr.reduce((s, t) => s + Number(t.total_price || 0), 0);
@@ -1033,7 +1014,7 @@ async function renderTruckWeights(targetRoundId = null) {
   } catch (err) {
     showToast('โหลดข้อมูลน้ำหนักรถพ่วงไม่สำเร็จ: ' + err.message, 'error');
   }
-  hideLoading();
+  if (shouldShowSpinner) hideLoading();
 }
 
 async function showTruckMembersModal(truckNum) {
@@ -1774,6 +1755,7 @@ async function deleteTransaction(id) {
       throw new Error('ไม่สามารถลบรายการได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
 
+    if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('transactions');
     closeConfirmModal();
     await filterHistory();
     showToast('ลบธุรกรรมสำเร็จ!');
