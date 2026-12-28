@@ -471,6 +471,14 @@
 
   async function handleMemberLogin() {
     if (_isMemberLoggingIn) return;
+    if (typeof window.isFeatureEnabled === 'function' && !window.isFeatureEnabled('member_portal')) {
+      const errEl = document.getElementById('login-error');
+      if (errEl) {
+        errEl.textContent = 'ระบบพอร์ทัลสมาชิกยังไม่เปิดใช้งานสำหรับกลุ่มนี้';
+        errEl.classList.add('show');
+      }
+      return;
+    }
     const rawCode = document.getElementById('member-login-code').value.trim();
     const rawPassword = document.getElementById('member-login-password').value.trim();
     const errorEl = document.getElementById('login-error');
