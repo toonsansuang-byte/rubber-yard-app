@@ -10,12 +10,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="ลานยางชุมชน">
   <title>ลานยางพาราชุมชน | ระบบจัดการรับซื้อยาง</title>
-  <link rel="manifest" href="manifest.json?v=1.3.32">
+  <link rel="manifest" href="manifest.json?v=1.3.33">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="shortcut icon" href="assets/favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=1.3.32">
+  <link rel="stylesheet" href="style.css?v=1.3.33">
   <script>
     (function() {
       try {
@@ -968,416 +968,439 @@
       </div>
 
             
-      <!-- ===== SETTINGS ===== -->
+      <!-- ===== SETTINGS (OPTION 2: LEFT SUB-MENU + UNIFIED SHEET) ===== -->
       <div class="section" id="section-settings">
-        <div class="section-header">
-          <h2><svg class="lucide" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg> ตั้งค่าระบบ (Settings)</h2>
-          <p>จัดการการตั้งค่ารับซื้อ จอแสดงผล ระบบซิงค์ข้อมูล และข้อมูลระบบ</p>
-        </div>
-
-        <!-- Settings Tab Navigation -->
-        <div class="settings-tabs" style="display:flex; gap:8px; margin-bottom:24px; border-bottom:1px solid var(--border); padding-bottom:12px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-secondary settings-tab-btn active" id="tab-btn-purchase" onclick="switchSettingsTab('purchase')" style="display:flex; align-items:center; gap:8px; padding:10px 18px; font-weight:600; border-radius:var(--radius-md);">
-            <svg class="lucide" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg> ตั้งค่ารับซื้อ
-          </button>
-          <button type="button" class="btn btn-secondary settings-tab-btn" id="tab-btn-display" onclick="switchSettingsTab('display')" style="display:flex; align-items:center; gap:8px; padding:10px 18px; font-weight:600; border-radius:var(--radius-md);">
-            <svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg> จอแสดงผล
-          </button>
-          <button type="button" class="btn btn-secondary settings-tab-btn" id="tab-btn-sync" onclick="switchSettingsTab('sync')" style="display:flex; align-items:center; gap:8px; padding:10px 18px; font-weight:600; border-radius:var(--radius-md);">
-            <svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> ซิงค์ข้อมูล
-          </button>
-          <button type="button" class="btn btn-secondary settings-tab-btn" id="tab-btn-system" onclick="switchSettingsTab('system')" style="display:flex; align-items:center; gap:8px; padding:10px 18px; font-weight:600; border-radius:var(--radius-md);">
-            <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> ข้อมูลระบบ
-          </button>
-        </div>
-
-        <!-- TAB 1: Purchase Settings -->
-        <div id="settings-tab-purchase" class="settings-tab-content">
-          <div class="settings-grid">
-            <!-- Season Management -->
-            <div class="glass-card mb-4" id="season-settings-card">
-              <div class="settings-section-title" style="display: flex; align-items: center; justify-content: space-between;">
-                <span><svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> จัดการฤดูกาล (Season Management)</span>
-                <span style="font-size: 0.8rem; font-weight: normal; color: var(--text-secondary);">แยกข้อมูลการรับซื้อรายปี</span>
-              </div>
-              
-              <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;">
-                <div>
-                  <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 4px;">สถานะฤดูกาลการรับซื้อ</div>
-                  <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
-                    ฤดูกาลปัจจุบัน: 
-                    <span id="active-season-badge" class="badge badge-green" style="font-size: 0.95rem; padding: 4px 12px;">ฤดูกาล 2569</span>
-                  </div>
-                  <p style="font-size: 0.8rem; color: var(--text-muted); margin: 6px 0 0 0;">
-                    <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> เมื่อเปิดฤดูกาลใหม่ ระบบจะปิดฤดูกาลเดิม และรอบรับซื้อใหม่ทั้งหมดจะถูกผูกกับฤดูกาลใหม่โดยอัตโนมัติ
-                  </p>
-                </div>
-                
-                <div>
-                  <button type="button" class="btn btn-secondary" onclick="openSeasonSummaryModal()" style="display: flex; align-items: center; gap: 8px; font-weight: 600; padding: 10px 16px;">
-                    <span><svg class="lucide" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg></span> สรุปข้อมูลฤดูกาล
-                  </button>
-                  <button type="button" class="btn btn-primary" onclick="openCreateSeasonModal()" style="display: flex; align-items: center; gap: 8px; font-weight: 600; padding: 10px 18px;">
-                    <span><svg class="lucide" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span> เปิดฤดูกาลใหม่
-                  </button>
-                </div>
-              </div>
-            </div>
-
-
-            <!-- Yard Info & Auction Buyer -->
-            <div class="glass-card">
-              <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> ข้อมูลลานยาง & ผู้ประมูล</div>
-              <div class="form-group mb-3">
-                <label class="form-label" for="setting-plantation-name">ชื่อกลุ่ม / ลานยาง</label>
-                <input type="text" id="setting-plantation-name" class="form-input" placeholder="กลุ่มเกษตรกรชาวสวนยาง กยท.ท่าสะแก">
-              </div>
-              <div class="form-group mb-3">
-                <label class="form-label" for="setting-plantation-address">ที่อยู่ / เลขที่ หมู่ ตำบล อำเภอ จังหวัด</label>
-                <input type="text" id="setting-plantation-address" class="form-input" placeholder="เลขที่ 127 หมู่7 ต.ท่าสะแก อ.ชาติตระการ จ.พิษณุโลก">
-              </div>
-              <div class="form-group mb-0">
-                <label class="form-label" for="setting-auction-buyer">ชื่อผู้ประมูล / พ่อค้าปัจจุบัน (แสดงในใบเสร็จ)</label>
-                <input type="text" id="setting-auction-buyer" class="form-input" placeholder="เช่น เฮียต้อม ยางพารา">
-              </div>
-            </div>
-
-            <!-- Prices & Deduction -->
-            <div class="glass-card">
-              <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> ราคาตั้งต้น, ค่าธรรมเนียม & หัก %</div>
-              <!-- แถวที่ 1: ราคาประมูลเริ่มต้น 2 ประเภทยาง (คู่กัน 50% / 50%) -->
-              <div class="settings-row" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
-                <div class="form-group" style="margin-bottom: 12px;">
-                  <label class="form-label" for="setting-price-cup" style="min-height: 2.6rem; display: flex; align-items: flex-end; margin-bottom: 6px; font-weight: 600;">
-                    <svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg> ราคาประมูลเริ่มต้น - ยางก้อนถ้วย (บาท/กก.)
-                  </label>
-                  <input type="number" id="setting-price-cup" class="form-input" step="0.01" min="0" placeholder="0.00">
-                </div>
-                <div class="form-group" style="margin-bottom: 12px;">
-                  <label class="form-label" for="setting-price-overnight" style="min-height: 2.6rem; display: flex; align-items: flex-end; margin-bottom: 6px; font-weight: 600;">
-                    <svg class="lucide" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg> ราคาประมูลเริ่มต้น - ยางพักคืน (บาท/กก.)
-                  </label>
-                  <input type="number" id="setting-price-overnight" class="form-input" step="0.01" min="0" placeholder="0.00">
-                </div>
-              </div>
-              <!-- แถวที่ 2: ค่าธรรมเนียมและการหักน้ำหนัก (3 ช่องสมดุล 33% / 33% / 33%) -->
-              <div class="settings-row mt-3" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
-                <div class="form-group" style="margin-bottom: 0;">
-                  <label class="form-label" for="setting-yard-fee" style="min-height: 2.6rem; display: flex; align-items: flex-end; margin-bottom: 6px; font-weight: 600;">
-                     ค่าบริหารจัดการลาน (บาท/กก.)
-                  </label>
-                  <input type="number" id="setting-yard-fee" class="form-input" step="0.01" min="0" placeholder="0.50">
-                </div>
-                <div class="form-group" style="margin-bottom: 0;">
-                  <label class="form-label" for="setting-cart-weight" style="min-height: 2.6rem; display: flex; align-items: flex-end; margin-bottom: 6px; font-weight: 600;">
-                    <svg class="lucide" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg> น้ำหนักรถเข็นเริ่มต้น (กก.)
-                  </label>
-                  <input type="number" id="setting-cart-weight" class="form-input" step="0.01" min="0" placeholder="0.00">
-                </div>
-                <div class="form-group" style="margin-bottom: 0;">
-                  <label class="form-label" for="setting-deduction-percent" style="min-height: 2.6rem; display: flex; align-items: flex-end; margin-bottom: 6px; font-weight: 600;">
-                     หักสิ่งเจือปนเริ่มต้น (%)
-                  </label>
-                  <input type="number" id="setting-deduction-percent" class="form-input" step="0.1" min="0" max="100" placeholder="0.0">
-                </div>
-              </div>
-            </div>
-
-            <!-- Dual Station Mode -->
-            <div class="glass-card">
-              <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg> โหมดการทำงานรับซื้อ</div>
-            </div>
-
-            <button class="btn btn-primary" onclick="saveSettings()" style="justify-self:start; padding:14px 40px; font-weight:600;">
-              <svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกการตั้งค่ารับซื้อ
-            </button>
+        <div class="settings-v2-wrap">
+          <div class="section-header" style="margin-bottom: 16px;">
+            <h2><svg class="lucide" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg> ตั้งค่าระบบลานยาง</h2>
+            <p>เลือกหมวดการตั้งค่าจากเมนูด้านซ้าย แล้วแก้ไขและบันทึกได้ในหน้าเดียว</p>
           </div>
-        </div>
 
-        <!-- TAB 2: Display Settings -->
-        <div id="settings-tab-display" class="settings-tab-content" style="display:none;">
-          <div class="settings-grid">
-            <!-- Logo Settings -->
-            <div class="glass-card">
-              <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg> โลโก้ลานยาง</div>
-              <div class="form-group mb-0">
-                <label class="form-label">รูปภาพโลโก้ (แสดงที่หน้าจอหลัก, เมนูแถบข้าง และหน้าเข้าสู่ระบบ)</label>
-                <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; background:rgba(255,255,255,0.02); padding:16px; border-radius:var(--radius-md); border:1px solid var(--border); margin-top:6px;">
-                  <div id="setting-logo-preview" style="width:64px; height:64px; border-radius:var(--radius-md); background:var(--primary-glow); display:flex; align-items:center; justify-content:center; font-size:2rem; overflow:hidden; border:1px solid var(--border); flex-shrink:0;">
-                    <svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
-                  </div>
-                  <div style="flex:1; min-width:220px;">
-                    <input type="file" id="setting-logo-file" accept="image/*" style="display:none;" onchange="handleLogoFileSelect(event)">
-                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-                      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('setting-logo-file').click()"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg> เลือกรูปภาพจากเครื่อง...</button>
-                      <button type="button" class="btn btn-danger btn-sm" onclick="removeCustomLogo()"><svg class="lucide" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> คืนค่าโลโก้เริ่มต้น (<svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>)</button>
+          <div class="settings-v2-shell">
+            <!-- Left Settings Sub-Menu Navigation -->
+            <nav class="settings-tabs settings-v2-submenu">
+              <button type="button" class="btn btn-secondary settings-tab-btn settings-sub-btn active" id="tab-btn-purchase" onclick="switchSettingsTab('purchase')">
+                <span class="settings-sub-icon"><svg class="lucide" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg></span>
+                <span class="settings-sub-text">
+                  <span class="settings-sub-title">ตั้งค่ารับซื้อ</span>
+                  <span class="settings-sub-desc">ฤดูกาล, ชื่อลาน, ผู้ประมูล, ราคา</span>
+                </span>
+              </button>
+              <button type="button" class="btn btn-secondary settings-tab-btn settings-sub-btn" id="tab-btn-display" onclick="switchSettingsTab('display')">
+                <span class="settings-sub-icon"><svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg></span>
+                <span class="settings-sub-text">
+                  <span class="settings-sub-title">จอแสดงผล &amp; ใบเสร็จ</span>
+                  <span class="settings-sub-desc">โลโก้กลุ่ม, โหมดสว่าง/มืด</span>
+                </span>
+              </button>
+              <button type="button" class="btn btn-secondary settings-tab-btn settings-sub-btn" id="tab-btn-sync" onclick="switchSettingsTab('sync')">
+                <span class="settings-sub-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></span>
+                <span class="settings-sub-text">
+                  <span class="settings-sub-title">ซิงค์ข้อมูล</span>
+                  <span class="settings-sub-desc">คิวรอส่ง Cloud, Force Sync</span>
+                </span>
+              </button>
+              <button type="button" class="btn btn-secondary settings-tab-btn settings-sub-btn" id="tab-btn-system" onclick="switchSettingsTab('system')">
+                <span class="settings-sub-icon"><svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
+                <span class="settings-sub-text">
+                  <span class="settings-sub-title">ข้อมูลระบบ &amp; สิทธิ์</span>
+                  <span class="settings-sub-desc">เวอร์ชัน, อัปเดต, สิทธิ์รายปี</span>
+                </span>
+              </button>
+            </nav>
+
+            <!-- Right Unified Settings Sheet -->
+            <div class="settings-v2-sheet">
+
+              <!-- TAB 1: Purchase Settings -->
+              <div id="settings-tab-purchase" class="settings-tab-content">
+                <!-- Section 1: Season Management -->
+                <div class="settings-v2-sec" id="season-settings-card">
+                  <div class="settings-v2-split">
+                    <div class="settings-v2-label">
+                      <h3>ฤดูกาลรับซื้อประจำปี</h3>
+                      <p>แยกข้อมูลการรับซื้อรายปี เมื่อเปิดฤดูกาลใหม่ ระบบจะปิดฤดูกาลเดิมและผูกรอบรับซื้อใหม่เข้าฤดูกาลใหม่อัตโนมัติ</p>
                     </div>
-                    <span style="font-size:0.8rem; color:var(--text-secondary);">รองรับรูปภาพ JPG, PNG, WebP (แนะนำรูปสี่เหลี่ยมจัตุรัสเพื่อความสวยงาม)</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Display Mode (Light / Dark Only) -->
-            <div class="glass-card">
-              <div class="settings-section-title">
-                <svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
-                โหมดหน้าจอแสดงผล (Display Mode)
-              </div>
-              <div class="form-group" style="margin-bottom:20px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                  <label class="form-label" style="font-weight:600; margin:0;">เลือกโหมดหน้าจอที่เหมาะกับสภาพแสงหน้างาน:</label>
-                  <span id="current-theme-badge" class="badge badge-green">โหมดสว่าง</span>
-                </div>
-                
-                <div class="theme-picker-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:14px; margin-top:10px;">
-                  
-                  <!-- Option 1: Light Mode (Clean Light Ledger) -->
-                  <div class="theme-card-option" id="theme-card-light" onclick="applyThemeMode('light')" style="display:flex; flex-direction:column; gap:10px; padding:16px; border-radius:var(--radius-md); border:1.5px solid var(--border); cursor:pointer; background:var(--bg-input); transition:var(--transition-fast);">
-                    <div style="display:flex; align-items:center; justify-content:space-between;">
-                      <div style="display:flex; align-items:center; gap:8px;">
-                        <input type="radio" name="setting-theme-mode" value="light" checked onchange="applyThemeMode('light')" style="accent-color:#059669; cursor:pointer;">
-                        <svg class="lucide" viewBox="0 0 24 24" style="color:#B45309;"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-                        <strong style="font-size:0.95rem; color:var(--text-primary);">โหมดสว่าง (Light Mode)</strong>
+                    <div class="settings-v2-box">
+                      <div>
+                        <div style="font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px;">ฤดูกาลที่เปิดอยู่ตอนนี้</div>
+                        <span id="active-season-badge" class="badge badge-green" style="font-size: 0.92rem; padding: 4px 12px;">ฤดูกาล 2569</span>
                       </div>
-                      <span style="font-size:0.74rem; color:#047857; font-weight:600;">ค่าเริ่มต้น</span>
-                    </div>
-                    <div style="display:flex; height:20px; border-radius:4px; overflow:hidden; border:1px solid #CBD5E1;">
-                      <div style="flex:2; background:#F3F4F6;" title="พื้นหลังเทาอ่อน"></div>
-                      <div style="flex:2; background:#FFFFFF;" title="การ์ดสีขาว"></div>
-                      <div style="flex:1; background:#059669;" title="เขียวมรกต"></div>
-                      <div style="flex:1; background:#0F172A;" title="ตัวอักษรเข้ม"></div>
-                    </div>
-                    <span style="font-size:0.78rem; color:var(--text-secondary); line-height:1.35;">พื้นหลังเทาอ่อน การ์ดขาวขอบคม อ่านชัดสู้แสงหน้าลานยาง</span>
-                  </div>
-
-                  <!-- Option 2: Dark Mode (Matte Dark) -->
-                  <div class="theme-card-option" id="theme-card-industrial-dark" onclick="applyThemeMode('industrial-dark')" style="display:flex; flex-direction:column; gap:10px; padding:16px; border-radius:var(--radius-md); border:1.5px solid var(--border); cursor:pointer; background:var(--bg-input); transition:var(--transition-fast);">
-                    <div style="display:flex; align-items:center; justify-content:space-between;">
-                      <div style="display:flex; align-items:center; gap:8px;">
-                        <input type="radio" name="setting-theme-mode" value="industrial-dark" onchange="applyThemeMode('industrial-dark')" style="accent-color:#10B981; cursor:pointer;">
-                        <svg class="lucide" viewBox="0 0 24 24" style="color:#64748B;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-                        <strong style="font-size:0.95rem; color:var(--text-primary);">โหมดมืด (Dark Mode)</strong>
+                      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="openSeasonSummaryModal()" style="display:inline-flex; align-items:center; gap:6px; font-weight:600;">
+                          <svg class="lucide lucide-sm" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg> สรุปข้อมูลฤดูกาล
+                        </button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="openCreateSeasonModal()" style="display:inline-flex; align-items:center; gap:6px; font-weight:600;">
+                          <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg> เปิดฤดูกาลใหม่
+                        </button>
                       </div>
-                      <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">Matte Dark</span>
-                    </div>
-                    <div style="display:flex; height:20px; border-radius:4px; overflow:hidden; border:1px solid #2E323B;">
-                      <div style="flex:2; background:#121316;" title="พื้นหลังเทาดำด้าน"></div>
-                      <div style="flex:2; background:#1E2024;" title="การ์ดเทาเข้ม"></div>
-                      <div style="flex:1; background:#10B981;" title="เขียวมรกต"></div>
-                      <div style="flex:1; background:#F1F5F9;" title="ตัวอักษรขาวนวล"></div>
-                    </div>
-                    <span style="font-size:0.78rem; color:var(--text-secondary); line-height:1.35;">โหมดมืดแบบด้าน ไร้แสงสะท้อน สบายตาเวลาทำบัญชีตอนกลางคืน</span>
-                  </div>
-
-                </div>
-              </div>
-
-              <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-tertiary); padding:14px 18px; border-radius:var(--radius-md); border:1px solid var(--border); margin-bottom:0;">
-                <div>
-                  <label class="form-label" style="margin:0; font-weight:600; font-size:0.92rem; display:flex; align-items:center; gap:8px;">
-                    <svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
-                    แสดงชื่อผู้จ่ายเงินอัตโนมัติในใบเสร็จ
-                  </label>
-                  <p style="font-size:0.8rem; color:var(--text-secondary); margin-top:3px;">เมื่อปิด: ช่องผู้จ่ายเงินจะเป็นช่องเซ็นเปล่า (สำหรับกรณีโอนตรงผ่านธนาคาร)</p>
-                </div>
-                <label class="switch">
-                  <input type="checkbox" id="setting-show-payer-name" checked>
-                  <span class="slider round"></span>
-                </label>
-              </div>
-            </div>
-
-            <button class="btn btn-primary" onclick="saveSettings()" style="justify-self:start; padding:12px 32px; font-weight:600;">
-              <svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
-              บันทึกการตั้งค่าจอแสดงผล
-            </button>
-          </div>
-        </div>
-
-        <!-- TAB 3: Sync & Network -->
-        <div id="settings-tab-sync" class="settings-tab-content" style="display:none;">
-          <div class="settings-grid">
-            <div class="glass-card">
-              <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> สถานะการซิงค์ข้อมูล (Sync & Network)</div>
-              <p style="font-size:0.88rem; color:var(--text-secondary); margin-bottom:18px;">
-                ตรวจสอบคิวข้อมูลที่รอการส่งขึ้น Cloud และบังคับซิงค์ข้อมูลระหว่างเครื่องท้องถิ่น (SQLite) กับเซิร์ฟเวอร์ (Supabase)
-              </p>
-
-              <!-- Three Status Info Boxes -->
-              <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:16px; margin-bottom:24px;">
-                <!-- Box 1: Transactions Queue -->
-                <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:var(--radius-md); padding:18px 20px; display:flex; align-items:center; gap:16px;">
-                  <div style="width:48px; height:48px; border-radius:12px; background:rgba(16,185,129,0.12); color:#10b981; display:flex; align-items:center; justify-content:center; font-size:1.6rem; flex-shrink:0;">
-                    <svg class="lucide" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
-                  </div>
-                  <div>
-                    <div style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:2px;">รายการรับซื้อยางรอซิงค์</div>
-                    <div id="sync-queue-transactions-count" style="font-size:1.35rem; font-weight:700; color:var(--text-primary);">
-                      รับซื้อยางรอซิงค์: 0 รายการ
                     </div>
                   </div>
                 </div>
 
-                <!-- Box 2: Store Sales Queue -->
-                <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:var(--radius-md); padding:18px 20px; display:flex; align-items:center; gap:16px;">
-                  <div style="width:48px; height:48px; border-radius:12px; background:rgba(245,158,11,0.12); color:#f59e0b; display:flex; align-items:center; justify-content:center; font-size:1.6rem; flex-shrink:0;">
-                    <svg class="lucide" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
-                  </div>
-                  <div>
-                    <div style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:2px;">บิลขายร้านค้ารอซิงค์</div>
-                    <div id="sync-queue-store-count" style="font-size:1.35rem; font-weight:700; color:var(--text-primary);">
-                      บิลขายรอซิงค์: 0 บิล
+                <!-- Section 2: Yard Info & Auction Buyer -->
+                <div class="settings-v2-sec">
+                  <div class="settings-v2-split">
+                    <div class="settings-v2-label">
+                      <h3>ข้อมูลลานยาง &amp; ผู้ประมูล</h3>
+                      <p>ชื่อกลุ่มและที่อยู่จะแสดงบนหัวใบเสร็จ ส่วนชื่อผู้ประมูลจะถูกล็อกแยกประจำแต่ละบิลใหม่ (ไม่ทับบิลเก่า)</p>
+                    </div>
+                    <div class="settings-v2-fields">
+                      <div class="form-group">
+                        <label class="form-label" for="setting-plantation-name">ชื่อกลุ่ม / ลานยาง</label>
+                        <input type="text" id="setting-plantation-name" class="form-input" placeholder="กลุ่มเกษตรกรชาวสวนยาง กยท.ท่าสะแก">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="setting-plantation-address">ที่อยู่ / เลขที่ หมู่ ตำบล อำเภอ จังหวัด</label>
+                        <input type="text" id="setting-plantation-address" class="form-input" placeholder="เลขที่ 127 หมู่7 ต.ท่าสะแก อ.ชาติตระการ จ.พิษณุโลก">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="setting-auction-buyer">ชื่อผู้ประมูล / พ่อค้าปัจจุบัน (แสดงในใบเสร็จ)</label>
+                        <input type="text" id="setting-auction-buyer" class="form-input" placeholder="เช่น เฮียต้อม ยางพารา">
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <!-- Box 3: Members Queue -->
-                <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:var(--radius-md); padding:18px 20px; display:flex; align-items:center; gap:16px;">
-                  <div style="width:48px; height:48px; border-radius:12px; background:rgba(59,130,246,0.12); color:#3b82f6; display:flex; align-items:center; justify-content:center; font-size:1.6rem; flex-shrink:0;">
-                    <svg class="lucide" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                  </div>
-                  <div>
-                    <div style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:2px;">ข้อมูลสมาชิกรอซิงค์</div>
-                    <div id="sync-queue-members-count" style="font-size:1.35rem; font-weight:700; color:var(--text-primary);">
-                      ข้อมูลสมาชิกรอซิงค์: 0 รายการ
+                <!-- Section 3: Prices & Fees -->
+                <div class="settings-v2-sec">
+                  <div class="settings-v2-split">
+                    <div class="settings-v2-label">
+                      <h3>ราคาตั้งต้น &amp; ค่าธรรมเนียม</h3>
+                      <p>กำหนดค่าเริ่มต้นเพื่อดึงไปกรอกอัตโนมัติในหน้ารับซื้อยางทุกครั้ง</p>
+                    </div>
+                    <div class="settings-v2-fields">
+                      <div class="settings-v2-row-2">
+                        <div class="form-group">
+                          <label class="form-label" for="setting-price-cup">ราคายางก้อนถ้วย (บาท/กก.)</label>
+                          <input type="number" id="setting-price-cup" class="form-input tnum" step="0.01" min="0" placeholder="0.00" style="text-align:right; font-weight:600;">
+                        </div>
+                        <div class="form-group">
+                          <label class="form-label" for="setting-price-overnight">ราคายางพักคืน (บาท/กก.)</label>
+                          <input type="number" id="setting-price-overnight" class="form-input tnum" step="0.01" min="0" placeholder="0.00" style="text-align:right; font-weight:600;">
+                        </div>
+                      </div>
+                      <div class="settings-v2-row-3">
+                        <div class="form-group">
+                          <label class="form-label" for="setting-yard-fee">ค่าบริหารลาน (บาท/กก.)</label>
+                          <input type="number" id="setting-yard-fee" class="form-input tnum" step="0.01" min="0" placeholder="0.50" style="text-align:right; font-weight:600;">
+                        </div>
+                        <div class="form-group">
+                          <label class="form-label" for="setting-cart-weight">น้ำหนักรถเข็น (กก.)</label>
+                          <input type="number" id="setting-cart-weight" class="form-input tnum" step="0.01" min="0" placeholder="0.00" style="text-align:right; font-weight:600;">
+                        </div>
+                        <div class="form-group">
+                          <label class="form-label" for="setting-deduction-percent">หักสิ่งเจือปน (%)</label>
+                          <input type="number" id="setting-deduction-percent" class="form-input tnum" step="0.1" min="0" max="100" placeholder="0.0" style="text-align:right; font-weight:600;">
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              <!-- Force Sync Button -->
-              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
-                <button type="button" class="btn btn-primary" id="btn-force-sync" onclick="forceSyncData()" style="padding:14px 28px; font-weight:600; display:inline-flex; align-items:center; gap:10px; font-size:0.95rem;">
-                  <svg class="lucide" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg> บังคับซิงค์ข้อมูลเดี๋ยวนี้ (Force Sync)
-                </button>
-                <button type="button" class="btn btn-secondary" onclick="updateSyncQueueCounts(true)" style="padding:14px 20px;">
-                  <svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> รีเฟรชสถานะคิว
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- TAB 4: System Info -->
-        <div id="settings-tab-system" class="settings-tab-content" style="display:none;">
-          <div class="settings-grid">
-            <div class="glass-card">
-              <div class="settings-section-title"><svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> ข้อมูลระบบ (System Info)</div>
-              
-              <div style="display:flex; flex-direction:column; gap:14px; background:rgba(255,255,255,0.02); padding:20px; border-radius:var(--radius-md); border:1px solid var(--border);">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
-                  <span style="color:var(--text-secondary); font-size:0.9rem;">ระบบ / สถาปัตยกรรม:</span>
-                  <span style="font-size:1.05rem; font-weight:700; color:var(--text-accent);">
-                    เวอร์ชัน: v1.3.32 (Dual-Mode ERP)
-                  </span>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
-                  <span style="color:var(--text-secondary); font-size:0.9rem;">แพ็กเกจโปรแกรม:</span>
-                  <span style="font-weight:600; color:var(--text-primary);" id="app-current-version-text">
-                    เวอร์ชันปัจจุบัน: v1.3.32
-                  </span>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                  <div>
-                    <div style="font-weight:600; color:var(--text-primary);">การอัปเดตระบบอัตโนมัติ</div>
-                    <div style="font-size:0.82rem; color:var(--text-secondary); margin-top:3px;" id="app-update-status-detail">
-                      ระบบตรวจเช็คอัปเดตอัตโนมัติจาก GitHub Releases (เมื่อต่ออินเทอร์เน็ต)
-                    </div>
-                  </div>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-manual-check-update" onclick="manualCheckForUpdate()" style="padding:8px 16px;">
-                    <svg class="lucide" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> ตรวจสอบการอัปเดต
+                <div class="settings-v2-foot">
+                  <span class="settings-v2-foot-hint">บันทึกแล้วจะมีผลกับบิลใหม่และซิงค์ขึ้น Cloud ทันที</span>
+                  <button type="button" class="btn btn-primary" onclick="saveSettings()" style="padding:10px 24px; font-weight:600;">
+                    <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกการตั้งค่ารับซื้อ
                   </button>
                 </div>
               </div>
-            </div>
 
-            <!-- License & Annual Maintenance Status Card (Visible to Admin / Committee) -->
-            <div class="glass-card" id="license-status-card">
-              <div class="settings-section-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <span style="display:inline-flex; align-items:center; gap:8px;"><svg class="lucide" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg> สถานะสิทธิ์ใช้งาน &amp; รอบดูแลระบบประจำปี</span>
-                <span id="lic-status-badge" class="badge badge-green">สิทธิ์ใช้งานปกติ (Active)</span>
-              </div>
-              <div style="display:flex; flex-direction:column; gap:12px; padding:16px; border-radius:var(--radius-md); border:1px solid var(--border); background:var(--bg-secondary);">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid var(--border); padding-bottom:10px;">
-                  <span style="color:var(--text-secondary); font-size:0.88rem;">แพ็กเกจสิทธิ์การใช้งาน:</span>
-                  <strong id="lic-plan-text" style="color:var(--text-primary);">สิทธิ์ใช้งานจริง (ฟรีค่าดูแลปีแรก)</strong>
+              <!-- TAB 2: Display Settings -->
+              <div id="settings-tab-display" class="settings-tab-content" style="display:none;">
+                <!-- Logo Settings -->
+                <div class="settings-v2-sec">
+                  <div class="settings-v2-split">
+                    <div class="settings-v2-label">
+                      <h3>โลโก้ลานยาง</h3>
+                      <p>แสดงที่หน้าจอหลัก เมนูแถบข้าง หน้าเข้าสู่ระบบ และหัวใบเสร็จรับซื้อยาง</p>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+                      <div id="setting-logo-preview" style="width:62px; height:62px; border-radius:8px; background:var(--primary-glow); display:flex; align-items:center; justify-content:center; font-size:1.8rem; overflow:hidden; border:1px solid var(--border); flex-shrink:0;">
+                        <svg class="lucide" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                      </div>
+                      <div style="flex:1; min-width:200px;">
+                        <input type="file" id="setting-logo-file" accept="image/*" style="display:none;" onchange="handleLogoFileSelect(event)">
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('setting-logo-file').click()"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg> เลือกรูปภาพจากเครื่อง...</button>
+                          <button type="button" class="btn btn-danger btn-sm" onclick="removeCustomLogo()"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> คืนค่าเริ่มต้น</button>
+                        </div>
+                        <span style="font-size:0.76rem; color:var(--text-muted);">รองรับ JPG, PNG, WebP (แนะนำรูปสี่เหลี่ยมจัตุรัส)</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid var(--border); padding-bottom:10px;">
-                  <span style="color:var(--text-secondary); font-size:0.88rem;">วันครบกำหนดดูแลระบบรอบถัดไป:</span>
-                  <strong id="lic-expiry-text" style="color:var(--text-accent); font-variant-numeric:tabular-nums;">31 ม.ค. 2571</strong>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid var(--border); padding-bottom:10px;">
-                  <span style="color:var(--text-secondary); font-size:0.88rem;">อัตราค่าดูแลและสำรองข้อมูลรายปี:</span>
-                  <strong id="lic-fee-text" style="color:var(--text-primary); font-variant-numeric:tabular-nums;">2,000 บาท / ปี</strong>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid var(--border); padding-bottom:10px;">
-                  <span style="color:var(--text-secondary); font-size:0.88rem;">ผู้ดูแลระบบ / ติดต่อต่ออายุ:</span>
-                  <strong id="lic-support-text" style="color:var(--text-primary);">ผู้ดูแลระบบ</strong>
-                </div>
-                <div style="font-size:0.82rem; color:var(--text-secondary);" id="lic-note-text">
-                  ค่าดูแลระบบและสำรองข้อมูลรายปี รอบถัดไป มกราคม 2571
-                </div>
-              </div>
-            </div>
 
-            <!-- Super Admin Remote Control Panel (Hidden from normal admins/staff; visible ONLY to admin / SANSUANG) -->
-            <div class="glass-card" id="super-admin-license-card" style="display:none; border-left:3px solid var(--accent);">
-              <div class="settings-section-title">
-                <svg class="lucide" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                แผงควบคุมสิทธิ์ &amp; แจ้งเตือนรายปี (เฉพาะ Super Admin)
+                <!-- Display Mode -->
+                <div class="settings-v2-sec">
+                  <div class="settings-v2-split">
+                    <div class="settings-v2-label">
+                      <h3>โหมดหน้าจอแสดงผล</h3>
+                      <p>เลือกโทนสีที่สบายตาตามสภาพแสงหน้าลาน (กลางวัน / กลางคืน)</p>
+                      <div style="margin-top:8px;">
+                        <span id="current-theme-badge" class="badge badge-green">โหมดสว่าง</span>
+                      </div>
+                    </div>
+                    <div class="theme-picker-grid settings-v2-row-2">
+                      <!-- Option 1: Light Mode -->
+                      <div class="theme-card-option" id="theme-card-light" onclick="applyThemeMode('light')" style="display:flex; flex-direction:column; padding:13px 14px; border-radius:8px; border:1.5px solid var(--border); cursor:pointer; background:var(--bg-input); transition:var(--transition-fast);">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                          <div style="display:flex; align-items:center; gap:7px;">
+                            <input type="radio" name="setting-theme-mode" value="light" checked onchange="applyThemeMode('light')" style="accent-color:#059669; cursor:pointer;">
+                            <strong style="font-size:0.88rem; color:var(--text-primary);">โหมดสว่าง (Light)</strong>
+                          </div>
+                          <span style="font-size:0.72rem; color:#047857; font-weight:600;">ค่าเริ่มต้น</span>
+                        </div>
+                        <div class="settings-mini-ui" style="background:#F3F4F6;">
+                          <div class="settings-mini-side" style="background:#FFFFFF;">
+                            <div class="settings-mini-bar" style="background:#059669; width:78%;"></div>
+                            <div class="settings-mini-bar" style="background:#CBD5E1; width:60%;"></div>
+                          </div>
+                          <div class="settings-mini-body">
+                            <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:3px; flex:1;"></div>
+                          </div>
+                        </div>
+                        <span style="font-size:0.75rem; color:var(--text-secondary);">พื้นเทาอ่อน การ์ดขาวคมชัด อ่านชัดสู้แสงหน้าลาน</span>
+                      </div>
+
+                      <!-- Option 2: Dark Mode -->
+                      <div class="theme-card-option" id="theme-card-industrial-dark" onclick="applyThemeMode('industrial-dark')" style="display:flex; flex-direction:column; padding:13px 14px; border-radius:8px; border:1.5px solid var(--border); cursor:pointer; background:var(--bg-input); transition:var(--transition-fast);">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                          <div style="display:flex; align-items:center; gap:7px;">
+                            <input type="radio" name="setting-theme-mode" value="industrial-dark" onchange="applyThemeMode('industrial-dark')" style="accent-color:#10B981; cursor:pointer;">
+                            <strong style="font-size:0.88rem; color:var(--text-primary);">โหมดมืด (Matte Dark)</strong>
+                          </div>
+                          <span style="font-size:0.72rem; color:var(--text-muted); font-weight:600;">กลางคืน</span>
+                        </div>
+                        <div class="settings-mini-ui" style="background:#121316; border-color:#2E323B;">
+                          <div class="settings-mini-side" style="background:#1A1C20; border-color:#2E323B;">
+                            <div class="settings-mini-bar" style="background:#10B981; width:78%;"></div>
+                            <div class="settings-mini-bar" style="background:#475569; width:60%;"></div>
+                          </div>
+                          <div class="settings-mini-body">
+                            <div style="background:#1E2024; border:1px solid #2E323B; border-radius:3px; flex:1;"></div>
+                          </div>
+                        </div>
+                        <span style="font-size:0.75rem; color:var(--text-secondary);">โหมดมืดแบบด้าน ไร้แสงสะท้อน สบายตาตอนกลางคืน</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Receipt Payer Toggle -->
+                <div class="settings-v2-sec">
+                  <div class="settings-v2-split">
+                    <div class="settings-v2-label">
+                      <h3>ชื่อผู้จ่ายเงินในใบเสร็จ</h3>
+                      <p>กำหนดว่าจะพิมพ์ชื่อเจ้าหน้าที่อัตโนมัติหรือเว้นเป็นช่องเซ็นเปล่า</p>
+                    </div>
+                    <div class="settings-v2-box">
+                      <div style="flex:1; min-width:200px;">
+                        <div style="font-weight:600; font-size:0.88rem; color:var(--text-primary);">แสดงชื่อผู้จ่ายเงินอัตโนมัติในใบเสร็จ</div>
+                        <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:2px;">เมื่อปิด: ช่องผู้จ่ายเงินจะเป็นช่องเซ็นเปล่า (เหมาะสำหรับโอนตรงผ่านธนาคาร)</div>
+                      </div>
+                      <label class="switch">
+                        <input type="checkbox" id="setting-show-payer-name" checked>
+                        <span class="slider round"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="settings-v2-foot">
+                  <span class="settings-v2-foot-hint">การปรับโหมดสว่าง/มืดมีผลทันที โลโก้และตั้งค่าใบเสร็จจะซิงค์ทั้งกลุ่ม</span>
+                  <button type="button" class="btn btn-primary" onclick="saveSettings()" style="padding:10px 24px; font-weight:600;">
+                    <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกการตั้งค่าจอแสดงผล
+                  </button>
+                </div>
               </div>
-              <p style="font-size:0.82rem; color:var(--text-secondary); margin:0 0 14px 0;">
-                แผงนี้มองเห็นเฉพาะบัญชีผู้ดูแลหลัก (<code>admin</code> / <code>SANSUANG</code>) เท่านั้น ใช้ตั้งวันครบกำหนดค่าดูแลหรือเปลี่ยนสถานะสิทธิ์จากระยะไกล
-              </p>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
-                <div class="form-group" style="margin:0;">
-                  <label class="form-label" for="lic-edit-status">สถานะสิทธิ์ระบบ</label>
-                  <select id="lic-edit-status" class="form-input">
-                    <option value="active">ใช้งานปกติ (Active — แจ้งเตือนเฉพาะใกล้ครบกำหนด)</option>
-                    <option value="warn">แสดงแถบแจ้งเตือนชำระค่าดูแลทันที (Soft Warning)</option>
-                    <option value="readonly_lock">ระงับการบันทึกชั่วคราว — ดูข้อมูลเก่าได้อย่างเดียว (Read-Only)</option>
-                  </select>
+
+              <!-- TAB 3: Sync & Network -->
+              <div id="settings-tab-sync" class="settings-tab-content" style="display:none;">
+                <div class="settings-v2-sec">
+                  <div class="settings-v2-split">
+                    <div class="settings-v2-label">
+                      <h3>สถานะการเชื่อมต่อ</h3>
+                      <p>ซิงค์ข้อมูลระหว่างฐานข้อมูลในเครื่อง (SQLite) กับเซิร์ฟเวอร์ Cloud (Supabase)</p>
+                    </div>
+                    <div class="settings-v2-box settings-v2-box-ok">
+                      <div>
+                        <div style="font-size:0.9rem; font-weight:700; color:var(--text-accent);">ระบบซิงค์ข้อมูล Cloud (Offline-First)</div>
+                        <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:2px;">บันทึกงานได้แม้ไม่มีเน็ต เมื่อต่ออินเทอร์เน็ตระบบจะซิงค์ให้อัตโนมัติ</div>
+                      </div>
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="updateSyncQueueCounts(true)">
+                        <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> รีเฟรชสถานะคิว
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <div class="form-group" style="margin:0;">
-                  <label class="form-label" for="lic-edit-plan">ชื่อแพ็กเกจ / เงื่อนไข</label>
-                  <input type="text" id="lic-edit-plan" class="form-input" placeholder="เช่น สิทธิ์ใช้งานจริง (ฟรีค่าดูแลปีแรก)">
+
+                <div class="settings-v2-sec">
+                  <div class="settings-v2-split">
+                    <div class="settings-v2-label">
+                      <h3>คิวข้อมูลรอซิงค์</h3>
+                      <p>จำนวนรายการที่รอส่งขึ้นเซิร์ฟเวอร์ Cloud ในขณะนี้</p>
+                    </div>
+                    <div class="settings-v2-row-3">
+                      <div class="settings-v2-sync-card">
+                        <span class="settings-v2-sync-lbl">รายการรับซื้อยาง</span>
+                        <span id="sync-queue-transactions-count" class="settings-v2-sync-val">รับซื้อยางรอซิงค์: 0 รายการ</span>
+                      </div>
+                      <div class="settings-v2-sync-card">
+                        <span class="settings-v2-sync-lbl">บิลขายร้านค้า</span>
+                        <span id="sync-queue-store-count" class="settings-v2-sync-val">บิลขายรอซิงค์: 0 บิล</span>
+                      </div>
+                      <div class="settings-v2-sync-card">
+                        <span class="settings-v2-sync-lbl">ข้อมูลสมาชิก</span>
+                        <span id="sync-queue-members-count" class="settings-v2-sync-val">ข้อมูลสมาชิกรอซิงค์: 0 รายการ</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div class="form-group" style="margin:0;">
-                  <label class="form-label" for="lic-edit-expiry">วันครบกำหนดรอบถัดไป (ค.ศ.)</label>
-                  <input type="date" id="lic-edit-expiry" class="form-input">
-                </div>
-                <div class="form-group" style="margin:0;">
-                  <label class="form-label" for="lic-edit-fee">ค่าดูแลรายปี (บาท)</label>
-                  <input type="number" id="lic-edit-fee" class="form-input" min="0" step="100" value="2000">
-                </div>
-                <div class="form-group" style="margin:0;">
-                  <label class="form-label" for="lic-edit-warn-days">แจ้งเตือนล่วงหน้า (วัน)</label>
-                  <input type="number" id="lic-edit-warn-days" class="form-input" min="0" max="180" value="30">
-                </div>
-                <div class="form-group" style="margin:0;">
-                  <label class="form-label" for="lic-edit-support-name">ชื่อผู้ดูแลระบบ</label>
-                  <input type="text" id="lic-edit-support-name" class="form-input" placeholder="เช่น คุณตูน (ผู้ดูแลระบบ)">
-                </div>
-                <div class="form-group" style="margin:0;">
-                  <label class="form-label" for="lic-edit-support-phone">เบอร์โทรติดต่อต่ออายุ</label>
-                  <input type="text" id="lic-edit-support-phone" class="form-input" placeholder="เช่น 08x-xxx-xxxx">
-                </div>
-                <div class="form-group" style="margin:0;">
-                  <label class="form-label" for="lic-edit-note">หมายเหตุเงื่อนไขการดูแล</label>
-                  <input type="text" id="lic-edit-note" class="form-input" placeholder="เช่น ครอบคลุมแก้บั๊กและสำรองข้อมูลรายปี">
+
+                <div class="settings-v2-foot">
+                  <span class="settings-v2-foot-hint">กดปุ่มทางขวาเพื่อบังคับส่งและดึงข้อมูลล่าสุดจาก Cloud ทันที</span>
+                  <button type="button" class="btn btn-primary" id="btn-force-sync" onclick="forceSyncData()" style="padding:10px 24px; font-weight:600; display:inline-flex; align-items:center; gap:8px;">
+                    <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg> บังคับซิงค์ข้อมูลเดี๋ยวนี้ (Force Sync)
+                  </button>
                 </div>
               </div>
-              <div style="margin-top:14px; display:flex; justify-content:flex-end;">
-                <button type="button" class="btn btn-primary" onclick="saveLicenseConfig()">
-                  <svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
-                  บันทึกสถานะสิทธิ์ระบบ
-                </button>
+
+              <!-- TAB 4: System Info & License -->
+              <div id="settings-tab-system" class="settings-tab-content" style="display:none;">
+                <!-- Version & Auto Update -->
+                <div class="settings-v2-sec">
+                  <div class="settings-v2-split">
+                    <div class="settings-v2-label">
+                      <h3>เวอร์ชันและการอัปเดต</h3>
+                      <p>ตรวจสอบเวอร์ชันโปรแกรมและรับอัปเดตอัตโนมัติผ่าน GitHub Releases</p>
+                    </div>
+                    <div class="settings-v2-kv">
+                      <div class="settings-v2-kv-row">
+                        <span class="settings-v2-kv-k">ระบบ / สถาปัตยกรรม</span>
+                        <span class="settings-v2-kv-v" style="color:var(--text-accent);">เวอร์ชัน: v1.3.33 (Dual-Mode ERP)</span>
+                      </div>
+                      <div class="settings-v2-kv-row">
+                        <span class="settings-v2-kv-k">แพ็กเกจโปรแกรม</span>
+                        <span class="settings-v2-kv-v tnum" id="app-current-version-text">เวอร์ชันปัจจุบัน: v1.3.33</span>
+                      </div>
+                      <div class="settings-v2-kv-row">
+                        <div>
+                          <div style="font-weight:600; color:var(--text-primary);">การอัปเดตระบบอัตโนมัติ</div>
+                          <div style="font-size:0.76rem; color:var(--text-muted); margin-top:2px;" id="app-update-status-detail">
+                            ระบบตรวจเช็คอัปเดตอัตโนมัติจาก GitHub Releases (เมื่อต่ออินเทอร์เน็ต)
+                          </div>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-manual-check-update" onclick="manualCheckForUpdate()">
+                          <svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> ตรวจสอบการอัปเดต
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- License & Annual Maintenance Status -->
+                <div class="settings-v2-sec" id="license-status-card">
+                  <div class="settings-v2-split">
+                    <div class="settings-v2-label">
+                      <h3>สิทธิ์ใช้งาน &amp; รอบดูแลรายปี</h3>
+                      <p>ข้อมูลสิทธิ์การใช้งานและรอบต่ออายุบริการดูแลระบบและสำรองข้อมูล</p>
+                    </div>
+                    <div class="settings-v2-kv">
+                      <div class="settings-v2-kv-row">
+                        <span class="settings-v2-kv-k">สถานะสิทธิ์ใช้งาน</span>
+                        <span id="lic-status-badge" class="badge badge-green">สิทธิ์ใช้งานปกติ (Active)</span>
+                      </div>
+                      <div class="settings-v2-kv-row">
+                        <span class="settings-v2-kv-k">แพ็กเกจสิทธิ์การใช้งาน</span>
+                        <strong id="lic-plan-text" class="settings-v2-kv-v">สิทธิ์ใช้งานจริง (ฟรีค่าดูแลปีแรก)</strong>
+                      </div>
+                      <div class="settings-v2-kv-row">
+                        <span class="settings-v2-kv-k">วันครบกำหนดดูแลระบบรอบถัดไป</span>
+                        <strong id="lic-expiry-text" class="settings-v2-kv-v tnum" style="color:var(--text-accent);">31 ม.ค. 2571</strong>
+                      </div>
+                      <div class="settings-v2-kv-row">
+                        <span class="settings-v2-kv-k">อัตราค่าดูแลและสำรองข้อมูลรายปี</span>
+                        <strong id="lic-fee-text" class="settings-v2-kv-v tnum">2,000 บาท / ปี</strong>
+                      </div>
+                      <div class="settings-v2-kv-row">
+                        <span class="settings-v2-kv-k">ผู้ดูแลระบบ / ติดต่อต่ออายุ</span>
+                        <strong id="lic-support-text" class="settings-v2-kv-v">ผู้ดูแลระบบ</strong>
+                      </div>
+                      <div class="settings-v2-kv-row">
+                        <span class="settings-v2-kv-k">หมายเหตุ</span>
+                        <span id="lic-note-text" style="font-size:0.8rem; color:var(--text-secondary); text-align:right;">ค่าดูแลระบบและสำรองข้อมูลรายปี รอบถัดไป มกราคม 2571</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Super Admin Remote Control Panel (Hidden from normal admins/staff; visible ONLY to admin / SANSUANG) -->
+                <div id="super-admin-license-card" style="display:none;">
+                  <div class="settings-v2-sec settings-v2-sec-tint" style="border-top: 1px solid var(--border);">
+                    <div class="settings-v2-split">
+                      <div class="settings-v2-label">
+                        <h3 style="color:var(--text-accent);">ควบคุมสิทธิ์ (Super Admin)</h3>
+                        <p>มองเห็นเฉพาะบัญชีผู้ดูแลหลัก (<code>admin</code> / <code>SANSUANG</code>) ใช้ตั้งวันครบกำหนดค่าดูแลหรือสถานะสิทธิ์จากระยะไกล</p>
+                      </div>
+                      <div class="settings-v2-fields">
+                        <div class="settings-v2-row-2">
+                          <div class="form-group">
+                            <label class="form-label" for="lic-edit-status">สถานะสิทธิ์ระบบ</label>
+                            <select id="lic-edit-status" class="form-input">
+                              <option value="active">ใช้งานปกติ (Active — แจ้งเตือนเฉพาะใกล้ครบกำหนด)</option>
+                              <option value="warn">แสดงแถบแจ้งเตือนชำระค่าดูแลทันที (Soft Warning)</option>
+                              <option value="readonly_lock">ระงับการบันทึกชั่วคราว — ดูข้อมูลเก่าได้อย่างเดียว (Read-Only)</option>
+                            </select>
+                          </div>
+                          <div class="form-group">
+                            <label class="form-label" for="lic-edit-plan">ชื่อแพ็กเกจ / เงื่อนไข</label>
+                            <input type="text" id="lic-edit-plan" class="form-input" placeholder="เช่น สิทธิ์ใช้งานจริง (ฟรีค่าดูแลปีแรก)">
+                          </div>
+                        </div>
+                        <div class="settings-v2-row-3">
+                          <div class="form-group">
+                            <label class="form-label" for="lic-edit-expiry">วันครบกำหนดรอบถัดไป (ค.ศ.)</label>
+                            <input type="date" id="lic-edit-expiry" class="form-input">
+                          </div>
+                          <div class="form-group">
+                            <label class="form-label" for="lic-edit-fee">ค่าดูแลรายปี (บาท)</label>
+                            <input type="number" id="lic-edit-fee" class="form-input tnum" min="0" step="100" value="2000" style="text-align:right; font-weight:600;">
+                          </div>
+                          <div class="form-group">
+                            <label class="form-label" for="lic-edit-warn-days">แจ้งเตือนล่วงหน้า (วัน)</label>
+                            <input type="number" id="lic-edit-warn-days" class="form-input tnum" min="0" max="180" value="30" style="text-align:right; font-weight:600;">
+                          </div>
+                        </div>
+                        <div class="settings-v2-row-3">
+                          <div class="form-group">
+                            <label class="form-label" for="lic-edit-support-name">ชื่อผู้ดูแลระบบ</label>
+                            <input type="text" id="lic-edit-support-name" class="form-input" placeholder="เช่น คุณตูน (ผู้ดูแลระบบ)">
+                          </div>
+                          <div class="form-group">
+                            <label class="form-label" for="lic-edit-support-phone">เบอร์โทรติดต่อต่ออายุ</label>
+                            <input type="text" id="lic-edit-support-phone" class="form-input" placeholder="เช่น 08x-xxx-xxxx">
+                          </div>
+                          <div class="form-group">
+                            <label class="form-label" for="lic-edit-note">หมายเหตุเงื่อนไขการดูแล</label>
+                            <input type="text" id="lic-edit-note" class="form-input" placeholder="เช่น ครอบคลุมแก้บั๊กและสำรองข้อมูลรายปี">
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="settings-v2-foot">
+                    <span class="settings-v2-foot-hint">เฉพาะผู้ดูแลระบบหลักเท่านั้นที่สามารถบันทึกสถานะสิทธิ์ส่วนนี้ได้</span>
+                    <button type="button" class="btn btn-primary" onclick="saveLicenseConfig()" style="padding:10px 24px; font-weight:600;">
+                      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกสถานะสิทธิ์ระบบ
+                    </button>
+                  </div>
+                </div>
               </div>
+
             </div>
           </div>
         </div>
-
       </div>
 
     
@@ -3101,18 +3124,18 @@
   <!-- Local JS Libraries for 100% Offline Support -->
   <script src="libs/xlsx.full.min.js"></script>
   <script src="libs/supabase.js"></script>
-  <script src="js/utils.js?v=1.3.32"></script>
-  <script src="js/db.js?v=1.3.32"></script>
-  <script src="js/auth.js?v=1.3.32"></script>
-  <script src="js/members.js?v=1.3.32"></script>
-  <script src="js/purchase.js?v=1.3.32"></script>
-  <script src="js/raot-logo.js?v=1.3.32"></script>
-  <script src="js/cm-chiangrai-logo.js?v=1.3.32"></script>
-  <script src="js/rounds.js?v=1.3.32"></script>
-  <script src="js/dashboard.js?v=1.3.32"></script>
-  <script src="js/history.js?v=1.3.32"></script>
-  <script src="js/store.js?v=1.3.32"></script>
-  <script src="app.js?v=1.3.32"></script>
+  <script src="js/utils.js?v=1.3.33"></script>
+  <script src="js/db.js?v=1.3.33"></script>
+  <script src="js/auth.js?v=1.3.33"></script>
+  <script src="js/members.js?v=1.3.33"></script>
+  <script src="js/purchase.js?v=1.3.33"></script>
+  <script src="js/raot-logo.js?v=1.3.33"></script>
+  <script src="js/cm-chiangrai-logo.js?v=1.3.33"></script>
+  <script src="js/rounds.js?v=1.3.33"></script>
+  <script src="js/dashboard.js?v=1.3.33"></script>
+  <script src="js/history.js?v=1.3.33"></script>
+  <script src="js/store.js?v=1.3.33"></script>
+  <script src="app.js?v=1.3.33"></script>
 
   <!-- ===== PRODUCT MODAL (ADD / EDIT) ===== -->
   <div class="modal-overlay" id="product-modal">

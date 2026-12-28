@@ -60,10 +60,12 @@ async function showApp() {
   if (mpPage) mpPage.style.display = 'none';
   document.getElementById('app').classList.add('active');
   updateUserSidebarUI();
-  await loadSettings();
-  if (typeof loadActiveSeason === 'function') await loadActiveSeason();
-  await loadCurrentRound();
-  await fetchAdminPendingBankRequestsCount();
+  await Promise.all([
+    loadSettings(),
+    typeof loadActiveSeason === 'function' ? loadActiveSeason() : Promise.resolve(),
+    loadCurrentRound(),
+    fetchAdminPendingBankRequestsCount()
+  ]);
   initRealtimeSubscriptions();
   navigateTo('dashboard');
 
@@ -1127,6 +1129,7 @@ async function approveBankChangeRequest(reqId) {
       }
     }
 
+    if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('members');
     showToast(`อนุมัติการเปลี่ยนเลขบัญชีของ ${targetReq.member_name} (${newAccNo}) เรียบร้อยแล้ว!`);
     await renderAdminBankRequests();
     await fetchAdminPendingBankRequestsCount();
@@ -1322,6 +1325,7 @@ function initRealtimeSubscriptions() {
       { event: '*', schema: 'public', table: 'transactions' },
       async (payload) => {
         console.log('Realtime transaction change detected:', payload);
+        if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('transactions');
         if (payload.eventType === 'INSERT') {
           const t = payload.new;
           let isNewLocally = true;
@@ -1548,7 +1552,44 @@ function initRealtimeSubscriptions() {
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'members' },
-      () => {
+      async (payload) => {
+        if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('members');
+        if (isDesktopApp() && payload) {
+          try {
+            const pendingMem = await window.desktopDB.query("SELECT id FROM sync_queue WHERE table_name = 'members' LIMIT 1");
+            if (!pendingMem || pendingMem.length === 0) {
+              if (payload.eventType === 'DELETE' && payload.old && payload.old.code) {
+                await window.desktopDB.delete('members', { code: payload.old.code });
+              } else if (payload.new && payload.new.code) {
+                const cm = payload.new;
+                const existing = await window.desktopDB.select('members', ['id'], { code: cm.code });
+                if (existing && existing.length > 0) {
+                  const updateFields = {
+                    name: cm.name,
+                    phone: cm.phone || '',
+                    account_no: cm.account_no || '',
+                    created_at: cm.created_at || new Date().toISOString()
+                  };
+                  if (Object.prototype.hasOwnProperty.call(cm, 'password')) {
+                    updateFields.password = cm.password || '';
+                  }
+                  await window.desktopDB.update('members', updateFields, { code: cm.code });
+                } else {
+                  await window.desktopDB.insert('members', {
+                    code: cm.code,
+                    name: cm.name,
+                    phone: cm.phone || '',
+                    account_no: cm.account_no || '',
+                    password: cm.password || '',
+                    created_at: cm.created_at || new Date().toISOString()
+                  });
+                }
+              }
+            }
+          } catch (mRtErr) {
+            console.warn('Realtime members SQLite sync error:', mRtErr);
+          }
+        }
         if (currentSection === 'dashboard') renderDashboard(false);
         if (currentSection === 'members') renderMembers();
       }
@@ -1556,10 +1597,107 @@ function initRealtimeSubscriptions() {
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'purchase_rounds' },
-      async () => {
-        await loadCurrentRound();
+      async (payload) => {
+        if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache(['rounds', 'transactions']);
+        let syncedLocally = false;
+        if (isDesktopApp() && payload) {
+          try {
+            const pendingRound = await window.desktopDB.query("SELECT id FROM sync_queue WHERE table_name = 'purchase_rounds' LIMIT 1");
+            if (!pendingRound || pendingRound.length === 0) {
+              if (payload.eventType === 'DELETE' && payload.old && payload.old.id) {
+                await window.desktopDB.run('DELETE FROM purchase_rounds WHERE supabase_id = ?', [String(payload.old.id)]);
+                syncedLocally = true;
+              } else if (payload.new && payload.new.id) {
+                const cr = payload.new;
+                const existing = await window.desktopDB.query(
+                  "SELECT id, season_id FROM purchase_rounds WHERE supabase_id = ? OR ((supabase_id IS NULL OR supabase_id = '') AND title = ? AND title != '')",
+                  [String(cr.id), cr.title || '']
+                );
+                let mappedSeasonId = (existing && existing[0] && existing[0].season_id) ? existing[0].season_id : 1;
+                if (cr.season_id) {
+                  try {
+                    const sRow = await window.desktopDB.query('SELECT id FROM seasons WHERE supabase_id = ? OR id = ? LIMIT 1', [String(cr.season_id), cr.season_id]);
+                    if (sRow && sRow[0]) mappedSeasonId = sRow[0].id;
+                    else if (/^\d+$/.test(String(cr.season_id))) mappedSeasonId = Number(cr.season_id);
+                  } catch (se) {}
+                }
+                if (existing && existing.length > 0) {
+                  await window.desktopDB.update('purchase_rounds', {
+                    title: cr.title || '',
+                    status: cr.status,
+                    start_date: cr.start_date,
+                    closed_at: cr.closed_at || cr.end_date || null,
+                    end_date: cr.closed_at || cr.end_date || null,
+                    closed_by_name: cr.closed_by_name || '',
+                    season_id: mappedSeasonId,
+                    supabase_id: String(cr.id)
+                  }, { id: existing[0].id });
+                } else {
+                  await window.desktopDB.insert('purchase_rounds', {
+                    title: cr.title || '',
+                    status: cr.status || 'open',
+                    start_date: cr.start_date || new Date().toISOString(),
+                    closed_at: cr.closed_at || cr.end_date || null,
+                    end_date: cr.closed_at || cr.end_date || null,
+                    closed_by_name: cr.closed_by_name || '',
+                    season_id: mappedSeasonId,
+                    supabase_id: String(cr.id)
+                  });
+                }
+                if (cr.status === 'open') {
+                  await window.desktopDB.run(
+                    "UPDATE purchase_rounds SET status = 'closed' WHERE status = 'open' AND (supabase_id IS NULL OR supabase_id != ?)",
+                    [String(cr.id)]
+                  );
+                }
+                syncedLocally = true;
+              }
+            }
+          } catch (rRtErr) {
+            console.warn('Realtime purchase_rounds SQLite sync error:', rRtErr);
+          }
+        }
+        await loadCurrentRound(!syncedLocally);
         if (currentSection === 'dashboard') renderDashboard(false);
         if (currentSection === 'rounds') renderRounds();
+      }
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'app_users' },
+      async (payload) => {
+        if (isDesktopApp() && payload) {
+          try {
+            const pendingUsers = await window.desktopDB.query("SELECT id FROM sync_queue WHERE table_name = 'app_users' LIMIT 1");
+            if (!pendingUsers || pendingUsers.length === 0) {
+              if (payload.eventType === 'DELETE' && payload.old && payload.old.username) {
+                await window.desktopDB.run('DELETE FROM app_users WHERE LOWER(username) = LOWER(?)', [payload.old.username]);
+              } else if (payload.new && payload.new.username) {
+                const u = payload.new;
+                const existing = await window.desktopDB.query('SELECT id FROM app_users WHERE LOWER(username) = LOWER(?)', [u.username]);
+                if (existing && existing.length > 0) {
+                  await window.desktopDB.update('app_users', {
+                    display_name: u.display_name || '',
+                    position: u.position || '',
+                    role: u.role || 'user',
+                    password: u.password
+                  }, { id: existing[0].id });
+                } else {
+                  await window.desktopDB.insert('app_users', {
+                    username: u.username,
+                    password: u.password,
+                    display_name: u.display_name || '',
+                    position: u.position || '',
+                    role: u.role || 'user'
+                  });
+                }
+              }
+            }
+          } catch (uRtErr) {
+            console.warn('Realtime app_users SQLite sync error:', uRtErr);
+          }
+        }
+        if (currentSection === 'users' && typeof renderUsers === 'function') renderUsers();
       }
     )
     .on(
@@ -3246,6 +3384,7 @@ async function syncOfflineData(bypassBusyFlag = false) {
 
   const ownSyncFlag = !bypassBusyFlag;
   if (ownSyncFlag) window.isSyncingData = true;
+  if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache();
   showToast('กำลังซิงค์ข้อมูลกับคลาวด์...', 'info');
 
   try {
@@ -3362,7 +3501,7 @@ async function initAutoUpdater() {
   if (typeof window.desktopUpdater === 'undefined') {
     const verEl = document.getElementById('app-current-version-text');
     if (verEl) {
-      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.32 (เว็บแอพ)';
+      verEl.textContent = 'เวอร์ชันปัจจุบัน: v1.3.33 (เว็บแอพ)';
     }
     return;
   }
@@ -3707,17 +3846,21 @@ async function loadActiveSeason() {
             if (!csErr && Array.isArray(cloudSeasons) && cloudSeasons.length > 0) {
               for (const cs of cloudSeasons) {
                 const ex = await window.desktopDB.query(
-                  'SELECT id FROM seasons WHERE supabase_id = ? OR name = ? LIMIT 1',
+                  'SELECT id, name, is_active, supabase_id FROM seasons WHERE supabase_id = ? OR name = ? LIMIT 1',
                   [String(cs.id), cs.name || '']
                 );
                 const isAct = (cs.is_active === true || cs.is_active === 1) ? 1 : 0;
                 if (ex && ex.length > 0) {
-                  await window.desktopDB.update('seasons', {
-                    name: cs.name || 'ฤดูกาล 2569',
-                    is_active: isAct,
-                    supabase_id: String(cs.id),
-                    synced: 1
-                  }, { id: ex[0].id });
+                  const row = ex[0];
+                  // Skip redundant SQLite disk write if local season already matches Cloud
+                  if (row.name !== (cs.name || 'ฤดูกาล 2569') || Number(row.is_active) !== isAct || String(row.supabase_id || '') !== String(cs.id)) {
+                    await window.desktopDB.update('seasons', {
+                      name: cs.name || 'ฤดูกาล 2569',
+                      is_active: isAct,
+                      supabase_id: String(cs.id),
+                      synced: 1
+                    }, { id: row.id });
+                  }
                 } else {
                   await window.desktopDB.insert('seasons', {
                     name: cs.name || 'ฤดูกาล 2569',
