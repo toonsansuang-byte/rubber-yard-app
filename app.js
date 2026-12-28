@@ -581,6 +581,54 @@ function formatShortCompactBaht(val) {
   return Math.round(n).toString();
 }
 
+function parseThaiRoundTitleDate(title) {
+  if (!title || typeof title !== 'string') return null;
+  const monthMap = {
+    'ม.ค.': 0, 'มกราคม': 0,
+    'ก.พ.': 1, 'กุมภาพันธ์': 1,
+    'มี.ค.': 2, 'มีนาคม': 2,
+    'เม.ย.': 3, 'เมษายน': 3,
+    'พ.ค.': 4, 'พฤษภาคม': 4,
+    'มิ.ย.': 5, 'มิถุนายน': 5,
+    'ก.ค.': 6, 'กรกฎาคม': 6,
+    'ส.ค.': 7, 'สิงหาคม': 7,
+    'ก.ย.': 8, 'กันยายน': 8,
+    'ต.ค.': 9, 'ตุลาคม': 9,
+    'พ.ย.': 10, 'พฤศจิกายน': 10,
+    'ธ.ค.': 11, 'ธันวาคม': 11
+  };
+  const m = title.match(/(\d{1,2})\s+(ม\.ค\.|มกราคม|ก\.พ\.|กุมภาพันธ์|มี\.ค\.|มีนาคม|เม\.ย\.|เมษายน|พ\.ค\.|พฤษภาคม|มิ\.ย\.|มิถุนายน|ก\.ค\.|กรกฎาคม|ส\.ค\.|สิงหาคม|ก\.ย\.|กันยายน|ต\.ค\.|ตุลาคม|พ\.ย\.|พฤศจิกายน|ธ\.ค\.|ธันวาคม)\.?\s*(\d{2,4})/);
+  if (!m) return null;
+  const dd = parseInt(m[1], 10);
+  const mm = monthMap[m[2]];
+  let yNum = parseInt(m[3], 10);
+  if (isNaN(dd) || mm === undefined || isNaN(yNum) || dd < 1 || dd > 31) return null;
+  if (yNum < 100) yNum = 2500 + yNum - 543;
+  else if (yNum >= 2400) yNum = yNum - 543;
+  return { yyyy: yNum, mm, dd, ts: Date.UTC(yNum, mm, dd, 5, 0, 0) };
+}
+
+function resolveTxChartDate(t, rMap) {
+  const roundTitle = (t.round_id && rMap[String(t.round_id)])
+    || (currentRound && (String(currentRound.id) === String(t.round_id) || String(currentRound.supabase_id) === String(t.round_id)) ? currentRound.title : null)
+    || t.round_title
+    || '';
+  const fromRound = parseThaiRoundTitleDate(roundTitle);
+  if (fromRound) {
+    return { ...fromRound, roundTitle };
+  }
+  const d = t.date ? new Date(t.date) : null;
+  if (!d || isNaN(d.getTime())) return null;
+  const thaiD = new Date(d.getTime() + 7 * 3600 * 1000);
+  return {
+    yyyy: thaiD.getUTCFullYear(),
+    mm: thaiD.getUTCMonth(),
+    dd: thaiD.getUTCDate(),
+    ts: d.getTime(),
+    roundTitle
+  };
+}
+
 function renderMemberPortalCharts(txList, roundMap) {
   const mobCard = document.getElementById('mp-mob-charts-card');
   const deskGrid = document.getElementById('mp-desk-charts-grid');
@@ -598,14 +646,12 @@ function renderMemberPortalCharts(txList, roundMap) {
   const thaiMonthsShort = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   const rMap = roundMap || {};
 
-  // 1. Aggregate Monthly Income (UTC+7 Thailand Time, last 6 active months oldest -> newest)
+  // 1. Aggregate Monthly Income using actual Round date when available (prevents backfilled rounds from piling into entry month!)
   const monthBuckets = new Map();
   list.forEach(t => {
-    const d = t.date ? new Date(t.date) : null;
-    if (!d || isNaN(d.getTime())) return;
-    const thaiD = new Date(d.getTime() + 7 * 3600 * 1000);
-    const yyyy = thaiD.getUTCFullYear();
-    const mm = thaiD.getUTCMonth(); // 0..11
+    const eff = resolveTxChartDate(t, rMap);
+    if (!eff) return;
+    const { yyyy, mm } = eff;
     const key = `${yyyy}-${String(mm + 1).padStart(2, '0')}`;
     if (!monthBuckets.has(key)) {
       monthBuckets.set(key, {
@@ -643,22 +689,18 @@ function renderMemberPortalCharts(txList, roundMap) {
     return { ...item, deltaText, deltaDir };
   });
 
-  // 2. Aggregate Rubber Net Price Trend (last 6 distinct rounds/dates, oldest -> newest)
+  // 2. Aggregate Rubber Net Price Trend (last 6 distinct rounds/dates, ordered by actual round date)
   const roundBuckets = new Map();
   list.forEach(t => {
     const pKg = Number(t.price_per_kg || 0);
     if (!pKg || pKg <= 0) return;
-    const d = t.date ? new Date(t.date) : null;
-    const ts = d && !isNaN(d.getTime()) ? d.getTime() : 0;
-    const thaiD = ts ? new Date(ts + 7 * 3600 * 1000) : null;
-    const dateShort = thaiD
-      ? `${String(thaiD.getUTCDate()).padStart(2, '0')} ${thaiMonthsShort[thaiD.getUTCMonth()]}`
+    const eff = resolveTxChartDate(t, rMap);
+    const ts = eff ? eff.ts : 0;
+    const dateShort = eff
+      ? `${String(eff.dd).padStart(2, '0')} ${thaiMonthsShort[eff.mm]}`
       : '-';
-    const rKey = t.round_id ? `r_${t.round_id}` : `d_${thaiD ? thaiD.toISOString().slice(0, 10) : t.id}`;
-    const rTitle = (t.round_id && rMap[String(t.round_id)])
-      || (currentRound && (String(currentRound.id) === String(t.round_id) || String(currentRound.supabase_id) === String(t.round_id)) ? currentRound.title : null)
-      || t.round_title
-      || `วันที่ ${dateShort}`;
+    const rKey = t.round_id ? `r_${t.round_id}` : `d_${eff ? `${eff.yyyy}-${eff.mm}-${eff.dd}` : t.id}`;
+    const rTitle = (eff && eff.roundTitle) || `วันที่ ${dateShort}`;
     const wt = Math.max(0.01, Number(t.final_weight || t.net_weight || 1));
     const buyer = String(t.auction_buyer || t.buyer_name || '').trim();
     const typeLabel = t.rubber_type === 'sheet' ? 'ยางแผ่น'
