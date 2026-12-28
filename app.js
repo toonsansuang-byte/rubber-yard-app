@@ -560,7 +560,362 @@ function renderMemberPortalTable() {
     if (mFullList) mFullList.innerHTML = filtered.map(buildMobileStmtRow).join('');
     if (mpCardsEl) mpCardsEl.innerHTML = '';
   }
+
+  // Render Feature #7 Charts (always uses member's full history; auto-hides when feature flag is OFF or empty)
+  if (typeof renderMemberPortalCharts === 'function') {
+    renderMemberPortalCharts(currentMemberPortalTxList, currentMemberPortalRoundMap);
+  }
 }
+
+// ========== FEATURE #7: MEMBER PORTAL CHARTS (INCOME & PRICE TREND) ==========
+let mpChartMonthlyData = [];
+let mpChartPriceData = [];
+let mpChartActiveIncIdx = 0;
+let mpChartActivePrcIdx = 0;
+let mpChartActiveMobTab = 'income';
+
+function formatShortCompactBaht(val) {
+  const n = Number(val || 0);
+  if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+  return Math.round(n).toString();
+}
+
+function renderMemberPortalCharts(txList, roundMap) {
+  const mobCard = document.getElementById('mp-mob-charts-card');
+  const deskGrid = document.getElementById('mp-desk-charts-grid');
+  if (!mobCard && !deskGrid) return;
+
+  const chartsEnabled = typeof isFeatureEnabled === 'function' ? isFeatureEnabled('member_charts') : true;
+  const list = Array.isArray(txList) ? txList : [];
+
+  if (!chartsEnabled || list.length === 0) {
+    if (mobCard) mobCard.style.display = 'none';
+    if (deskGrid) deskGrid.style.display = 'none';
+    return;
+  }
+
+  const thaiMonthsShort = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  const rMap = roundMap || {};
+
+  // 1. Aggregate Monthly Income (UTC+7 Thailand Time, last 6 active months oldest -> newest)
+  const monthBuckets = new Map();
+  list.forEach(t => {
+    const d = t.date ? new Date(t.date) : null;
+    if (!d || isNaN(d.getTime())) return;
+    const thaiD = new Date(d.getTime() + 7 * 3600 * 1000);
+    const yyyy = thaiD.getUTCFullYear();
+    const mm = thaiD.getUTCMonth(); // 0..11
+    const key = `${yyyy}-${String(mm + 1).padStart(2, '0')}`;
+    if (!monthBuckets.has(key)) {
+      monthBuckets.set(key, {
+        key,
+        shortMonth: thaiMonthsShort[mm],
+        fullLabel: `${thaiMonthsShort[mm]} ${yyyy + 543}`,
+        totalPrice: 0,
+        totalWeight: 0,
+        count: 0
+      });
+    }
+    const b = monthBuckets.get(key);
+    b.totalPrice = Math.round((b.totalPrice + Number(t.total_price || 0)) * 100) / 100;
+    b.totalWeight = Math.round((b.totalWeight + Number(t.final_weight || t.net_weight || 0)) * 100) / 100;
+    b.count += 1;
+  });
+
+  const sortedMonths = Array.from(monthBuckets.values())
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .slice(-6);
+
+  mpChartMonthlyData = sortedMonths.map((item, idx) => {
+    let deltaText = '';
+    let deltaDir = 'flat';
+    if (idx > 0 && sortedMonths[idx - 1].totalPrice > 0) {
+      const prev = sortedMonths[idx - 1].totalPrice;
+      const pct = ((item.totalPrice - prev) / prev) * 100;
+      if (Math.abs(pct) >= 0.1) {
+        deltaDir = pct > 0 ? 'up' : 'down';
+        deltaText = `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
+      } else {
+        deltaText = '0.0%';
+      }
+    }
+    return { ...item, deltaText, deltaDir };
+  });
+
+  // 2. Aggregate Rubber Net Price Trend (last 6 distinct rounds/dates, oldest -> newest)
+  const roundBuckets = new Map();
+  list.forEach(t => {
+    const pKg = Number(t.price_per_kg || 0);
+    if (!pKg || pKg <= 0) return;
+    const d = t.date ? new Date(t.date) : null;
+    const ts = d && !isNaN(d.getTime()) ? d.getTime() : 0;
+    const thaiD = ts ? new Date(ts + 7 * 3600 * 1000) : null;
+    const dateShort = thaiD
+      ? `${String(thaiD.getUTCDate()).padStart(2, '0')} ${thaiMonthsShort[thaiD.getUTCMonth()]}`
+      : '-';
+    const rKey = t.round_id ? `r_${t.round_id}` : `d_${thaiD ? thaiD.toISOString().slice(0, 10) : t.id}`;
+    const rTitle = (t.round_id && rMap[String(t.round_id)])
+      || (currentRound && (String(currentRound.id) === String(t.round_id) || String(currentRound.supabase_id) === String(t.round_id)) ? currentRound.title : null)
+      || t.round_title
+      || `วันที่ ${dateShort}`;
+    const wt = Math.max(0.01, Number(t.final_weight || t.net_weight || 1));
+    const buyer = String(t.auction_buyer || t.buyer_name || '').trim();
+    const typeLabel = t.rubber_type === 'sheet' ? 'ยางแผ่น'
+      : t.rubber_type === 'latex' ? 'น้ำยางสด'
+      : t.rubber_type === 'overnight' ? 'ยางพักคืน'
+      : 'ยางก้อนถ้วย';
+
+    if (!roundBuckets.has(rKey)) {
+      roundBuckets.set(rKey, {
+        key: rKey,
+        ts,
+        axisLabel: dateShort,
+        roundTitle: rTitle,
+        buyer: buyer || '-',
+        typeLabel,
+        weightedPriceSum: 0,
+        weightSum: 0
+      });
+    }
+    const rb = roundBuckets.get(rKey);
+    if (ts > rb.ts) {
+      rb.ts = ts;
+      rb.axisLabel = dateShort;
+    }
+    if (buyer && rb.buyer === '-') rb.buyer = buyer;
+    rb.weightedPriceSum += pKg * wt;
+    rb.weightSum += wt;
+  });
+
+  const sortedRounds = Array.from(roundBuckets.values())
+    .sort((a, b) => a.ts - b.ts)
+    .slice(-6)
+    .map(rb => ({
+      ...rb,
+      price: Math.round((rb.weightedPriceSum / rb.weightSum) * 100) / 100
+    }));
+
+  mpChartPriceData = sortedRounds.map((item, idx) => {
+    let deltaText = '';
+    let deltaDir = 'flat';
+    if (idx > 0) {
+      const diff = Math.round((item.price - sortedRounds[idx - 1].price) * 100) / 100;
+      if (Math.abs(diff) >= 0.01) {
+        deltaDir = diff > 0 ? 'up' : 'down';
+        deltaText = `${diff > 0 ? '+' : ''}${diff.toFixed(2)} บ.`;
+      } else {
+        deltaText = 'คงที่';
+      }
+    }
+    return { ...item, deltaText, deltaDir };
+  });
+
+  if (mpChartMonthlyData.length === 0 && mpChartPriceData.length === 0) {
+    if (mobCard) mobCard.style.display = 'none';
+    if (deskGrid) deskGrid.style.display = 'none';
+    return;
+  }
+
+  mpChartActiveIncIdx = Math.max(0, mpChartMonthlyData.length - 1);
+  mpChartActivePrcIdx = Math.max(0, mpChartPriceData.length - 1);
+
+  if (mobCard) mobCard.style.display = '';
+  if (deskGrid) deskGrid.style.display = '';
+
+  paintMemberIncomeCharts();
+  paintMemberPriceCharts();
+  switchMemberChartTab(mpChartActiveMobTab);
+}
+
+function paintMemberIncomeCharts() {
+  const data = mpChartMonthlyData;
+  const mobWrap = document.getElementById('mp-mob-bar-chart');
+  const deskWrap = document.getElementById('mp-desk-bar-chart');
+  if (!data || data.length === 0) {
+    if (mobWrap) mobWrap.innerHTML = '<div class="mp-chart-empty">ยังไม่มีข้อมูลรายเดือน</div>';
+    if (deskWrap) deskWrap.innerHTML = '<div class="mp-chart-empty">ยังไม่มีข้อมูลรายเดือน</div>';
+    return;
+  }
+
+  const maxVal = Math.max(...data.map(d => d.totalPrice), 1);
+  const colsStyle = `grid-template-columns: repeat(${data.length}, minmax(0, 1fr));`;
+  const barsHtml = data.map((d, i) => {
+    const hPct = Math.max(12, Math.round((d.totalPrice / maxVal) * 100));
+    const isAct = i === mpChartActiveIncIdx;
+    return `
+      <button type="button" class="mp-bar-col ${isAct ? 'active' : ''}" onclick="selectMemberIncomeBar(${i})">
+        <span class="mp-bar-val tnum">${formatShortCompactBaht(d.totalPrice)}</span>
+        <span class="mp-bar-track"><span class="mp-bar-fill" style="height:${hPct}%;"></span></span>
+        <span class="mp-bar-lbl">${escapeHTML(d.shortMonth)}</span>
+      </button>
+    `;
+  }).join('');
+
+  if (mobWrap) { mobWrap.setAttribute('style', colsStyle); mobWrap.innerHTML = barsHtml; }
+  if (deskWrap) { deskWrap.setAttribute('style', colsStyle); deskWrap.innerHTML = barsHtml; }
+
+  const cur = data[mpChartActiveIncIdx] || data[data.length - 1];
+  const mobLbl = document.getElementById('mp-mob-inc-label');
+  const mobVal = document.getElementById('mp-mob-inc-val');
+  const mobSub = document.getElementById('mp-mob-inc-sub');
+  const mobDel = document.getElementById('mp-mob-inc-delta');
+  if (mobLbl) mobLbl.textContent = `รายได้เดือน ${cur.fullLabel}`;
+  if (mobVal) mobVal.textContent = formatNumber(cur.totalPrice);
+  if (mobSub) mobSub.textContent = `${formatNumber(cur.totalWeight)} กก. · ขาย ${cur.count} ครั้ง`;
+  if (mobDel) {
+    if (cur.deltaText) {
+      mobDel.style.display = 'inline-flex';
+      mobDel.textContent = cur.deltaText;
+      mobDel.className = `mp-delta-pill tnum is-${cur.deltaDir}`;
+    } else {
+      mobDel.style.display = 'none';
+    }
+  }
+
+  const deskVal = document.getElementById('mp-desk-inc-val');
+  const deskSub = document.getElementById('mp-desk-inc-sub');
+  const deskDel = document.getElementById('mp-desk-inc-delta');
+  if (deskVal) deskVal.textContent = formatNumber(cur.totalPrice);
+  if (deskSub) deskSub.textContent = `· ${cur.fullLabel} (${formatNumber(cur.totalWeight)} กก.)`;
+  if (deskDel) {
+    if (cur.deltaText) {
+      deskDel.style.display = 'inline-flex';
+      deskDel.textContent = cur.deltaText;
+      deskDel.className = `mp-delta-pill tnum is-${cur.deltaDir}`;
+    } else {
+      deskDel.style.display = 'none';
+    }
+  }
+}
+
+function renderMemberPriceSvg(svgEl, W, H, data, activeIdx) {
+  if (!svgEl) return;
+  if (!data || data.length === 0) {
+    svgEl.innerHTML = '';
+    return;
+  }
+  const padL = 24, padR = 24, padT = 22, padB = 22;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const rawMin = Math.min(...data.map(d => d.price));
+  const rawMax = Math.max(...data.map(d => d.price));
+  const span = rawMax - rawMin;
+  const minP = span < 0.2 ? rawMin - 1 : rawMin - span * 0.2;
+  const maxP = span < 0.2 ? rawMax + 1 : rawMax + span * 0.2;
+
+  const pts = data.map((d, i) => {
+    const x = data.length === 1 ? W / 2 : padL + (i / (data.length - 1)) * plotW;
+    const y = padT + (1 - (d.price - minP) / Math.max(0.01, maxP - minP)) * plotH;
+    return { ...d, x, y, i };
+  });
+
+  const gradId = `${svgEl.id}-grad`;
+  const gridYs = [padT, padT + plotH * 0.5, padT + plotH];
+  let pathHtml = '';
+  if (pts.length >= 2) {
+    const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+    const areaD = `${lineD} L ${pts[pts.length - 1].x.toFixed(1)} ${(H - padB).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(H - padB).toFixed(1)} Z`;
+    pathHtml = `
+      <path d="${areaD}" fill="url(#${gradId})"/>
+      <path d="${lineD}" fill="none" stroke="var(--mp-price-line, #0369A1)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    `;
+  }
+
+  let html = `
+    <defs>
+      <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0284C7" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="#0284C7" stop-opacity="0.01"/>
+      </linearGradient>
+    </defs>
+    ${gridYs.map(y => `<line x1="${padL - 8}" y1="${y}" x2="${W - padR + 8}" y2="${y}" stroke="var(--border, #E2E8F0)" stroke-dasharray="3 3" stroke-width="1"/>`).join('')}
+    ${pathHtml}
+  `;
+
+  pts.forEach(p => {
+    const isAct = p.i === activeIdx;
+    html += `
+      <g onclick="selectMemberPricePoint(${p.i})" style="cursor:pointer;">
+        <circle cx="${p.x}" cy="${p.y}" r="14" fill="transparent"/>
+        <text x="${p.x}" y="${p.y - 9}" text-anchor="middle" font-size="${isAct ? '10.5' : '9.5'}" font-weight="${isAct ? '700' : '600'}" fill="${isAct ? 'var(--mp-price-line, #0369A1)' : 'var(--text-muted, #64748B)'}" font-family="Inter, sans-serif">${p.price.toFixed(2)}</text>
+        <circle cx="${p.x}" cy="${p.y}" r="${isAct ? 5 : 3.5}" fill="${isAct ? 'var(--mp-price-line, #0369A1)' : 'var(--bg-card, #FFFFFF)'}" stroke="var(--mp-price-line, #0369A1)" stroke-width="2"/>
+        <text x="${p.x}" y="${H - 5}" text-anchor="middle" font-size="9.5" font-weight="${isAct ? '700' : '500'}" fill="${isAct ? 'var(--text-primary, #0F172A)' : 'var(--text-muted, #64748B)'}" font-family="'IBM Plex Sans Thai', sans-serif">${escapeHTML(p.axisLabel)}</text>
+      </g>
+    `;
+  });
+
+  svgEl.innerHTML = html;
+}
+
+function paintMemberPriceCharts() {
+  const data = mpChartPriceData;
+  if (!data || data.length === 0) return;
+
+  renderMemberPriceSvg(document.getElementById('mp-mob-price-svg'), 330, 116, data, mpChartActivePrcIdx);
+  renderMemberPriceSvg(document.getElementById('mp-desk-price-svg'), 430, 108, data, mpChartActivePrcIdx);
+
+  const prices = data.map(d => d.price);
+  const maxP = Math.max(...prices);
+  const minP = Math.min(...prices);
+  const avgP = prices.reduce((s, v) => s + v, 0) / prices.length;
+  const cur = data[mpChartActivePrcIdx] || data[data.length - 1];
+
+  const setT = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  setT('mp-mob-prc-label', `${cur.typeLabel} · ${cur.roundTitle}`);
+  setT('mp-mob-prc-val', cur.price.toFixed(2));
+  setT('mp-mob-prc-sub', cur.buyer && cur.buyer !== '-' ? `ผู้ประมูล: ${cur.buyer}` : 'ราคาสุทธิหลังหักค่าบริหารจัดการ');
+  setT('mp-mob-prc-max', `${maxP.toFixed(2)} ฿`);
+  setT('mp-mob-prc-avg', `${avgP.toFixed(2)} ฿`);
+  setT('mp-mob-prc-min', `${minP.toFixed(2)} ฿`);
+
+  setT('mp-desk-prc-val', cur.price.toFixed(2));
+  setT('mp-desk-prc-sub', `· ${cur.roundTitle}${cur.buyer && cur.buyer !== '-' ? ` (${cur.buyer})` : ''}`);
+  setT('mp-desk-prc-max', `${maxP.toFixed(2)} ฿`);
+  setT('mp-desk-prc-avg', `${avgP.toFixed(2)} ฿`);
+  setT('mp-desk-prc-min', `${minP.toFixed(2)} ฿`);
+
+  ['mp-mob-prc-delta', 'mp-desk-prc-delta'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (cur.deltaText) {
+      el.style.display = 'inline-flex';
+      el.textContent = cur.deltaText;
+      el.className = `mp-delta-pill tnum is-${cur.deltaDir}`;
+    } else {
+      el.style.display = 'none';
+    }
+  });
+}
+
+function selectMemberIncomeBar(idx) {
+  if (idx < 0 || idx >= mpChartMonthlyData.length) return;
+  mpChartActiveIncIdx = idx;
+  paintMemberIncomeCharts();
+}
+
+function selectMemberPricePoint(idx) {
+  if (idx < 0 || idx >= mpChartPriceData.length) return;
+  mpChartActivePrcIdx = idx;
+  paintMemberPriceCharts();
+}
+
+function switchMemberChartTab(tab) {
+  mpChartActiveMobTab = tab === 'price' ? 'price' : 'income';
+  const btnInc = document.getElementById('mp-mob-seg-income');
+  const btnPrc = document.getElementById('mp-mob-seg-price');
+  const paneInc = document.getElementById('mp-mob-chart-pane-income');
+  const panePrc = document.getElementById('mp-mob-chart-pane-price');
+  if (btnInc) btnInc.classList.toggle('active', mpChartActiveMobTab === 'income');
+  if (btnPrc) btnPrc.classList.toggle('active', mpChartActiveMobTab === 'price');
+  if (paneInc) paneInc.style.display = mpChartActiveMobTab === 'income' ? '' : 'none';
+  if (panePrc) panePrc.style.display = mpChartActiveMobTab === 'price' ? '' : 'none';
+}
+
+window.renderMemberPortalCharts = renderMemberPortalCharts;
+window.selectMemberIncomeBar = selectMemberIncomeBar;
+window.selectMemberPricePoint = selectMemberPricePoint;
+window.switchMemberChartTab = switchMemberChartTab;
 
 function scrollToMemberHistory() {
   const target = document.getElementById('mp-sales-history-card') || document.getElementById('mp-mobile-cards') || document.getElementById('mp-history-table-body');
@@ -2258,6 +2613,12 @@ function navigateTo(section) {
     return;
   }
 
+  // Check Super Admin Feature Flag for Store POS section
+  if (section === 'store-inventory' && typeof isFeatureEnabled === 'function' && !isFeatureEnabled('store_pos')) {
+    showToast('โมดูลร้านค้า/เคมีภัณฑ์ ยังไม่เปิดใช้งานในแพ็กเกจนี้', 'info');
+    return;
+  }
+
   // ล้างสถานะการแก้ไขบิลค้างไว้เมื่อเปลี่ยนไปหน้าอื่น
   if (currentSection === 'purchase' && section !== 'purchase' && typeof window.resetPurchaseStateOnLeave === 'function') {
     window.resetPurchaseStateOnLeave();
@@ -2696,6 +3057,30 @@ async function renderSettings() {
 }
 
 // ========== LICENSE, MAINTENANCE RENEWAL & SUPER ADMIN CONTROL ==========
+const DEFAULT_FEATURE_FLAGS = {
+  store_pos: true,
+  member_portal: true,
+  member_shares: true,
+  member_charts: true
+};
+
+const FEATURE_FLAG_KEYS = ['store_pos', 'member_portal', 'member_shares', 'member_charts'];
+
+const SUPER_ADMIN_FEATURE_PRESETS = {
+  starter: {
+    plan_name: 'แพ็กเกจเริ่มต้น (รับซื้อยางหน้าลาน)',
+    features: { store_pos: false, member_portal: false, member_shares: false, member_charts: false }
+  },
+  standard: {
+    plan_name: 'แพ็กเกจมาตรฐาน + ร้านค้า POS',
+    features: { store_pos: true, member_portal: true, member_shares: true, member_charts: false }
+  },
+  pro: {
+    plan_name: 'แพ็กเกจครบชุด Pro (เปิดทุกฟีเจอร์)',
+    features: { store_pos: true, member_portal: true, member_shares: true, member_charts: true }
+  }
+};
+
 const DEFAULT_LICENSE_CONFIG = {
   status: 'active', // 'active' | 'warn' | 'readonly_lock'
   plan_name: 'สิทธิ์ใช้งานจริง (ฟรีค่าดูแลปีแรก)',
@@ -2704,7 +3089,8 @@ const DEFAULT_LICENSE_CONFIG = {
   warn_days: 30,
   support_name: 'ผู้ดูแลระบบ',
   support_phone: '',
-  note: 'ค่าดูแลระบบและสำรองข้อมูลรายปี รอบถัดไป มกราคม 2571'
+  note: 'ค่าดูแลระบบและสำรองข้อมูลรายปี รอบถัดไป มกราคม 2571',
+  features: { ...DEFAULT_FEATURE_FLAGS }
 };
 
 let licenseBannerDismissed = false;
@@ -2726,10 +3112,120 @@ function getLicenseConfig() {
   } catch (e) {
     parsed = {};
   }
+  const safeParsed = (parsed && typeof parsed === 'object') ? parsed : {};
+  const mergedFeatures = {
+    ...DEFAULT_FEATURE_FLAGS,
+    ...(safeParsed.features && typeof safeParsed.features === 'object' ? safeParsed.features : {})
+  };
   return {
     ...DEFAULT_LICENSE_CONFIG,
-    ...(parsed && typeof parsed === 'object' ? parsed : {})
+    ...safeParsed,
+    features: mergedFeatures
   };
+}
+
+function isFeatureEnabled(key) {
+  const cfg = getLicenseConfig();
+  if (!cfg.features || typeof cfg.features !== 'object') return true;
+  return cfg.features[key] !== false;
+}
+
+function updateFeatureFlagsCounterUI(activePresetName = null) {
+  let enabledCount = 0;
+  FEATURE_FLAG_KEYS.forEach(k => {
+    const cb = document.getElementById(`ff-toggle-${k}`);
+    if (cb && cb.checked) enabledCount++;
+  });
+  const total = FEATURE_FLAG_KEYS.length;
+  const grpCount = document.getElementById('ff-group-count');
+  const footPill = document.getElementById('ff-enabled-count-pill');
+  if (grpCount) grpCount.textContent = `${enabledCount} / ${total} เปิดอยู่`;
+  if (footPill) footPill.textContent = `เปิดใช้งาน ${enabledCount} / ${total} ฟีเจอร์`;
+
+  ['starter', 'standard', 'pro'].forEach(pName => {
+    const btn = document.getElementById(`ff-preset-${pName}`);
+    if (!btn) return;
+    if (activePresetName) {
+      btn.classList.toggle('active', pName === activePresetName);
+    } else {
+      const presetFlags = SUPER_ADMIN_FEATURE_PRESETS[pName].features;
+      const matches = FEATURE_FLAG_KEYS.every(k => {
+        const cb = document.getElementById(`ff-toggle-${k}`);
+        return cb ? Boolean(cb.checked) === Boolean(presetFlags[k]) : true;
+      });
+      btn.classList.toggle('active', matches);
+    }
+  });
+}
+
+function onFeatureFlagToggleChange() {
+  updateFeatureFlagsCounterUI(null);
+}
+
+function applySuperAdminFeaturePreset(presetName) {
+  const preset = SUPER_ADMIN_FEATURE_PRESETS[presetName];
+  if (!preset) return;
+  const fPlan = document.getElementById('lic-edit-plan');
+  if (fPlan) fPlan.value = preset.plan_name;
+  FEATURE_FLAG_KEYS.forEach(k => {
+    const cb = document.getElementById(`ff-toggle-${k}`);
+    if (cb) cb.checked = Boolean(preset.features[k]);
+  });
+  updateFeatureFlagsCounterUI(presetName);
+}
+
+function applyFeatureFlagsUI() {
+  const storeOn = isFeatureEnabled('store_pos');
+  const memberPortalOn = isFeatureEnabled('member_portal');
+  const sharesOn = isFeatureEnabled('member_shares');
+  const chartsOn = isFeatureEnabled('member_charts');
+
+  // 1. Store POS navigation visibility & active-section guard
+  const navStore = document.getElementById('nav-store-inventory');
+  const mnavStore = document.getElementById('mnav-store-inventory');
+  if (navStore) navStore.style.display = storeOn ? '' : 'none';
+  if (mnavStore) mnavStore.style.display = storeOn ? '' : 'none';
+  if (!storeOn && currentSection === 'store-inventory' && typeof navigateTo === 'function') {
+    navigateTo('dashboard');
+  }
+
+  // 2. Member Portal login switcher visibility
+  const roleBtnMember = document.getElementById('role-btn-member');
+  if (roleBtnMember) roleBtnMember.style.display = memberPortalOn ? '' : 'none';
+  if (!memberPortalOn) {
+    const mForm = document.getElementById('member-login-form');
+    if (mForm && mForm.style.display !== 'none' && typeof switchLoginRole === 'function') {
+      switchLoginRole('staff');
+    }
+  }
+
+  // 3. Member Portal "หุ้นของฉัน" tab visibility (Desktop + Mobile)
+  const dnavShares = document.getElementById('mp-dnav-shares');
+  const mtabShares = document.getElementById('mp-mtab-shares');
+  const mobNav = document.getElementById('mp-mobile-bottom-nav');
+  if (dnavShares) dnavShares.style.display = sharesOn ? '' : 'none';
+  if (mtabShares) mtabShares.style.display = sharesOn ? '' : 'none';
+  if (mobNav) mobNav.classList.toggle('mp-mob-nav-3cols', !sharesOn);
+  if (!sharesOn) {
+    const dPaneShares = document.getElementById('mp-dpane-shares');
+    const mPaneShares = document.getElementById('mp-mob-pane-shares');
+    if (dPaneShares && dPaneShares.classList.contains('active') && typeof switchMemberDesktopTab === 'function') {
+      switchMemberDesktopTab('home');
+    }
+    if (mPaneShares && mPaneShares.classList.contains('active') && typeof switchMemberMobileTab === 'function') {
+      switchMemberMobileTab('home');
+    }
+  }
+
+  // 4. Feature #7 Member Charts visibility
+  const mobCharts = document.getElementById('mp-mob-charts-card');
+  const deskCharts = document.getElementById('mp-desk-charts-grid');
+  if (!chartsOn) {
+    if (mobCharts) mobCharts.style.display = 'none';
+    if (deskCharts) deskCharts.style.display = 'none';
+  } else if (typeof renderMemberPortalCharts === 'function' && Array.isArray(currentMemberPortalTxList) && currentMemberPortalTxList.length > 0) {
+    renderMemberPortalCharts(currentMemberPortalTxList, currentMemberPortalRoundMap);
+  }
 }
 
 function formatThaiLicenseDate(isoDate) {
@@ -2830,8 +3326,16 @@ function renderLicenseStatusUI() {
       if (fSupName) fSupName.value = cfg.support_name || '';
       if (fSupPhone) fSupPhone.value = cfg.support_phone || '';
       if (fNote) fNote.value = cfg.note || '';
+      FEATURE_FLAG_KEYS.forEach(k => {
+        const cb = document.getElementById(`ff-toggle-${k}`);
+        if (cb) cb.checked = cfg.features?.[k] !== false;
+      });
+      updateFeatureFlagsCounterUI(null);
     }
   }
+
+  // Always sync live Feature Flags visibility across the entire app (Admin + Member Portal + Login)
+  applyFeatureFlagsUI();
 
   // 3. Polite Global Top Banner (Admin/Staff workspace ONLY — never on Member Portal)
   const banner = document.getElementById('license-renewal-banner');
@@ -2884,6 +3388,12 @@ async function saveLicenseConfig() {
     if (typeof showToast === 'function') showToast('เฉพาะผู้ดูแลระบบหลัก (Super Admin) เท่านั้นที่แก้ไขสิทธิ์ระบบได้', 'error');
     return;
   }
+  const featuresObj = {};
+  FEATURE_FLAG_KEYS.forEach(k => {
+    const cb = document.getElementById(`ff-toggle-${k}`);
+    featuresObj[k] = cb ? Boolean(cb.checked) : true;
+  });
+
   const newCfg = {
     status: document.getElementById('lic-edit-status')?.value || 'active',
     plan_name: document.getElementById('lic-edit-plan')?.value?.trim() || DEFAULT_LICENSE_CONFIG.plan_name,
@@ -2892,7 +3402,8 @@ async function saveLicenseConfig() {
     warn_days: Math.max(0, parseInt(document.getElementById('lic-edit-warn-days')?.value, 10) || 0),
     support_name: document.getElementById('lic-edit-support-name')?.value?.trim() || '',
     support_phone: document.getElementById('lic-edit-support-phone')?.value?.trim() || '',
-    note: document.getElementById('lic-edit-note')?.value?.trim() || ''
+    note: document.getElementById('lic-edit-note')?.value?.trim() || '',
+    features: featuresObj
   };
   const jsonStr = JSON.stringify(newCfg);
   licenseBannerDismissed = false;
@@ -2956,6 +3467,10 @@ window.checkLicenseWriteAllowed = checkLicenseWriteAllowed;
 window.renderLicenseStatusUI = renderLicenseStatusUI;
 window.dismissLicenseBanner = dismissLicenseBanner;
 window.saveLicenseConfig = saveLicenseConfig;
+window.isFeatureEnabled = isFeatureEnabled;
+window.applyFeatureFlagsUI = applyFeatureFlagsUI;
+window.applySuperAdminFeaturePreset = applySuperAdminFeaturePreset;
+window.onFeatureFlagToggleChange = onFeatureFlagToggleChange;
 
 async function saveSettings() {
   if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;

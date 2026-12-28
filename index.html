@@ -1389,10 +1389,87 @@
                       </div>
                     </div>
                   </div>
+
+                  <!-- Super Admin Feature Flags Control Panel (Stored inside settings.license_config JSON — Zero SQL migration) -->
+                  <div class="settings-v2-sec" style="border-top: 1px solid var(--border);">
+                    <div class="settings-v2-split">
+                      <div class="settings-v2-label">
+                        <h3 style="color:var(--green, #059669);">เปิด-ปิดฟีเจอร์ตามแพ็กเกจ</h3>
+                        <p>ควบคุมโมดูลที่ลูกค้ากลุ่มนี้ใช้งานได้แบบเรียลไทม์ มีผลทันทีทั้งคอมหน้าลานและเว็บแอพสมาชิก โดยไม่ต้องลงโปรแกรมใหม่</p>
+                        <div class="ff-preset-box">
+                          <div class="ff-preset-lbl">ชุดแพ็กเกจด่วน (1 คลิก)</div>
+                          <button type="button" id="ff-preset-starter" class="ff-preset-btn" onclick="applySuperAdminFeaturePreset('starter')">
+                            <span>แพ็กเกจเริ่มต้น</span>
+                            <small>ชั่งยางอย่างเดียว</small>
+                          </button>
+                          <button type="button" id="ff-preset-standard" class="ff-preset-btn" onclick="applySuperAdminFeaturePreset('standard')">
+                            <span>มาตรฐาน + POS</span>
+                            <small>ชั่ง + ร้านปุ๋ย + สมาชิก</small>
+                          </button>
+                          <button type="button" id="ff-preset-pro" class="ff-preset-btn" onclick="applySuperAdminFeaturePreset('pro')">
+                            <span>ครบชุด Pro</span>
+                            <small>เปิดทุกฟีเจอร์</small>
+                          </button>
+                        </div>
+                      </div>
+                      <div class="settings-v2-fields">
+                        <div class="ff-group-hdr">
+                          <span>รายการโมดูลและฟีเจอร์ที่ควบคุมได้ทันที</span>
+                          <span id="ff-group-count" class="tnum">4 / 4 เปิดอยู่</span>
+                        </div>
+                        <div class="ff-list">
+                          <div class="ff-row">
+                            <div class="ff-row-info">
+                              <div class="ff-row-title">ร้านค้า / เคมีภัณฑ์ (POS) <span class="ff-tag-core">โมดูลหลัก</span></div>
+                              <div class="ff-row-desc">ซ่อนหรือเปิดเมนูร้านขายปุ๋ย/กรด และระบบสต็อกบนแถบเมนูทันที</div>
+                            </div>
+                            <label class="ff-switch" aria-label="เปิดปิดร้านค้า POS">
+                              <input type="checkbox" id="ff-toggle-store_pos" checked onchange="onFeatureFlagToggleChange()">
+                              <span class="ff-slider"></span>
+                            </label>
+                          </div>
+                          <div class="ff-row">
+                            <div class="ff-row-info">
+                              <div class="ff-row-title">เว็บแอพพอร์ทัลสมาชิก (มือถือ &amp; คอม) <span class="ff-tag-core">โมดูลหลัก</span></div>
+                              <div class="ff-row-desc">ให้สมาชิกเข้าสู่ระบบดูประวัติขายยางและใบเสร็จออนไลน์ได้ด้วยตนเอง</div>
+                            </div>
+                            <label class="ff-switch" aria-label="เปิดปิดพอร์ทัลสมาชิก">
+                              <input type="checkbox" id="ff-toggle-member_portal" checked onchange="onFeatureFlagToggleChange()">
+                              <span class="ff-slider"></span>
+                            </label>
+                          </div>
+                          <div class="ff-row">
+                            <div class="ff-row-info">
+                              <div class="ff-row-title">แท็บ “หุ้นของฉัน” บนหน้าสมาชิก <span class="ff-tag-core">โมดูลหลัก</span></div>
+                              <div class="ff-row-desc">แสดงหรือซ่อนเมนูหุ้นและปันผลทั้งฝั่งมือถือและคอมพิวเตอร์ของสมาชิก</div>
+                            </div>
+                            <label class="ff-switch" aria-label="เปิดปิดแท็บหุ้นของฉัน">
+                              <input type="checkbox" id="ff-toggle-member_shares" checked onchange="onFeatureFlagToggleChange()">
+                              <span class="ff-slider"></span>
+                            </label>
+                          </div>
+                          <div class="ff-row">
+                            <div class="ff-row-info">
+                              <div class="ff-row-title">กราฟราคายางย้อนหลัง &amp; รายได้รายเดือน (#7) <span class="ff-tag-addon">อัปเกรด</span></div>
+                              <div class="ff-row-desc">แสดงกราฟแท่งรายได้ 6 เดือนล่าสุด และกราฟเส้นแนวโน้มราคายางในหน้าสมาชิก</div>
+                            </div>
+                            <label class="ff-switch" aria-label="เปิดปิดกราฟสมาชิก">
+                              <input type="checkbox" id="ff-toggle-member_charts" checked onchange="onFeatureFlagToggleChange()">
+                              <span class="ff-slider"></span>
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
                   <div class="settings-v2-foot">
-                    <span class="settings-v2-foot-hint">เฉพาะผู้ดูแลระบบหลักเท่านั้นที่สามารถบันทึกสถานะสิทธิ์ส่วนนี้ได้</span>
+                    <div class="ff-foot-summary">
+                      <span id="ff-enabled-count-pill" class="ff-count-pill tnum">เปิดใช้งาน 4 / 4 ฟีเจอร์</span>
+                      <span class="settings-v2-foot-hint">เฉพาะผู้ดูแลระบบหลักเท่านั้นที่สามารถบันทึกสิทธิ์และฟีเจอร์ส่วนนี้ได้</span>
+                    </div>
                     <button type="button" class="btn btn-primary" onclick="saveLicenseConfig()" style="padding:10px 24px; font-weight:600;">
-                      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกสถานะสิทธิ์ระบบ
+                      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกสิทธิ์และฟีเจอร์ระบบ
                     </button>
                   </div>
                 </div>
@@ -1817,6 +1894,52 @@
             </div>
           </div>
 
+          <!-- FEATURE #7: DESKTOP MEMBER CHARTS (Monthly Income + Rubber Price Trend) -->
+          <div id="mp-desk-charts-grid" class="mp-desk-charts-grid" style="display:none;">
+            <div class="mp-desk-card mp-chart-card">
+              <div class="mp-chart-head">
+                <div>
+                  <div class="mp-chart-title">
+                    <svg class="lucide lucide-sm" style="color:var(--green, #059669);" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                    <span>รายได้ขายยางรายเดือน (6 เดือนล่าสุด)</span>
+                  </div>
+                  <div class="mp-chart-val-row">
+                    <span id="mp-desk-inc-val" class="mp-chart-big tnum">0.00</span>
+                    <span class="mp-chart-unit">บาท</span>
+                    <span id="mp-desk-inc-sub" class="mp-chart-sub tnum">-</span>
+                  </div>
+                </div>
+                <span id="mp-desk-inc-delta" class="mp-delta-pill tnum" style="display:none;"></span>
+              </div>
+              <div id="mp-desk-bar-chart" class="mp-bar-chart-wrap"></div>
+            </div>
+
+            <div class="mp-desk-card mp-chart-card">
+              <div class="mp-chart-head">
+                <div>
+                  <div class="mp-chart-title">
+                    <svg class="lucide lucide-sm" style="color:#0369A1;" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                    <span>แนวโน้มราคายางสุทธิย้อนหลัง (บาท/กก.)</span>
+                  </div>
+                  <div class="mp-chart-val-row">
+                    <span id="mp-desk-prc-val" class="mp-chart-big mp-chart-big-blue tnum">0.00</span>
+                    <span class="mp-chart-unit">บาท/กก.</span>
+                    <span id="mp-desk-prc-sub" class="mp-chart-sub">-</span>
+                  </div>
+                </div>
+                <span id="mp-desk-prc-delta" class="mp-delta-pill tnum" style="display:none;"></span>
+              </div>
+              <div class="mp-line-chart-wrap">
+                <svg id="mp-desk-price-svg" class="mp-price-svg" viewBox="0 0 430 108"></svg>
+              </div>
+              <div class="mp-price-foot-row">
+                <span>สูงสุด: <strong id="mp-desk-prc-max" class="tnum">-</strong></span>
+                <span>เฉลี่ย: <strong id="mp-desk-prc-avg" class="tnum">-</strong></span>
+                <span>ต่ำสุด: <strong id="mp-desk-prc-min" class="tnum">-</strong></span>
+              </div>
+            </div>
+          </div>
+
           <div class="mp-desk-card">
             <div class="mp-desk-card-hdr">
               <div>
@@ -2030,6 +2153,51 @@
             <div class="mp-mob-metric-right">
               <div style="font-size: 0.75rem; color: var(--text-muted, #64748B);">จำนวนครั้งที่ขาย</div>
               <div id="mp-mob-hero-cnt" style="font-size: 1.02rem; font-weight: 700; margin-top: 2px;">0 <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted, #64748B);">ครั้ง</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- FEATURE #7: MOBILE MEMBER CHARTS CARD (2-Tab: Income & Price Trend) -->
+        <section id="mp-mob-charts-card" class="mp-mob-chart-card" style="display:none;">
+          <div class="mp-chart-seg">
+            <button type="button" id="mp-mob-seg-income" class="mp-chart-seg-btn active" onclick="switchMemberChartTab('income')">รายได้รายเดือน</button>
+            <button type="button" id="mp-mob-seg-price" class="mp-chart-seg-btn" onclick="switchMemberChartTab('price')">แนวโน้มราคายาง</button>
+          </div>
+
+          <div id="mp-mob-chart-pane-income">
+            <div class="mp-chart-head" style="margin-top: 12px;">
+              <div>
+                <div id="mp-mob-inc-label" class="mp-chart-sub-top">รายได้รายเดือน</div>
+                <div class="mp-chart-val-row">
+                  <span id="mp-mob-inc-val" class="mp-chart-big tnum">0.00</span>
+                  <span class="mp-chart-unit">บาท</span>
+                </div>
+                <div id="mp-mob-inc-sub" class="mp-chart-sub tnum" style="margin-top:2px;">-</div>
+              </div>
+              <span id="mp-mob-inc-delta" class="mp-delta-pill tnum" style="display:none;"></span>
+            </div>
+            <div id="mp-mob-bar-chart" class="mp-bar-chart-wrap"></div>
+          </div>
+
+          <div id="mp-mob-chart-pane-price" style="display:none;">
+            <div class="mp-chart-head" style="margin-top: 12px;">
+              <div>
+                <div id="mp-mob-prc-label" class="mp-chart-sub-top">ราคายางสุทธิล่าสุด</div>
+                <div class="mp-chart-val-row">
+                  <span id="mp-mob-prc-val" class="mp-chart-big mp-chart-big-blue tnum">0.00</span>
+                  <span class="mp-chart-unit">บาท/กก.</span>
+                </div>
+                <div id="mp-mob-prc-sub" class="mp-chart-sub" style="margin-top:2px;">-</div>
+              </div>
+              <span id="mp-mob-prc-delta" class="mp-delta-pill tnum" style="display:none;"></span>
+            </div>
+            <div class="mp-line-chart-wrap">
+              <svg id="mp-mob-price-svg" class="mp-price-svg" viewBox="0 0 330 116"></svg>
+            </div>
+            <div class="mp-price-stats-grid">
+              <div><div class="mp-pstat-k">สูงสุด</div><div id="mp-mob-prc-max" class="mp-pstat-v tnum">-</div></div>
+              <div><div class="mp-pstat-k">เฉลี่ย</div><div id="mp-mob-prc-avg" class="mp-pstat-v tnum">-</div></div>
+              <div><div class="mp-pstat-k">ต่ำสุด</div><div id="mp-mob-prc-min" class="mp-pstat-v tnum">-</div></div>
             </div>
           </div>
         </section>
