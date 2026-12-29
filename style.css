@@ -6794,6 +6794,249 @@ body[data-theme="industrial-dark"] #section-settings .settings-v2-box-ok {
   }
 }
 
+/* ===== MEMBER SHARES REGISTRY & UNLOCKED MEMBER SHARES UI ===== */
+.members-subtabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-secondary, #FFFFFF);
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 10px;
+  padding: 4px;
+  margin-bottom: 16px;
+}
+.members-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #64748B);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.members-subtab:hover {
+  color: var(--text-primary, #0F172A);
+  background: var(--bg-tertiary, #F1F5F9);
+}
+.members-subtab.active {
+  background: rgba(5, 150, 105, 0.1);
+  color: var(--primary-light, #059669);
+  border-color: rgba(5, 150, 105, 0.28);
+}
+.members-pane {
+  display: none;
+}
+.members-pane.active {
+  display: block;
+}
+.member-share-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(5, 150, 105, 0.1);
+  border: 1px solid rgba(5, 150, 105, 0.25);
+  color: var(--primary-light, #059669);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.shares-rule-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: rgba(5, 150, 105, 0.07);
+  border: 1px solid rgba(5, 150, 105, 0.24);
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+.shares-rule-info {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  color: var(--text-secondary, #334155);
+}
+.shares-rule-info strong {
+  color: var(--primary-light, #059669);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.shares-rule-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.shares-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.shares-kpi-card {
+  background: var(--bg-secondary, #FFFFFF);
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.shares-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted, #64748B);
+}
+.shares-kpi-value {
+  font-size: 1.42rem;
+  font-weight: 800;
+  color: var(--text-primary, #0F172A);
+  margin-top: 4px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.shares-kpi-value.accent {
+  color: var(--primary-light, #059669);
+}
+.shares-kpi-unit {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-muted, #64748B);
+  margin-left: 4px;
+}
+.shares-kpi-foot {
+  font-size: 0.75rem;
+  color: var(--text-muted, #64748B);
+  margin-top: 4px;
+}
+.shares-table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border, #E2E8F0);
+}
+.shares-table-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary, #0F172A);
+}
+.shares-modal-preview {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-tertiary, #F1F5F9);
+  border: 1px solid var(--border, #E2E8F0);
+  font-size: 0.85rem;
+  color: var(--text-secondary, #334155);
+}
+.shares-modal-preview strong {
+  color: var(--primary-light, #059669);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mobile Member Portal Live Shares */
+.mp-mob-share-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(5, 150, 105, 0.1);
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  color: var(--primary-light, #059669);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mp-mob-share-info-list {
+  padding: 0 !important;
+}
+.mp-mob-share-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border, #E5E7EB);
+  font-size: 0.86rem;
+}
+.mp-mob-share-info-row:last-child {
+  border-bottom: none;
+}
+.mp-mob-share-info-k {
+  color: var(--text-muted, #64748B);
+}
+.mp-mob-share-info-v {
+  color: var(--text-primary, #0F172A);
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.mp-mob-share-notice-box {
+  margin: 14px 16px 20px;
+  background: var(--bg-secondary, #FFFFFF);
+  border: 1px solid var(--border, #E5E7EB);
+  border-radius: 12px;
+  padding: 14px;
+}
+.mp-mob-share-notice-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-primary, #0F172A);
+  margin-bottom: 4px;
+}
+.mp-mob-share-notice-desc {
+  font-size: 0.78rem;
+  color: var(--text-muted, #64748B);
+  line-height: 1.5;
+}
+body[data-theme="industrial-dark"] .members-subtabs,
+body[data-theme="industrial-dark"] .shares-kpi-card,
+body[data-theme="industrial-dark"] .mp-mob-share-notice-box {
+  background: #181A1F;
+  border-color: #2A2E37;
+}
+body[data-theme="industrial-dark"] .shares-rule-strip {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.28);
+}
+body[data-theme="industrial-dark"] .shares-rule-info {
+  color: #CBD5E1;
+}
+body[data-theme="industrial-dark"] .mp-mob-share-info-row {
+  border-color: #2A2E37;
+}
+body[data-theme="industrial-dark"] .mp-mob-share-info-v {
+  color: #F8FAFC;
+}
+@media (max-width: 768px) {
+  .shares-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .members-subtabs {
+    display: flex;
+    width: 100%;
+  }
+  .members-subtab {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
 /* Universal Print Immunity: Force white background & black text when printing regardless of active theme */
 @media print {
   body, body[data-theme="minimal-pos"], body[data-theme="agro-fintech"], body[data-theme="industrial-dark"] {

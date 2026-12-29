@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="shortcut icon" href="assets/favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=1.3.33b">
+  <link rel="stylesheet" href="style.css?v=1.3.33c">
   <script>
     (function() {
       try {
@@ -378,45 +378,121 @@
       <div class="section" id="section-members">
         <div class="section-header">
           <h2><svg class="lucide" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> จัดการสมาชิก</h2>
-          <p>เพิ่ม แก้ไข ลบ และค้นหาสมาชิกลานยาง</p>
+          <p>เพิ่ม แก้ไข ลบ ค้นหาสมาชิกลานยาง และจัดการข้อมูลหุ้นของสมาชิก</p>
         </div>
 
-        <div class="toolbar">
-          <div class="search-box">
-            <input type="text" id="member-search" placeholder="ค้นหาจากรหัสหรือชื่อ..." oninput="searchMembers(this.value)">
-          </div>
-          <div class="member-count-badge" id="member-total-badge" style="display:inline-flex; align-items:center; gap:8px; padding:7px 14px; background:rgba(16, 185, 129, 0.12); border:1px solid rgba(16, 185, 129, 0.28); border-radius:10px; color:var(--primary-light, #059669); font-weight:600; font-size:0.88rem; white-space:nowrap;">
-            <span><svg class="lucide" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> สมาชิกทั้งหมด:</span>
-            <span id="member-total-count" style="background:#059669; color:#ffffff; padding:2px 8px; border-radius:10px; font-weight:800; font-size:0.85rem;">0 คน</span>
-          </div>
-          <button class="btn btn-warning" onclick="openAdminBankRequestsModal()" id="btn-admin-bank-requests">
-            <svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> คำขอเปลี่ยนเลขบัญชี (<span id="admin-pending-bank-count">0</span>)
+        <!-- Members Sub-Tabs (รายชื่อสมาชิก / ข้อมูลหุ้นสมาชิก) -->
+        <div class="members-subtabs" id="members-subtabs-bar">
+          <button type="button" id="members-subtab-btn-list" class="members-subtab active" onclick="switchMembersSubTab('list')">
+            <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            รายชื่อสมาชิก
           </button>
-          <button class="btn btn-primary" onclick="openMemberModal()">
-            <svg class="lucide" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg> เพิ่มสมาชิก
+          <button type="button" id="members-subtab-btn-shares" class="members-subtab" onclick="switchMembersSubTab('shares')">
+            <svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5a3 3 0 0 0-5.5 1.5c0 2 5 2 5 4a3 3 0 0 1-5.5 1.5"/><path d="M12 6v2m0 8v2"/></svg>
+            ข้อมูลหุ้นสมาชิก
           </button>
         </div>
 
-        <div class="glass-card">
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>รหัส</th>
-                  <th>ชื่อ-นามสกุล</th>
-                  <th>เบอร์โทร</th>
-                  <th>เลขที่บัญชี</th>
-                  <th>ประวัติการขาย</th>
-                  <th>วันที่สมัคร</th>
-                  <th>จัดการ</th>
-                </tr>
-              </thead>
-              <tbody id="members-table-body"></tbody>
-            </table>
+        <!-- SUB-PANE 1: MEMBERS LIST -->
+        <div id="members-pane-list" class="members-pane active">
+          <div class="toolbar">
+            <div class="search-box">
+              <input type="text" id="member-search" placeholder="ค้นหาจากรหัสหรือชื่อ..." oninput="searchMembers(this.value)">
+            </div>
+            <div class="member-count-badge" id="member-total-badge" style="display:inline-flex; align-items:center; gap:8px; padding:7px 14px; background:rgba(16, 185, 129, 0.12); border:1px solid rgba(16, 185, 129, 0.28); border-radius:10px; color:var(--primary-light, #059669); font-weight:600; font-size:0.88rem; white-space:nowrap;">
+              <span><svg class="lucide" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> สมาชิกทั้งหมด:</span>
+              <span id="member-total-count" style="background:#059669; color:#ffffff; padding:2px 8px; border-radius:10px; font-weight:800; font-size:0.85rem;">0 คน</span>
+            </div>
+            <button class="btn btn-warning" onclick="openAdminBankRequestsModal()" id="btn-admin-bank-requests">
+              <svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg> คำขอเปลี่ยนเลขบัญชี (<span id="admin-pending-bank-count">0</span>)
+            </button>
+            <button class="btn btn-primary" onclick="openMemberModal()">
+              <svg class="lucide" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg> เพิ่มสมาชิก
+            </button>
           </div>
-          <div class="empty-state" id="members-empty" style="display:none;">
-            <div class="empty-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
-            <p>ยังไม่มีสมาชิก กดปุ่ม "เพิ่มสมาชิก" เพื่อเริ่มต้น</p>
+
+          <div class="glass-card">
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>รหัส</th>
+                    <th>ชื่อ-นามสกุล</th>
+                    <th>เบอร์โทร</th>
+                    <th>เลขที่บัญชี</th>
+                    <th style="text-align:center;">หุ้น</th>
+                    <th>ประวัติการขาย</th>
+                    <th>วันที่สมัคร</th>
+                    <th>จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="members-table-body"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="members-empty" style="display:none;">
+              <div class="empty-icon"><svg class="lucide" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+              <p>ยังไม่มีสมาชิก กดปุ่ม "เพิ่มสมาชิก" เพื่อเริ่มต้น</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-PANE 2: MEMBER SHARES REGISTRY -->
+        <div id="members-pane-shares" class="members-pane">
+          <div class="shares-rule-strip">
+            <div class="shares-rule-info">
+              <span>กติกาหุ้นมาตรฐาน: <strong id="shares-rule-std-lbl">5 หุ้น / คน</strong></span>
+              <span>ราคาต่อหุ้น: <strong id="shares-rule-par-lbl">100.00 บาท</strong></span>
+              <span>ทุนเรือนหุ้นต่อคน: <strong id="shares-rule-total-lbl">500.00 บาท</strong></span>
+            </div>
+            <div class="shares-rule-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-share-rule-config" onclick="openShareRuleModal()">ตั้งค่าราคา/จำนวนหุ้น</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-share-bulk-assign" onclick="confirmBulkAssignShares()">กำหนด 5 หุ้นให้สมาชิกทุกคน</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="exportMemberSharesExcel()">ส่งออก Excel</button>
+            </div>
+          </div>
+
+          <div class="shares-kpi-grid">
+            <div class="shares-kpi-card">
+              <div class="shares-kpi-label">สมาชิกที่มีข้อมูลหุ้น</div>
+              <div class="shares-kpi-value"><span id="shares-kpi-holders">0</span><span class="shares-kpi-unit">/ <span id="shares-kpi-total-members">0</span> คน</span></div>
+              <div class="shares-kpi-foot">นับสมาชิกที่ถือครองตั้งแต่ 1 หุ้นขึ้นไป</div>
+            </div>
+            <div class="shares-kpi-card">
+              <div class="shares-kpi-label">จำนวนหุ้นรวมทั้งหมด</div>
+              <div class="shares-kpi-value"><span id="shares-kpi-total-shares">0</span><span class="shares-kpi-unit">หุ้น</span></div>
+              <div class="shares-kpi-foot" id="shares-kpi-std-foot">มาตรฐาน 5 หุ้นต่อสมาชิก 1 คน</div>
+            </div>
+            <div class="shares-kpi-card">
+              <div class="shares-kpi-label">ทุนเรือนหุ้นรวมทั้งกลุ่ม</div>
+              <div class="shares-kpi-value accent"><span id="shares-kpi-total-value">0.00</span><span class="shares-kpi-unit">บาท</span></div>
+              <div class="shares-kpi-foot" id="shares-kpi-par-foot">คำนวณจากหุ้นละ 100.00 บาท</div>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="shares-table-head">
+              <div class="shares-table-title">ตารางข้อมูลหุ้นของสมาชิก</div>
+              <div class="search-box" style="max-width:300px; margin:0;">
+                <input type="text" id="member-shares-search" placeholder="ค้นหารหัส หรือ ชื่อสมาชิก..." oninput="renderMemberSharesTable(this.value)">
+              </div>
+            </div>
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="width:100px;">รหัสสมาชิก</th>
+                    <th>ชื่อ-นามสกุล</th>
+                    <th style="text-align:center; width:150px;">จำนวนหุ้น</th>
+                    <th style="text-align:right; width:180px;">มูลค่าหุ้น (บาท)</th>
+                    <th style="text-align:right; width:150px;">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="member-shares-table-body"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="member-shares-empty" style="display:none;">
+              <p>ไม่พบข้อมูลหุ้นสมาชิกที่ค้นหา</p>
+            </div>
           </div>
         </div>
       </div>
@@ -2030,46 +2106,37 @@
           </div>
         </section>
 
-        <!-- DESKTOP PANE 3: SHARES (Matches Mobile Translucent White Veil + Option 2 Icon) -->
+        <!-- DESKTOP PANE 3: SHARES (Live Shareholding View) -->
         <section id="mp-dpane-shares" class="mp-desk-pane">
           <div class="mp-desk-head">
             <div>
-              <h1 class="mp-desk-title">หุ้นและเงินปันผลของฉัน</h1>
-              <p class="mp-desk-sub">ตรวจสอบจำนวนหุ้นสะสม เงินปันผล และเงินเฉลี่ยคืนประจำปี</p>
+              <h1 class="mp-desk-title">หุ้นของฉัน</h1>
+              <p class="mp-desk-sub">ตรวจสอบจำนวนหุ้นสะสมและมูลค่าทุนเรือนหุ้นของคุณกับทางกลุ่ม</p>
             </div>
           </div>
 
           <div class="mp-desk-shares-wrap">
-            <div class="mp-desk-kpi-grid" style="opacity:0.45;">
+            <div class="mp-desk-kpi-grid">
               <div class="mp-desk-card mp-desk-kpi">
                 <div class="mp-desk-kpi-top"><span>ทุนเรือนหุ้นสะสม</span></div>
-                <div class="mp-desk-kpi-val">0.00 <span class="unit">บาท</span></div>
-                <div class="mp-desk-kpi-foot">จำนวน 0 หุ้น</div>
+                <div class="mp-desk-kpi-val" style="color:var(--primary-light, #059669);"><span id="mp-desk-share-val">500.00</span> <span class="unit">บาท</span></div>
+                <div class="mp-desk-kpi-foot" id="mp-desk-share-formula">คำนวณจาก 5 หุ้น × 100.00 บาท</div>
+              </div>
+              <div class="mp-desk-card mp-desk-kpi">
+                <div class="mp-desk-kpi-top"><span>จำนวนหุ้นถือครอง</span></div>
+                <div class="mp-desk-kpi-val"><span id="mp-desk-share-count">5</span> <span class="unit">หุ้น</span></div>
+                <div class="mp-desk-kpi-foot">ประเภทหุ้น: -</div>
               </div>
               <div class="mp-desk-card mp-desk-kpi">
                 <div class="mp-desk-kpi-top"><span>เงินปันผลประจำปี</span></div>
-                <div class="mp-desk-kpi-val">0.00 <span class="unit">บาท</span></div>
-                <div class="mp-desk-kpi-foot">รอสรุปยอดสิ้นปี</div>
-              </div>
-              <div class="mp-desk-card mp-desk-kpi">
-                <div class="mp-desk-kpi-top"><span>เงินเฉลี่ยคืนตามยอดขาย</span></div>
-                <div class="mp-desk-kpi-val">0.00 <span class="unit">บาท</span></div>
-                <div class="mp-desk-kpi-foot">คำนวณอัตโนมัติจากยอดขายจริง</div>
+                <div class="mp-desk-kpi-val" style="color:var(--text-muted);">-</div>
+                <div class="mp-desk-kpi-foot">รอประกาศผลประกอบการสิ้นปี</div>
               </div>
             </div>
-            <div class="mp-desk-card" style="padding: 36px; text-align:center; opacity:0.45;">
-              <p style="color:var(--text-muted); margin:0;">ยังไม่มีประวัติรายการถือหุ้นและรับปันผล</p>
-            </div>
-
-            <div class="mp-desk-shares-veil">
-              <div class="mp-desk-shares-notice">
-                <div class="mp-desk-shares-icon">
-                  <svg class="lucide" style="width:24px; height:24px;" viewBox="0 0 24 24"><path d="M12 16v5"/><path d="M16 14v7"/><path d="M20 10v11"/><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/><path d="M4 18v3"/><path d="M8 14v7"/></svg>
-                </div>
-                <div style="font-size:1.05rem; font-weight:800; color:var(--text-primary); margin-bottom:6px;">ยังไม่เปิดให้บริการ</div>
-                <div style="font-size:0.84rem; color:var(--text-muted); line-height:1.55;">
-                  ระบบทะเบียนหุ้นและเงินปันผลสำหรับสมาชิกอยู่ระหว่างเตรียมเปิดใช้งาน เมื่อทางกลุ่มเปิดระบบแล้วข้อมูลหุ้นของคุณจะแสดงที่นี่โดยอัตโนมัติ
-                </div>
+            <div class="mp-desk-card" style="padding: 18px 20px;">
+              <div style="font-size:0.86rem; color:var(--text-muted); line-height:1.6;">
+                ข้อมูลจำนวนหุ้นอ้างอิงจากทะเบียนสมาชิกของ <strong id="mp-desk-share-yard" style="color:var(--text-primary);">กลุ่มเกษตรกรชาวสวนยาง</strong>
+                หากพบข้อมูลไม่ถูกต้องสามารถแจ้งกรรมการหน้าลานเพื่อตรวจสอบและปรับปรุงได้ทันที
               </div>
             </div>
           </div>
@@ -2245,40 +2312,52 @@
         </div>
       </div>
 
-      <!-- PANE 3: SHARES (หุ้นของฉัน — Empty Zeroed Layout + Translucent White Veil "ยังไม่เปิดให้บริการ") -->
+      <!-- PANE 3: SHARES (หุ้นของฉัน — Live Native Bank Ledger Share View) -->
       <div id="mp-mob-pane-shares" class="mp-mob-pane">
-        <div class="mp-mob-shares-veil-wrap">
-          <div style="pointer-events: none; user-select: none; opacity: 0.55;">
-            <section class="mp-mob-surface" style="padding: 16px;">
-              <div style="font-size: 0.78rem; color: var(--text-muted, #64748B);">ทุนเรือนหุ้นสะสม</div>
-              <div style="margin-top: 2px; display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums;">
-                <span style="font-size: 1.75rem; font-weight: 800; line-height: 1.15;">0.00</span>
-                <span style="font-size: 0.88rem; color: var(--text-muted, #64748B);">บาท</span>
-              </div>
-              <div class="mp-mob-metrics" style="border-top: 1px solid var(--border, #E5E7EB); margin-top: 14px;">
-                <div class="mp-mob-metric-left">
-                  <div style="font-size: 0.75rem; color: var(--text-muted, #64748B);">จำนวนหุ้นถือครอง</div>
-                  <div style="font-size: 1rem; font-weight: 700; margin-top: 2px;">0 <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted, #64748B);">หุ้น</span></div>
-                </div>
-                <div class="mp-mob-metric-right">
-                  <div style="font-size: 0.75rem; color: var(--text-muted, #64748B);">ปันผล / เฉลี่ยคืน</div>
-                  <div style="font-size: 1rem; font-weight: 700; margin-top: 2px;">0.00 <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted, #64748B);">บาท</span></div>
-                </div>
-              </div>
-            </section>
-            <div style="padding: 16px 16px 8px 16px; font-size: 0.82rem; font-weight: 700; color: var(--text-muted, #64748B);">ประวัติรายการหุ้น</div>
-            <section class="mp-mob-surface" style="padding: 32px 16px; text-align: center; font-size: 0.82rem; color: var(--text-muted, #64748B);">
-              ยังไม่มีรายการเคลื่อนไหวหุ้น
-            </section>
+        <section class="mp-mob-surface" style="padding: 18px 16px 16px 16px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span style="font-size: 0.78rem; color: var(--text-muted, #64748B); font-weight:600;">ทุนเรือนหุ้นสะสม</span>
+            <span id="mp-mob-share-pill" class="mp-mob-share-pill">ถือครอง 5 หุ้น</span>
           </div>
-          <div class="mp-mob-shares-veil">
-            <div class="mp-mob-shares-notice">
-              <div style="width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border, #E5E7EB); margin: 0 auto 10px auto; display: flex; align-items: center; justify-content: center; color: var(--text-muted, #64748B);">
-                <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-              </div>
-              <div style="font-size: 1rem; font-weight: 700; margin-bottom: 4px;">ยังไม่เปิดให้บริการ</div>
-              <div style="font-size: 0.8rem; color: var(--text-muted, #64748B); line-height: 1.45;">ระบบหุ้นและปันผลสมาชิกอยู่ระหว่างเตรียมความพร้อม จะแจ้งให้ทราบเมื่อเปิดใช้งาน</div>
+          <div style="margin-top: 4px; display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums;">
+            <span id="mp-mob-share-val" style="font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15;">500.00</span>
+            <span style="font-size: 0.88rem; color: var(--text-muted, #64748B); font-weight:600;">บาท</span>
+          </div>
+          <div class="mp-mob-metrics" style="border-top: 1px solid var(--border, #E5E7EB); margin-top: 14px;">
+            <div class="mp-mob-metric-left">
+              <div style="font-size: 0.75rem; color: var(--text-muted, #64748B);">จำนวนหุ้นถือครอง</div>
+              <div style="font-size: 1.02rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums;"><span id="mp-mob-share-count">5</span> <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted, #64748B);">หุ้น</span></div>
             </div>
+            <div class="mp-mob-metric-right">
+              <div style="font-size: 0.75rem; color: var(--text-muted, #64748B);">มูลค่าต่อหุ้น</div>
+              <div style="font-size: 1.02rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums;"><span id="mp-mob-share-par">100.00</span> <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted, #64748B);">บาท</span></div>
+            </div>
+          </div>
+        </section>
+
+        <div style="padding: 16px 16px 8px 16px; font-size: 0.78rem; font-weight: 700; color: var(--text-muted, #64748B);">รายละเอียดผู้ถือหุ้น</div>
+        <section class="mp-mob-surface mp-mob-share-info-list">
+          <div class="mp-mob-share-info-row">
+            <span class="mp-mob-share-info-k">รหัสสมาชิก</span>
+            <span id="mp-mob-share-code" class="mp-mob-share-info-v">-</span>
+          </div>
+          <div class="mp-mob-share-info-row">
+            <span class="mp-mob-share-info-k">ชื่อผู้ถือหุ้น</span>
+            <span id="mp-mob-share-name" class="mp-mob-share-info-v">-</span>
+          </div>
+          <div class="mp-mob-share-info-row">
+            <span class="mp-mob-share-info-k">ประเภทหุ้น</span>
+            <span id="mp-mob-share-type" class="mp-mob-share-info-v">-</span>
+          </div>
+        </section>
+
+        <div class="mp-mob-share-notice-box">
+          <div class="mp-mob-share-notice-head">
+            <svg class="lucide lucide-sm" style="color:var(--primary-light, #059669);" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            <span>เงินปันผล / เฉลี่ยคืนประจำปี</span>
+          </div>
+          <div class="mp-mob-share-notice-desc">
+            ยังไม่มีรายการประกาศปันผลในขณะนี้ เมื่อทางกลุ่มสรุปผลประกอบการประจำปี ยอดเงินปันผลของคุณจะแสดงที่นี่โดยอัตโนมัติ
           </div>
         </div>
       </div>
@@ -2465,6 +2544,10 @@
           <input type="text" id="member-account" class="form-input" placeholder="เช่น 123-4-56789-0" inputmode="numeric">
         </div>
         <div class="form-group">
+          <label class="form-label" for="member-shares">จำนวนหุ้นถือครอง (หุ้น)</label>
+          <input type="number" id="member-shares" class="form-input" min="0" step="1" placeholder="5" value="5" inputmode="numeric">
+        </div>
+        <div class="form-group">
           <label class="form-label" for="member-password">รหัสผ่านสมาชิก (สำหรับล็อกอิน)</label>
           <input type="text" id="member-password" class="form-input" placeholder="ปล่อยว่างหากต้องการใช้รหัสสมาชิกเป็นรหัสผ่าน">
           <small style="color:var(--text-muted); font-size:0.78rem; display:block; margin-top:4px;">
@@ -2475,6 +2558,58 @@
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeMemberModal()">ยกเลิก</button>
         <button class="btn btn-primary" onclick="saveMember()"><svg class="lucide" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SHARE RULE MODAL (ADMIN ONLY) ===== -->
+  <div class="modal-overlay" id="share-rule-modal">
+    <div class="modal-content" style="max-width: 430px;">
+      <div class="modal-header">
+        <h3>ตั้งค่ากติกาหุ้นมาตรฐาน</h3>
+        <button class="modal-close" onclick="closeShareRuleModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="share-rule-std-input">จำนวนหุ้นมาตรฐานต่อสมาชิก 1 คน (หุ้น)</label>
+          <input type="number" id="share-rule-std-input" class="form-input" min="0" step="1" value="5" oninput="updateShareRuleModalPreview()">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="share-rule-par-input">มูลค่าต่อหุ้น (บาท)</label>
+          <input type="number" id="share-rule-par-input" class="form-input" min="1" step="1" value="100" oninput="updateShareRuleModalPreview()">
+        </div>
+        <div class="shares-modal-preview">
+          ทุนเรือนหุ้นมาตรฐานต่อคน: <strong id="share-rule-modal-preview">500.00 บาท</strong>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeShareRuleModal()">ยกเลิก</button>
+        <button class="btn btn-primary" onclick="saveShareRuleModal()">บันทึกกติกา</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== EDIT INDIVIDUAL MEMBER SHARE MODAL ===== -->
+  <div class="modal-overlay" id="member-share-edit-modal">
+    <div class="modal-content" style="max-width: 420px;">
+      <div class="modal-header">
+        <h3 id="member-share-edit-title">แก้ไขจำนวนหุ้น</h3>
+        <button class="modal-close" onclick="closeMemberShareEditModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="member-share-edit-id">
+        <input type="hidden" id="member-share-edit-code">
+        <div class="form-group">
+          <label class="form-label" for="member-share-edit-count">จำนวนหุ้นที่ถือครอง (หุ้น)</label>
+          <input type="number" id="member-share-edit-count" class="form-input" min="0" step="1" value="5" oninput="updateMemberShareEditPreview()">
+        </div>
+        <div class="shares-modal-preview">
+          มูลค่าหุ้นรวม: <strong id="member-share-edit-preview">500.00 บาท</strong>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeMemberShareEditModal()">ยกเลิก</button>
+        <button class="btn btn-primary" onclick="saveMemberShareEdit()">บันทึก</button>
       </div>
     </div>
   </div>
@@ -3311,9 +3446,9 @@
   <script src="libs/xlsx.full.min.js"></script>
   <script src="libs/supabase.js"></script>
   <script src="js/utils.js?v=1.3.33"></script>
-  <script src="js/db.js?v=1.3.33"></script>
-  <script src="js/auth.js?v=1.3.33"></script>
-  <script src="js/members.js?v=1.3.33"></script>
+  <script src="js/db.js?v=1.3.33c"></script>
+  <script src="js/auth.js?v=1.3.33c"></script>
+  <script src="js/members.js?v=1.3.33c"></script>
   <script src="js/purchase.js?v=1.3.33"></script>
   <script src="js/raot-logo.js?v=1.3.33"></script>
   <script src="js/cm-chiangrai-logo.js?v=1.3.33"></script>
@@ -3322,7 +3457,7 @@
   <script src="js/history.js?v=1.3.33"></script>
   <script src="js/store.js?v=1.3.33"></script>
   <script src="js/icon-packs.js?v=1.3.33"></script>
-  <script src="app.js?v=1.3.33"></script>
+  <script src="app.js?v=1.3.33c"></script>
 
   <!-- ===== PRODUCT MODAL (ADD / EDIT) ===== -->
   <div class="modal-overlay" id="product-modal">

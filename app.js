@@ -154,6 +154,9 @@ function switchMemberMobileTab(tab) {
     if (pane) pane.classList.toggle('active', t === tab);
     if (btn) btn.classList.toggle('active', t === tab);
   });
+  if (tab === 'shares' && typeof renderMemberPortalShares === 'function') {
+    renderMemberPortalShares();
+  }
   updateMemberMobileHeader();
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
@@ -184,8 +187,57 @@ function switchMemberDesktopTab(tab) {
     if (pane) pane.classList.toggle('active', t === tab);
     if (nav) nav.classList.toggle('active', t === tab);
   });
+  if (tab === 'shares' && typeof renderMemberPortalShares === 'function') {
+    renderMemberPortalShares();
+  }
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
+
+function renderMemberPortalShares() {
+  const cfg = typeof window.getShareConfig === 'function'
+    ? window.getShareConfig()
+    : { default_shares: 5, par_value: 100 };
+  const member = window.currentMemberUser || currentMemberUser || null;
+  const shareCount = typeof window.resolveMemberShareCount === 'function'
+    ? window.resolveMemberShareCount(member)
+    : ((member && member.share_count !== undefined && member.share_count !== null) ? Number(member.share_count) : cfg.default_shares);
+  const parVal = Number(cfg.par_value) || 100;
+  const totalVal = shareCount * parVal;
+  const fmt = (n) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const plantName = cachedSettings?.plantation_name || 'กลุ่มเกษตรกรชาวสวนยาง';
+
+  let formattedCode = String(member?.code || '-');
+  if (formattedCode !== '-' && !formattedCode.startsWith('ก')) {
+    formattedCode = 'ก' + formattedCode.padStart(5, '0');
+  }
+
+  // Desktop Member Portal Shares
+  const dVal = document.getElementById('mp-desk-share-val');
+  const dFormula = document.getElementById('mp-desk-share-formula');
+  const dCount = document.getElementById('mp-desk-share-count');
+  const dYard = document.getElementById('mp-desk-share-yard');
+  if (dVal) dVal.textContent = fmt(totalVal);
+  if (dFormula) dFormula.textContent = `คำนวณจาก ${shareCount.toLocaleString('th-TH')} หุ้น × ${fmt(parVal)} บาท`;
+  if (dCount) dCount.textContent = shareCount.toLocaleString('th-TH');
+  if (dYard) dYard.textContent = plantName;
+
+  // Mobile Member Portal Shares
+  const mPill = document.getElementById('mp-mob-share-pill');
+  const mVal = document.getElementById('mp-mob-share-val');
+  const mCount = document.getElementById('mp-mob-share-count');
+  const mPar = document.getElementById('mp-mob-share-par');
+  const mCode = document.getElementById('mp-mob-share-code');
+  const mName = document.getElementById('mp-mob-share-name');
+  const mType = document.getElementById('mp-mob-share-type');
+  if (mPill) mPill.textContent = `ถือครอง ${shareCount.toLocaleString('th-TH')} หุ้น`;
+  if (mVal) mVal.textContent = fmt(totalVal);
+  if (mCount) mCount.textContent = shareCount.toLocaleString('th-TH');
+  if (mPar) mPar.textContent = fmt(parVal);
+  if (mCode) mCode.textContent = formattedCode;
+  if (mName) mName.textContent = member?.name || '-';
+  if (mType) mType.textContent = '-';
+}
+window.renderMemberPortalShares = renderMemberPortalShares;
 
 function toggleMemberQuickTheme() {
   const isDark = document.body.getAttribute('data-theme') === 'industrial-dark';
@@ -242,14 +294,21 @@ async function showMemberPortalApp() {
       const escMNorm = window.escapePostgrestVal ? window.escapePostgrestVal(mNorm) : mNorm;
       let freshMember = null;
       if (sb && !isAppOffline()) {
-        const { data: freshRows } = await sb.from('members')
-          .select('code, name, phone, account_no')
+        let freshRes = await sb.from('members')
+          .select('code, name, phone, account_no, share_count')
           .or(`code.eq.${escMCode},code.eq.${escMNorm}`)
           .limit(1);
+        if (freshRes && freshRes.error && freshRes.error.message && freshRes.error.message.includes('share_count')) {
+          freshRes = await sb.from('members')
+            .select('code, name, phone, account_no')
+            .or(`code.eq.${escMCode},code.eq.${escMNorm}`)
+            .limit(1);
+        }
+        const freshRows = freshRes?.data;
         if (freshRows && freshRows.length > 0) freshMember = freshRows[0];
       } else if (isDesktopApp()) {
         const localRows = await window.desktopDB.query(
-          'SELECT code, name, phone, account_no FROM members WHERE code = ? OR code = ? LIMIT 1',
+          'SELECT code, name, phone, account_no, share_count FROM members WHERE code = ? OR code = ? LIMIT 1',
           [mCode, mNorm]
         );
         if (localRows && localRows.length > 0) freshMember = localRows[0];
@@ -258,6 +317,9 @@ async function showMemberPortalApp() {
         currentMemberUser.name = freshMember.name || currentMemberUser.name;
         currentMemberUser.phone = freshMember.phone || '';
         currentMemberUser.account_no = freshMember.account_no || '';
+        if (freshMember.share_count !== undefined && freshMember.share_count !== null) {
+          currentMemberUser.share_count = Number(freshMember.share_count);
+        }
         sessionStorage.setItem('rb_member_user', JSON.stringify(currentMemberUser));
       }
     } catch (refreshErr) {
@@ -300,6 +362,7 @@ async function showMemberPortalApp() {
     if (mCode) mCode.textContent = formattedCode;
     if (mPhone) mPhone.textContent = currentMemberUser.phone || 'ยังไม่ได้ระบุ';
     if (mAcc) mAcc.textContent = currentMemberUser.account_no || 'ยังไม่ได้ระบุ';
+    if (typeof renderMemberPortalShares === 'function') renderMemberPortalShares();
   }
 
   try {
@@ -1971,6 +2034,9 @@ function initRealtimeSubscriptions() {
                   if (Object.prototype.hasOwnProperty.call(cm, 'password')) {
                     updateFields.password = cm.password || '';
                   }
+                  if (Object.prototype.hasOwnProperty.call(cm, 'share_count') && cm.share_count !== null && cm.share_count !== undefined) {
+                    updateFields.share_count = Number(cm.share_count);
+                  }
                   await window.desktopDB.update('members', updateFields, { code: cm.code });
                 } else {
                   await window.desktopDB.insert('members', {
@@ -1979,6 +2045,7 @@ function initRealtimeSubscriptions() {
                     phone: cm.phone || '',
                     account_no: cm.account_no || '',
                     password: cm.password || '',
+                    share_count: (Object.prototype.hasOwnProperty.call(cm, 'share_count') && cm.share_count !== null && cm.share_count !== undefined) ? Number(cm.share_count) : 5,
                     created_at: cm.created_at || new Date().toISOString()
                   });
                 }
@@ -3247,21 +3314,27 @@ function applyFeatureFlagsUI() {
     }
   }
 
-  // 3. Member Portal "หุ้นของฉัน" tab visibility (Desktop + Mobile)
+  // 3. Member Portal "หุ้นของฉัน" & Committee "ข้อมูลหุ้นสมาชิก" tab visibility
   const dnavShares = document.getElementById('mp-dnav-shares');
   const mtabShares = document.getElementById('mp-mtab-shares');
   const mobNav = document.getElementById('mp-mobile-bottom-nav');
+  const memSharesSubBtn = document.getElementById('members-subtab-btn-shares');
   if (dnavShares) dnavShares.style.display = sharesOn ? '' : 'none';
   if (mtabShares) mtabShares.style.display = sharesOn ? '' : 'none';
+  if (memSharesSubBtn) memSharesSubBtn.style.display = sharesOn ? '' : 'none';
   if (mobNav) mobNav.classList.toggle('mp-mob-nav-3cols', !sharesOn);
   if (!sharesOn) {
     const dPaneShares = document.getElementById('mp-dpane-shares');
     const mPaneShares = document.getElementById('mp-mob-pane-shares');
+    const cPaneShares = document.getElementById('members-pane-shares');
     if (dPaneShares && dPaneShares.classList.contains('active') && typeof switchMemberDesktopTab === 'function') {
       switchMemberDesktopTab('home');
     }
     if (mPaneShares && mPaneShares.classList.contains('active') && typeof switchMemberMobileTab === 'function') {
       switchMemberMobileTab('home');
+    }
+    if (cPaneShares && cPaneShares.classList.contains('active') && typeof switchMembersSubTab === 'function') {
+      switchMembersSubTab('list');
     }
   }
 
