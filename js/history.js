@@ -63,6 +63,10 @@ function renderHistoryRows() {
     endItem = Math.min(startIndex + HISTORY_PAGE_SIZE, totalCount);
   }
 
+  const isMobileViewport = window.innerWidth <= 768;
+  window._lastHistoryRenderIsMobile = isMobileViewport;
+
+  if (!isMobileViewport) {
   let rowsHtml = paginatedList.map(t => {
     const isSynced = isDesktopApp() ? (t.synced === 1) : Boolean(t.id);
     const statusBadge = isSynced
@@ -82,7 +86,7 @@ function renderHistoryRows() {
       : `<span class="badge badge-gray" style="font-size:0.8rem;">${createdBy}</span>`;
 
     const rawTruck = (t.truck_number || '').trim();
-    const cleanTruck = decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
+    const cleanTruck = typeof extractCleanTruckNumber === 'function' ? extractCleanTruckNumber(rawTruck) : decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
     const isUnassignedTruck = !cleanTruck || cleanTruck === '-- ไม่ระบุ --' || cleanTruck === 'NEW';
 
     const truckBadge = isUnassignedTruck
@@ -170,13 +174,14 @@ function renderHistoryRows() {
   }
 
   tbody.innerHTML = rowsHtml;
-
-  // Clean Ledger Mobile Cards (shown on <= 768px via CSS; desktop table untouched)
-  if (mobileCardsEl) {
+  if (mobileCardsEl) mobileCardsEl.innerHTML = '';
+  } else if (mobileCardsEl) {
+    tbody.innerHTML = '';
+    // Clean Ledger Mobile Cards (built ONLY when viewport <= 768px — cuts DOM work in half!)
     let cardsHtml = paginatedList.map(t => {
       const isSynced = isDesktopApp() ? (t.synced === 1) : Boolean(t.id);
       const rawTruck = (t.truck_number || '').trim();
-      const cleanTruck = decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
+      const cleanTruck = typeof extractCleanTruckNumber === 'function' ? extractCleanTruckNumber(rawTruck) : decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
       const isUnassignedTruck = !cleanTruck || cleanTruck === '-- ไม่ระบุ --' || cleanTruck === 'NEW';
       const statusChip = isSynced
         ? `<span class="m-chip m-chip-green">ซิงค์แล้ว</span>`
@@ -379,7 +384,7 @@ function toggleHistoryShowAll() {
 
 
 // ========== HISTORY ==========
-async function renderHistory() {
+async function renderHistory(skipFilter = false) {
   // Populate round filter & member filter (Instant local SQLite on Desktop, parallel cached fetch on Web)
   try {
     let rounds = [];
@@ -422,11 +427,28 @@ async function renderHistory() {
     }
   } catch (err) { /* ignore */ }
 
-  await filterHistory();
+  if (!skipFilter) {
+    await filterHistory();
+  }
 }
 
+// Re-render History table/cards cleanly only when crossing the 768px Desktop/Mobile breakpoint
+let _histResizeTimer = null;
+window.addEventListener('resize', () => {
+  const nowMob = window.innerWidth <= 768;
+  if (typeof window._lastHistoryRenderIsMobile === 'boolean' && window._lastHistoryRenderIsMobile !== nowMob) {
+    clearTimeout(_histResizeTimer);
+    _histResizeTimer = setTimeout(() => {
+      const sec = document.getElementById('section-history');
+      if (sec && sec.classList.contains('active') && Array.isArray(currentDisplayHistory) && currentDisplayHistory.length > 0) {
+        renderHistoryRows();
+      }
+    }, 150);
+  }
+});
+
 async function filterHistory(silent = false) {
-  const webCacheWarm = !isDesktopApp() && window.__webCache && Array.isArray(window.__webCache.transactions) && (Date.now() - (window.__webCache.ts?.transactions || 0)) < 45000;
+  const webCacheWarm = !isDesktopApp() && window.__webCache && Array.isArray(window.__webCache.transactions) && (Date.now() - (window.__webCache.ts?.transactions || 0)) < 120000;
   const shouldShowSpinner = !silent && !isDesktopApp() && !webCacheWarm;
   if (shouldShowSpinner) showLoading();
   try {
@@ -474,10 +496,10 @@ async function filterHistory(silent = false) {
 
     currentFilteredHistory = filtered || [];
 
-    // Count unassigned transactions across current filtered set
+    // Count unassigned transactions across current filtered set (fast string slice — zero JSON.parse!)
     const unassignedCount = (filtered || []).filter(t => {
       const rawTruck = (t.truck_number || '').trim();
-      const clean = decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
+      const clean = typeof extractCleanTruckNumber === 'function' ? extractCleanTruckNumber(rawTruck) : decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
       return !clean || clean === '-- ไม่ระบุ --' || clean === 'NEW';
     }).length;
 
@@ -488,7 +510,7 @@ async function filterHistory(silent = false) {
     if (window.historyFilterOnlyUnassigned) {
       displayList = displayList.filter(t => {
         const rawTruck = (t.truck_number || '').trim();
-        const clean = decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
+        const clean = typeof extractCleanTruckNumber === 'function' ? extractCleanTruckNumber(rawTruck) : decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
         return !clean || clean === '-- ไม่ระบุ --' || clean === 'NEW';
       });
     }
@@ -924,8 +946,7 @@ async function renderTruckWeights(targetRoundId = null) {
     txArr.forEach(t => {
       const wt = Number(t.final_weight || t.net_weight || 0);
       const rawTruck = (t.truck_number || '').trim();
-      const decoded = decodeTripsFromTruckNumber(rawTruck);
-      const cleanTruckNum = decoded.cleanTruckNumber;
+      const cleanTruckNum = typeof extractCleanTruckNumber === 'function' ? extractCleanTruckNumber(rawTruck) : decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
 
       if (!cleanTruckNum || cleanTruckNum === '-- ไม่ระบุ --' || cleanTruckNum === 'NEW') {
         unassignedWeight += wt;
@@ -1195,8 +1216,7 @@ async function printTruckWeightsReport() {
     txArr.forEach(t => {
       const wt = Number(t.final_weight || t.net_weight || 0);
       const rawTruck = (t.truck_number || '').trim();
-      const decoded = decodeTripsFromTruckNumber(rawTruck);
-      const cleanTruckNum = decoded.cleanTruckNumber;
+      const cleanTruckNum = typeof extractCleanTruckNumber === 'function' ? extractCleanTruckNumber(rawTruck) : decodeTripsFromTruckNumber(rawTruck).cleanTruckNumber;
 
       if (!cleanTruckNum || cleanTruckNum === '-- ไม่ระบุ --' || cleanTruckNum === 'NEW') {
         unassignedWeight += wt;
@@ -1413,7 +1433,7 @@ async function goToHistoryForUnassignedTruck(roundId) {
   if (mf) mf.value = '';
   if (rf) rf.value = '';
 
-  await renderHistory();
+  await renderHistory(true);
 
   const mobTitle = document.getElementById('mobile-top-title');
   if (mobTitle) mobTitle.textContent = 'ประวัติธุรกรรม';

@@ -137,16 +137,20 @@ function escapeHTML(str) {
     .replace(/'/g, '&#039;');
 }
 
+// Cached Intl Formatters (20x-50x faster than recreating toLocaleString/toLocaleDateString per table row)
+const TH_NUMBER_FMT = new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const TH_INT_FMT = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 0 });
+const TH_DATE_FMT = new Intl.DateTimeFormat('th-TH', { year: 'numeric', month: 'short', day: 'numeric' });
+const TH_TIME_FMT = new Intl.DateTimeFormat('th-TH', { hour: '2-digit', minute: '2-digit' });
+
 /**
  * จัดรูปแบบตัวเลข ทศนิยม 2 ตำแหน่ง พร้อมใส่ลูกน้ำจุลภาค
  * @param {number|string} num 
  * @returns {string} เช่น "1,234.50"
  */
 function formatNumber(num) {
-  return Number(num || 0).toLocaleString('th-TH', { 
-    minimumFractionDigits: 2, 
-    maximumFractionDigits: 2 
-  });
+  const n = Number(num || 0);
+  return TH_NUMBER_FMT.format(Number.isFinite(n) ? n : 0);
 }
 
 /**
@@ -156,7 +160,7 @@ function formatDate(dateStr) {
   if (!dateStr) return '-';
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return String(dateStr);
-  return d.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' });
+  return TH_DATE_FMT.format(d);
 }
 
 /**
@@ -166,15 +170,46 @@ function formatTime(dateStr) {
   if (!dateStr) return '-';
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return '-';
-  return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+  return TH_TIME_FMT.format(d);
 }
 
 /**
- * จัดรูปแบบวันและเวลาต่อกัน (เช่น 27 ก.ย. 2569 14:30)
+ * จัดรูปแบบวันและเวลาต่อกัน (เช่น 27 ก.ย. 2569 14:30) — แปลง Date แค่ครั้งเดียว
  */
 function formatDateTime(dateStr) {
   if (!dateStr) return '-';
-  return formatDate(dateStr) + ' ' + formatTime(dateStr);
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return String(dateStr);
+  return TH_DATE_FMT.format(d) + ' ' + TH_TIME_FMT.format(d);
+}
+
+// ========================================================
+// 2.5 ON-DEMAND LAZY SCRIPT LOADER (100% Offline-Safe)
+// ========================================================
+const _lazyScriptPromises = {};
+function loadScriptOnce(src, checkLoadedFn) {
+  try {
+    if (typeof checkLoadedFn === 'function' && checkLoadedFn()) {
+      return Promise.resolve(true);
+    }
+  } catch (e) {}
+  if (_lazyScriptPromises[src]) return _lazyScriptPromises[src];
+  _lazyScriptPromises[src] = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    s.onload = () => resolve(true);
+    s.onerror = () => {
+      delete _lazyScriptPromises[src];
+      reject(new Error(`โหลดไฟล์ ${src} ไม่สำเร็จ`));
+    };
+    document.head.appendChild(s);
+  });
+  return _lazyScriptPromises[src];
+}
+
+function ensureXlsxLoaded() {
+  return loadScriptOnce('libs/xlsx.full.min.js', () => typeof window.XLSX !== 'undefined');
 }
 
 /**
@@ -315,6 +350,9 @@ window.formatDateTime = formatDateTime;
 window.getRubberTypeBadge = getRubberTypeBadge;
 window.normalizeMemberCodeStr = normalizeMemberCodeStr;
 window.escapePostgrestVal = escapePostgrestVal;
+window.TH_INT_FMT = TH_INT_FMT;
+window.loadScriptOnce = loadScriptOnce;
+window.ensureXlsxLoaded = ensureXlsxLoaded;
 window.hashPasswordLegacy = hashPasswordLegacy;
 window.hashPassword = hashPassword;
 window.verifyPassword = verifyPassword;

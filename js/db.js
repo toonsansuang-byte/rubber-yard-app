@@ -219,13 +219,17 @@ async function fetchAllSupabaseRows(buildQueryFn, pageSize = 1000) {
 // ========================================================
 // 3. SMART IN-MEMORY CACHE FOR WEB APP (Instant Navigation)
 // ========================================================
-const WEB_CACHE_TTL_MS = 45000; // 45s safety TTL (also invalidated immediately on any write or Realtime event)
+const WEB_CACHE_TTL_MS = 120000; // 2-min safety TTL (also invalidated immediately on any write or Realtime event)
 window.__webCache = window.__webCache || {
   transactions: null,
   rounds: null,
   members: null,
-  ts: { transactions: 0, rounds: 0, members: 0 }
+  ts: { transactions: 0, rounds: 0, members: 0 },
+  inflight: { transactions: null, rounds: null, members: null }
 };
+if (!window.__webCache.inflight) {
+  window.__webCache.inflight = { transactions: null, rounds: null, members: null };
+}
 
 function invalidateWebCache(keys) {
   if (!window.__webCache) return;
@@ -235,6 +239,7 @@ function invalidateWebCache(keys) {
   targets.forEach(k => {
     window.__webCache[k] = null;
     if (window.__webCache.ts) window.__webCache.ts[k] = 0;
+    if (window.__webCache.inflight) window.__webCache.inflight[k] = null;
   });
 }
 
@@ -244,13 +249,26 @@ async function getCachedWebTransactions(force = false) {
     return window.__webCache.transactions;
   }
   if (!sb || isAppOffline()) return window.__webCache.transactions || [];
-  const { data, error } = await fetchAllSupabaseRows(() =>
-    sb.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false })
-  );
-  if (error) throw error;
-  window.__webCache.transactions = data || [];
-  window.__webCache.ts.transactions = Date.now();
-  return window.__webCache.transactions;
+  if (!force && window.__webCache.inflight.transactions) {
+    return window.__webCache.inflight.transactions;
+  }
+  const req = (async () => {
+    const { data, error } = await fetchAllSupabaseRows(() =>
+      sb.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false })
+    );
+    if (error) throw error;
+    window.__webCache.transactions = data || [];
+    window.__webCache.ts.transactions = Date.now();
+    return window.__webCache.transactions;
+  })();
+  window.__webCache.inflight.transactions = req;
+  try {
+    return await req;
+  } finally {
+    if (window.__webCache.inflight.transactions === req) {
+      window.__webCache.inflight.transactions = null;
+    }
+  }
 }
 
 async function getCachedWebRounds(force = false) {
@@ -259,11 +277,24 @@ async function getCachedWebRounds(force = false) {
     return window.__webCache.rounds;
   }
   if (!sb || isAppOffline()) return window.__webCache.rounds || [];
-  const { data, error } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false });
-  if (error) throw error;
-  window.__webCache.rounds = data || [];
-  window.__webCache.ts.rounds = Date.now();
-  return window.__webCache.rounds;
+  if (!force && window.__webCache.inflight.rounds) {
+    return window.__webCache.inflight.rounds;
+  }
+  const req = (async () => {
+    const { data, error } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    window.__webCache.rounds = data || [];
+    window.__webCache.ts.rounds = Date.now();
+    return window.__webCache.rounds;
+  })();
+  window.__webCache.inflight.rounds = req;
+  try {
+    return await req;
+  } finally {
+    if (window.__webCache.inflight.rounds === req) {
+      window.__webCache.inflight.rounds = null;
+    }
+  }
 }
 
 async function getCachedWebMembers(force = false) {
@@ -272,18 +303,31 @@ async function getCachedWebMembers(force = false) {
     return window.__webCache.members;
   }
   if (!sb || isAppOffline()) return window.__webCache.members || [];
-  let res = await fetchAllSupabaseRows(() =>
-    sb.from('members').select('id, code, name, phone, account_no, share_count, created_at').order('code')
-  );
-  if (res && res.error && res.error.message && res.error.message.includes('share_count')) {
-    res = await fetchAllSupabaseRows(() =>
-      sb.from('members').select('id, code, name, phone, account_no, created_at').order('code')
-    );
+  if (!force && window.__webCache.inflight.members) {
+    return window.__webCache.inflight.members;
   }
-  if (res && res.error) throw res.error;
-  window.__webCache.members = (res && res.data) || [];
-  window.__webCache.ts.members = Date.now();
-  return window.__webCache.members;
+  const req = (async () => {
+    let res = await fetchAllSupabaseRows(() =>
+      sb.from('members').select('id, code, name, phone, account_no, share_count, created_at').order('code')
+    );
+    if (res && res.error && res.error.message && res.error.message.includes('share_count')) {
+      res = await fetchAllSupabaseRows(() =>
+        sb.from('members').select('id, code, name, phone, account_no, created_at').order('code')
+      );
+    }
+    if (res && res.error) throw res.error;
+    window.__webCache.members = (res && res.data) || [];
+    window.__webCache.ts.members = Date.now();
+    return window.__webCache.members;
+  })();
+  window.__webCache.inflight.members = req;
+  try {
+    return await req;
+  } finally {
+    if (window.__webCache.inflight.members === req) {
+      window.__webCache.inflight.members = null;
+    }
+  }
 }
 
 // ========================================================

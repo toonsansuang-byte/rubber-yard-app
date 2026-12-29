@@ -12,7 +12,7 @@
 
 // ========== DASHBOARD ==========
 async function renderDashboard(showSpinner = true, newTransaction = null) {
-  const webCacheWarm = !isDesktopApp() && window.__webCache && Array.isArray(window.__webCache.transactions) && (Date.now() - (window.__webCache.ts?.transactions || 0)) < 45000;
+  const webCacheWarm = !isDesktopApp() && window.__webCache && Array.isArray(window.__webCache.transactions) && (Date.now() - (window.__webCache.ts?.transactions || 0)) < 120000;
   const shouldShowSpinner = showSpinner && !isDesktopApp() && !webCacheWarm;
   if (shouldShowSpinner) showLoading();
   try {
@@ -311,62 +311,42 @@ async function renderDashboardLeaderboard(preloadedTx = null, preloadedRounds = 
         ) || [];
       }
     } else if (sb && !isAppOffline()) {
+      // Fast-path: reuse cached Web transactions & rounds in RAM (eliminates full Supabase refetch on every scope dropdown change!)
+      const [allWebTx, allWebRounds] = await Promise.all([
+        typeof getCachedWebTransactions === 'function' ? getCachedWebTransactions(false) : fetchAllSupabaseRows(() => sb.from('transactions').select('*').order('created_at', { ascending: true })).then(r => r.data || []),
+        typeof getCachedWebRounds === 'function' ? getCachedWebRounds(false) : sb.from('purchase_rounds').select('*').order('created_at', { ascending: false }).then(r => r.data || [])
+      ]);
+      const txPool = allWebTx || [];
+      const rPool = allWebRounds || [];
       if (scope === 'current') {
         let targetRound = currentRound;
         if (!targetRound) {
-          const { data: rounds } = await sb.from('purchase_rounds').select('*').order('created_at', { ascending: false }).limit(10);
-          for (const r of (rounds || [])) {
-            const { data: check } = await sb.from('transactions').select('id').or(`round_id.eq.${r.id},round_id.eq.${r.supabase_id || r.id}`).limit(1);
-            if (check && check.length > 0) { targetRound = r; break; }
-          }
-          if (!targetRound && rounds && rounds.length > 0) targetRound = rounds[0];
+          targetRound = rPool.find(r => txPool.some(t => String(t.round_id) === String(r.id) || (r.supabase_id && String(t.round_id) === String(r.supabase_id)))) || rPool[0] || null;
         }
-
         if (targetRound) {
-          const tId = targetRound.supabase_id || targetRound.id;
-          const { data } = await fetchAllSupabaseRows(() =>
-            sb.from('transactions').select('*').or(`round_id.eq.${tId},round_id.eq.${targetRound.id}`).order('created_at', { ascending: true })
-          );
-          txs = data || [];
+          const tId = String(targetRound.supabase_id || targetRound.id);
+          const lId = String(targetRound.id);
+          txs = txPool.filter(t => String(t.round_id) === tId || String(t.round_id) === lId);
         } else {
-          const { data } = await sb.from('transactions').select('*').order('created_at', { ascending: false }).limit(50);
-          txs = data || [];
+          txs = txPool.slice(0, 50);
         }
       } else if (scope === 'season') {
         const activeSeasonId = window.currentActiveSeason ? window.currentActiveSeason.id : null;
-        let usedSeasonFilter = false;
-        if (activeSeasonId) {
-          try {
-            const rRes = await sb.from('purchase_rounds').select('id').eq('season_id', activeSeasonId);
-            if (!rRes.error) {
-              usedSeasonFilter = true;
-              const rIds = (rRes.data || []).map(r => r.id);
-              if (rIds.length > 0) {
-                const { data } = await fetchAllSupabaseRows(() =>
-                  sb.from('transactions').select('*').in('round_id', rIds).order('created_at', { ascending: true })
-                );
-                txs = data || [];
-              } else {
-                txs = [];
-              }
-            }
-          } catch (e) {}
-        }
-        if (!usedSeasonFilter) {
-          const { data } = await fetchAllSupabaseRows(() =>
-            sb.from('transactions').select('*').gte('date', startOfYear).order('created_at', { ascending: true })
-          );
-          txs = data || [];
+        const seasonRoundIds = activeSeasonId
+          ? new Set(rPool.filter(r => String(r.season_id) === String(activeSeasonId)).flatMap(r => [String(r.id), r.supabase_id ? String(r.supabase_id) : '']).filter(Boolean))
+          : null;
+        if (seasonRoundIds && seasonRoundIds.size > 0) {
+          txs = txPool.filter(t => t.round_id && seasonRoundIds.has(String(t.round_id)));
+        } else if (activeSeasonId && rPool.some(r => r.season_id !== undefined && r.season_id !== null)) {
+          txs = [];
+        } else {
+          txs = txPool.filter(t => (t.date || '') >= startOfYear);
         }
       } else if (scope.startsWith('round_')) {
         const targetRoundId = scope.replace('round_', '');
-        const { data: rList } = await sb.from('purchase_rounds').select('*');
-        const rObj = (rList || []).find(r => String(r.id) === String(targetRoundId) || String(r.supabase_id) === String(targetRoundId));
-        const sId = rObj?.supabase_id || targetRoundId;
-        const { data } = await fetchAllSupabaseRows(() =>
-          sb.from('transactions').select('*').or(`round_id.eq.${sId},round_id.eq.${targetRoundId}`).order('created_at', { ascending: true })
-        );
-        txs = data || [];
+        const rObj = rPool.find(r => String(r.id) === String(targetRoundId) || String(r.supabase_id) === String(targetRoundId));
+        const sId = String(rObj?.supabase_id || targetRoundId);
+        txs = txPool.filter(t => String(t.round_id) === sId || String(t.round_id) === String(targetRoundId));
       }
     }
 

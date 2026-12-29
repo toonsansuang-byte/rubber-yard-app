@@ -33,15 +33,22 @@ function encodeTripsIntoTruckNumber(truckNum, tripDetails) {
   return baseTruck;
 }
 
+function extractCleanTruckNumber(truckNumStr) {
+  if (!truckNumStr || typeof truckNumStr !== 'string') return truckNumStr || '';
+  const idx = truckNumStr.indexOf('__TRIPS__:');
+  return idx >= 0 ? truckNumStr.slice(0, idx).trim() : truckNumStr.trim();
+}
+window.extractCleanTruckNumber = extractCleanTruckNumber;
+
 function decodeTripsFromTruckNumber(truckNumStr) {
   if (!truckNumStr || typeof truckNumStr !== 'string') {
     return { cleanTruckNumber: truckNumStr || '', extractedTrips: null };
   }
-  if (truckNumStr.includes('__TRIPS__:')) {
-    const parts = truckNumStr.split('__TRIPS__:');
-    const cleanTruckNumber = parts[0].trim();
+  const idx = truckNumStr.indexOf('__TRIPS__:');
+  if (idx >= 0) {
+    const cleanTruckNumber = truckNumStr.slice(0, idx).trim();
     try {
-      const extractedTrips = JSON.parse(parts[1]);
+      const extractedTrips = JSON.parse(truckNumStr.slice(idx + 10));
       return { cleanTruckNumber, extractedTrips };
     } catch (e) {
       return { cleanTruckNumber, extractedTrips: null };
@@ -380,8 +387,10 @@ function onTripInput(index, value) {
 let searchTimeout;
 let currentSearchMembersResults = [];
 let focusedMemberIndex = -1;
+let _purchaseSearchSeq = 0;
 
 async function executeSearchPurchaseMember(q) {
+  const reqSeq = ++_purchaseSearchSeq;
   const listEl = document.getElementById('purchase-member-list');
   focusedMemberIndex = -1;
   currentSearchMembersResults = [];
@@ -418,14 +427,30 @@ async function executeSearchPurchaseMember(q) {
         }
       }
     } else if (sb && !isAppOffline()) {
-      const escLike = window.escapePostgrestVal ? window.escapePostgrestVal(`%${q}%`) : `%${q}%`;
-      const { data } = await sb.from('members')
-        .select('*')
-        .or(`code.ilike.${escLike},name.ilike.${escLike}`)
-        .order('code')
-        .limit(8);
-      members = data || [];
+      // Fast RAM search via getCachedWebMembers() (0ms network latency after first load!)
+      if (typeof getCachedWebMembers === 'function') {
+        const allWebM = await getCachedWebMembers(false);
+        const qLower = q.toLowerCase();
+        const qNorm = q.padStart(3, '0');
+        const qStrip = q.replace(/^0+/, '');
+        members = (allWebM || []).filter(m => {
+          const c = String(m.code || '');
+          const n = String(m.name || '').toLowerCase();
+          return c.includes(q) || c.includes(qNorm) || (qStrip && c.includes(qStrip)) || n.includes(qLower);
+        }).slice(0, 8);
+      } else {
+        const escLike = window.escapePostgrestVal ? window.escapePostgrestVal(`%${q}%`) : `%${q}%`;
+        const { data } = await sb.from('members')
+          .select('*')
+          .or(`code.ilike.${escLike},name.ilike.${escLike}`)
+          .order('code')
+          .limit(8);
+        members = data || [];
+      }
     }
+
+    // Ignore stale async response if user already typed a newer query
+    if (reqSeq !== _purchaseSearchSeq) return;
 
     // Always fallback to memory SEED_MEMBERS if still not found
     if ((!members || members.length === 0) && typeof SEED_MEMBERS !== 'undefined') {
@@ -1670,10 +1695,8 @@ function closeReceiptModal() {
   document.getElementById('receipt-modal').classList.remove('show');
   if (window.returnToHistoryAfterEdit) {
     window.returnToHistoryAfterEdit = false;
+    // navigateTo('history') already runs renderHistory() -> filterHistory() cleanly once
     navigateTo('history');
-    if (typeof filterHistory === 'function') {
-      filterHistory();
-    }
     return;
   }
   if (receiptSourceSection === 'purchase') {

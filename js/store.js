@@ -81,8 +81,11 @@
   }
 
   async function initStoreSection() {
-    await loadStoreProductsData();
-    switchStoreTab(activeStoreTab || 'pos');
+    const targetTab = activeStoreTab || 'pos';
+    if (targetTab !== 'inventory') {
+      await loadStoreProductsData();
+    }
+    switchStoreTab(targetTab);
   }
 
   // ==========================================
@@ -218,22 +221,25 @@
     }).join('');
   }
 
+  let _posProdSearchTimer = null;
   function filterPosProducts(query) {
-    const q = (query || '').trim().toLowerCase();
-    const all = (window.currentStoreProducts || []).filter(p => (p.is_active === 1 || p.is_active === true));
-
-    if (!q) {
-      renderPosProducts(all);
-      return;
-    }
-
-    const filtered = all.filter(p => {
-      const name = (p.name || '').toLowerCase();
-      const unit = (p.unit || '').toLowerCase();
-      return name.includes(q) || unit.includes(q);
-    });
-
-    renderPosProducts(filtered);
+    clearTimeout(_posProdSearchTimer);
+    const run = () => {
+      const q = (query || '').trim().toLowerCase();
+      const all = (window.currentStoreProducts || []).filter(p => (p.is_active === 1 || p.is_active === true));
+      if (!q) {
+        renderPosProducts(all);
+        return;
+      }
+      const filtered = all.filter(p => {
+        const name = (p.name || '').toLowerCase();
+        const unit = (p.unit || '').toLowerCase();
+        return name.includes(q) || unit.includes(q);
+      });
+      renderPosProducts(filtered);
+    };
+    if (!query || !String(query).trim()) run();
+    else _posProdSearchTimer = setTimeout(run, 160);
   }
 
   // ==========================================
@@ -436,7 +442,9 @@
     }, 250);
   }
 
+  let _posMemberSearchSeq = 0;
   async function executeSearchPosMember(q) {
+    const reqSeq = ++_posMemberSearchSeq;
     const listEl = document.getElementById('pos-member-list');
     if (!listEl) return;
 
@@ -453,14 +461,28 @@
         );
         members = res || [];
       } else if (typeof sb !== 'undefined' && sb && (typeof isAppOffline !== 'function' || !isAppOffline())) {
-        const escPattern = window.escapePostgrestVal ? window.escapePostgrestVal(`%${q}%`) : `%${q}%`;
-        const { data } = await sb.from('members')
-          .select('*')
-          .or(`code.ilike.${escPattern},name.ilike.${escPattern}`)
-          .order('code')
-          .limit(8);
-        members = data || [];
+        if (typeof getCachedWebMembers === 'function') {
+          const allWebM = await getCachedWebMembers(false);
+          const qLower = q.toLowerCase();
+          const qNorm = q.padStart(3, '0');
+          const qStrip = q.replace(/^0+/, '');
+          members = (allWebM || []).filter(m => {
+            const c = String(m.code || '');
+            const n = String(m.name || '').toLowerCase();
+            return c.includes(q) || c.includes(qNorm) || (qStrip && c.includes(qStrip)) || n.includes(qLower);
+          }).slice(0, 8);
+        } else {
+          const escPattern = window.escapePostgrestVal ? window.escapePostgrestVal(`%${q}%`) : `%${q}%`;
+          const { data } = await sb.from('members')
+            .select('*')
+            .or(`code.ilike.${escPattern},name.ilike.${escPattern}`)
+            .order('code')
+            .limit(8);
+          members = data || [];
+        }
       }
+
+      if (reqSeq !== _posMemberSearchSeq) return;
 
       if ((!members || members.length === 0) && typeof SEED_MEMBERS !== 'undefined') {
         const qLower = q.toLowerCase();
@@ -1785,19 +1807,25 @@
     }
   }
 
+  let _storeInvSearchTimer = null;
   function filterStoreProducts(query) {
-    const q = (query || '').trim().toLowerCase();
-    const all = window.currentStoreProducts || [];
-    if (!q) {
-      renderStoreProductTable(all);
-      return;
-    }
-    const filtered = all.filter(p => {
-      const name = (p.name || '').toLowerCase();
-      const unit = (p.unit || '').toLowerCase();
-      return name.includes(q) || unit.includes(q);
-    });
-    renderStoreProductTable(filtered);
+    clearTimeout(_storeInvSearchTimer);
+    const run = () => {
+      const q = (query || '').trim().toLowerCase();
+      const all = window.currentStoreProducts || [];
+      if (!q) {
+        renderStoreProductTable(all);
+        return;
+      }
+      const filtered = all.filter(p => {
+        const name = (p.name || '').toLowerCase();
+        const unit = (p.unit || '').toLowerCase();
+        return name.includes(q) || unit.includes(q);
+      });
+      renderStoreProductTable(filtered);
+    };
+    if (!query || !String(query).trim()) run();
+    else _storeInvSearchTimer = setTimeout(run, 160);
   }
 
   function renderStoreProductTable(products) {
@@ -2248,12 +2276,17 @@
   window.confirmDeleteProduct = confirmDeleteProduct;
   window.deleteProduct = deleteProduct;
 
-  // Automatic background refresh for Store (History & Stock) — always silent, never flashes showLoading()
+  // Automatic background refresh for Store (History & Stock) — paused when tab/window is hidden, skips redundant DOM wipe when unchanged
   let storeAutoSyncTimer = null;
+  let _lastStoreProdSig = '';
+  function getProductsSig(list) {
+    return (list || []).map(p => `${p.id}:${p.price}:${p.stock_quantity}:${p.is_active}:${p.name}`).join('|');
+  }
   function startStoreAutoSync() {
     if (storeAutoSyncTimer) return;
     storeAutoSyncTimer = setInterval(async () => {
       try {
+        if (document.hidden) return;
         const storeSection = document.getElementById('section-store-inventory');
         const isVisible = storeSection && storeSection.classList.contains('active');
         const isOnline = typeof sb !== 'undefined' && sb && (typeof isAppOffline !== 'function' || !isAppOffline());
@@ -2261,23 +2294,30 @@
           if (activeStoreTab === 'history') {
             await renderStoreSalesHistory(true);
           } else if (activeStoreTab === 'inventory') {
-            await loadStoreProductsData();
+            const prods = await loadStoreProductsData();
+            const sig = getProductsSig(prods);
+            if (sig === _lastStoreProdSig) return;
+            _lastStoreProdSig = sig;
             const invQ = document.getElementById('store-search-input')?.value || '';
             if (invQ.trim()) filterStoreProducts(invQ);
             else renderStoreProductTable(window.currentStoreProducts || []);
           } else if (activeStoreTab === 'pos') {
-            await loadStoreProductsData();
+            const prods = await loadStoreProductsData();
+            const sig = getProductsSig(prods);
+            if (sig === _lastStoreProdSig) return;
+            _lastStoreProdSig = sig;
             const posQ = document.getElementById('pos-product-search')?.value || '';
             if (posQ.trim()) filterPosProducts(posQ);
             else renderPosProducts();
           }
         }
       } catch (e) {}
-    }, 8000);
+    }, 15000);
   }
 
   window.addEventListener('focus', async () => {
     try {
+      if (document.hidden) return;
       const storeSection = document.getElementById('section-store-inventory');
       const isVisible = storeSection && storeSection.classList.contains('active');
       const isOnline = typeof sb !== 'undefined' && sb && (typeof isAppOffline !== 'function' || !isAppOffline());
@@ -2285,12 +2325,18 @@
         if (activeStoreTab === 'history') {
           await renderStoreSalesHistory(true);
         } else if (activeStoreTab === 'inventory') {
-          await loadStoreProductsData();
+          const prods = await loadStoreProductsData();
+          const sig = getProductsSig(prods);
+          if (sig === _lastStoreProdSig) return;
+          _lastStoreProdSig = sig;
           const invQ = document.getElementById('store-search-input')?.value || '';
           if (invQ.trim()) filterStoreProducts(invQ);
           else renderStoreProductTable(window.currentStoreProducts || []);
         } else {
-          await loadStoreProductsData();
+          const prods = await loadStoreProductsData();
+          const sig = getProductsSig(prods);
+          if (sig === _lastStoreProdSig) return;
+          _lastStoreProdSig = sig;
           const posQ = document.getElementById('pos-product-search')?.value || '';
           if (posQ.trim()) filterPosProducts(posQ);
           else renderPosProducts();

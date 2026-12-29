@@ -923,7 +923,12 @@
 
   function searchMemberShares(query) {
     clearTimeout(memberSharesSearchTimeout);
-    memberSharesSearchTimeout = setTimeout(() => renderMemberSharesTable(query), 250);
+    memberSharesSearchTimeout = setTimeout(() => {
+      const cached = Array.isArray(window.__latestMembersList) && window.__latestMembersList.length > 0
+        ? window.__latestMembersList
+        : null;
+      renderMemberSharesTable(query, cached);
+    }, 200);
   }
 
   async function loadAllMembersForShares() {
@@ -1288,6 +1293,9 @@
       if (!allMembers || allMembers.length === 0) {
         if (typeof window.showToast === 'function') window.showToast('ยังไม่มีข้อมูลสมาชิกสำหรับส่งออก', 'warning');
         return;
+      }
+      if (typeof window.XLSX === 'undefined' && typeof window.ensureXlsxLoaded === 'function') {
+        await window.ensureXlsxLoaded();
       }
       if (typeof window.XLSX === 'undefined') {
         if (typeof window.showToast === 'function') window.showToast('ไม่พบไลบรารีส่งออก Excel', 'error');

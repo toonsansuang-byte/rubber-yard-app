@@ -445,8 +445,8 @@ async function renderRounds() {
       // 2. Aggregate truck weights directly from this round's transactions (matches Truck Weights page 100%!)
       const truckMap = {};
       txArr.forEach(t => {
-        const cleanTruck = typeof decodeTripsFromTruckNumber === 'function'
-          ? decodeTripsFromTruckNumber(t.truck_number).cleanTruckNumber
+        const cleanTruck = typeof extractCleanTruckNumber === 'function'
+          ? extractCleanTruckNumber(t.truck_number)
           : String(t.truck_number || '').split('__TRIPS__')[0].trim();
         if (!cleanTruck || cleanTruck === '-- ไม่ระบุ --' || cleanTruck === 'NEW') return;
         if (!truckMap[cleanTruck]) {
@@ -704,12 +704,18 @@ async function showRoundReport(roundId) {
         } catch (e) {}
       }
     } else if (sb && !isAppOffline()) {
-      const { data } = await sb.from('purchase_rounds').select('*').eq('id', roundId).maybeSingle();
-      round = data;
-      const { data: txList } = await fetchAllSupabaseRows(() =>
-        sb.from('transactions').select('*').eq('round_id', roundId).order('created_at', { ascending: true })
-      );
-      transactions = txList || [];
+      const [allR, allTx] = await Promise.all([
+        typeof getCachedWebRounds === 'function' ? getCachedWebRounds(false) : sb.from('purchase_rounds').select('*').then(r => r.data || []),
+        typeof getCachedWebTransactions === 'function' ? getCachedWebTransactions(false) : fetchAllSupabaseRows(() => sb.from('transactions').select('*').eq('round_id', roundId).order('created_at', { ascending: true })).then(r => r.data || [])
+      ]);
+      round = (allR || []).find(r => String(r.id) === String(roundId)) || null;
+      if (!round) {
+        const { data } = await sb.from('purchase_rounds').select('*').eq('id', roundId).maybeSingle();
+        round = data;
+      }
+      transactions = (allTx || [])
+        .filter(t => String(t.round_id) === String(roundId))
+        .sort((a, b) => new Date(a.created_at || a.date || 0) - new Date(b.created_at || b.date || 0));
     }
     if (!round) throw new Error('ไม่พบข้อมูลรอบการรับซื้อ');
 
@@ -2169,6 +2175,9 @@ function buildMarketDeliveryXlsxBytes(f, s, logoPngBytes) {
 async function openMarketDeliveryModal(roundId = null) {
   showLoading();
   try {
+    if (typeof window.loadScriptOnce === 'function') {
+      try { await window.loadScriptOnce('js/raot-logo.js?v=1.3.33e', () => typeof window.RAOT_LOGO_BASE64 !== 'undefined'); } catch (e) {}
+    }
     let round = currentReportRound;
     let transactions = currentReportTxList;
 
@@ -2665,6 +2674,9 @@ function buildMemberWeightRowsFromTxs(transactions, splitMode = 'trip') {
 async function openMemberWeightSheetModal(roundId = null) {
   showLoading();
   try {
+    if (typeof window.loadScriptOnce === 'function') {
+      try { await window.loadScriptOnce('js/cm-chiangrai-logo.js?v=1.3.33e', () => typeof window.CM_CHIANGRAI_LOGO_BASE64 !== 'undefined'); } catch (e) {}
+    }
     let round = currentReportRound;
     let transactions = currentReportTxList;
 
