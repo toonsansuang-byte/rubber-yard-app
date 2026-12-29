@@ -10,12 +10,16 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="ลานยางชุมชน">
   <title>ลานยางพาราชุมชน | ระบบจัดการรับซื้อยาง</title>
-  <link rel="manifest" href="manifest.json?v=1.3.33d">
+  <link rel="manifest" href="manifest.json?v=1.3.33e">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="shortcut icon" href="assets/favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=1.3.33d">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"></noscript>
+  <link rel="stylesheet" href="style.css?v=1.3.33e">
   <script>
     (function() {
       try {
@@ -578,7 +582,7 @@
               <div class="purchase-two-inputs">
                 <div class="form-group mb-0">
                   <label class="form-label" for="cart-weight">น้ำหนักรถเข็น (กก.) — หักทุกเที่ยว</label>
-                  <input type="number" id="cart-weight" class="form-input num-input" placeholder="0.00" step="0.01" min="0" oninput="renderTrips(); calculatePrice();">
+                  <input type="number" id="cart-weight" class="form-input num-input" placeholder="0.00" step="0.01" min="0" oninput="calculatePrice()">
                 </div>
                 <div class="form-group mb-0">
                   <label class="form-label" for="price-per-kg">ราคาประมูลต่อ กก. (บาท)</label>
@@ -1901,7 +1905,7 @@
     <div id="mp-desktop-shell" class="mp-desktop-shell no-print">
       <aside class="mp-desk-sidebar">
         <div class="mp-desk-brand">
-          <img src="assets/icon-192.png" alt="โลโก้" class="mp-desk-brand-logo" onerror="this.style.display='none'">
+          <img src="assets/icon-192.png" alt="โลโก้" class="mp-desk-brand-logo" width="40" height="40" loading="lazy" onerror="this.style.display='none'">
           <div style="min-width:0;">
             <h2 id="mp-plantation-name" class="mp-desk-brand-title">ลานยางพาราชุมชน</h2>
             <span class="mp-desk-brand-sub">ระบบสมาชิกสวนยาง</span>
@@ -3441,23 +3445,6 @@
     </div>
   </div>
 
-  <!-- Local JS Libraries for 100% Offline Support -->
-  <script src="libs/xlsx.full.min.js"></script>
-  <script src="libs/supabase.js"></script>
-  <script src="js/utils.js?v=1.3.33d"></script>
-  <script src="js/db.js?v=1.3.33d"></script>
-  <script src="js/auth.js?v=1.3.33d"></script>
-  <script src="js/members.js?v=1.3.33d"></script>
-  <script src="js/purchase.js?v=1.3.33d"></script>
-  <script src="js/raot-logo.js?v=1.3.33d"></script>
-  <script src="js/cm-chiangrai-logo.js?v=1.3.33d"></script>
-  <script src="js/rounds.js?v=1.3.33d"></script>
-  <script src="js/dashboard.js?v=1.3.33d"></script>
-  <script src="js/history.js?v=1.3.33d"></script>
-  <script src="js/store.js?v=1.3.33d"></script>
-  <script src="js/icon-packs.js?v=1.3.33d"></script>
-  <script src="app.js?v=1.3.33d"></script>
-
   <!-- ===== PRODUCT MODAL (ADD / EDIT) ===== -->
   <div class="modal-overlay" id="product-modal">
     <div class="modal-content" style="max-width: 480px; width: 95%;">
@@ -3583,6 +3570,20 @@
 
     </div>
   </div>
+
+  <!-- Local JS Libraries (Heavy Export/Logo Scripts Lazy-Loaded On-Demand for Instant Boot!) -->
+  <script src="libs/supabase.js"></script>
+  <script src="js/utils.js?v=1.3.33e"></script>
+  <script src="js/db.js?v=1.3.33e"></script>
+  <script src="js/auth.js?v=1.3.33e"></script>
+  <script src="js/members.js?v=1.3.33e"></script>
+  <script src="js/purchase.js?v=1.3.33e"></script>
+  <script src="js/rounds.js?v=1.3.33e"></script>
+  <script src="js/dashboard.js?v=1.3.33e"></script>
+  <script src="js/history.js?v=1.3.33e"></script>
+  <script src="js/store.js?v=1.3.33e"></script>
+  <script src="js/icon-packs.js?v=1.3.33e"></script>
+  <script src="app.js?v=1.3.33e"></script>
 
 </body>
 </html>

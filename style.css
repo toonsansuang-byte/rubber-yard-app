@@ -3,7 +3,7 @@
    ธีม: Dark Green + Gold / Glassmorphism
    ============================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+/* Fonts loaded non-blocking via <link> in index.html for instant offline/mobile first paint */
 
 /* ===== CSS VARIABLES ===== */
 :root {
@@ -183,7 +183,7 @@ body.has-offline-bar .loading-overlay {
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 body {
@@ -195,7 +195,7 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+  text-rendering: auto;
 }
 
 body::before {
@@ -756,7 +756,9 @@ select.form-input option {
 }
 
 .data-table tbody tr {
-  transition: var(--transition-fast);
+  transition: background-color 0.1s ease-out;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
 }
 
 .data-table tbody tr:hover {
@@ -818,7 +820,7 @@ select.form-input option {
   position: fixed;
   inset: 0;
   background: var(--bg-modal);
-  backdrop-filter: blur(8px);
+  backdrop-filter: none;
   display: none;
   align-items: center;
   justify-content: center;
@@ -1130,8 +1132,8 @@ select.form-input option {
   gap: 10px;
   min-width: 280px;
   box-shadow: var(--shadow-lg);
-  animation: slideInRight 0.4s ease;
-  backdrop-filter: blur(12px);
+  animation: slideInRight 0.25s ease-out;
+  backdrop-filter: none;
 }
 
 .toast.success {
@@ -1303,8 +1305,8 @@ select.form-input option {
 .loading-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(6, 15, 10, 0.7);
-  backdrop-filter: blur(4px);
+  background: rgba(6, 15, 10, 0.72);
+  backdrop-filter: none;
   display: none;
   align-items: center;
   justify-content: center;
@@ -1335,11 +1337,11 @@ select.form-input option {
 @keyframes syncPulse {
   0%, 100% {
     transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4);
+    opacity: 1;
   }
   50% {
-    transform: scale(1.05);
-    box-shadow: 0 0 22px 4px rgba(59, 130, 246, 0.25);
+    transform: scale(1.06);
+    opacity: 0.72;
   }
 }
 
@@ -1530,15 +1532,8 @@ select.form-input option {
 }
 
 @keyframes pulseAnimation {
-  0% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-  }
-  70% {
-    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-  }
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.85); }
 }
 
 .banner-title {
@@ -1671,7 +1666,8 @@ select.form-input option {
   #sidebar {
     position: fixed !important;
     top: 0 !important;
-    left: -280px !important; /* Drawer menu closed by default */
+    left: 0 !important;
+    transform: translateX(-105%) !important;
     width: 268px !important;
     height: 100vh !important;
     height: 100dvh !important;
@@ -1680,8 +1676,8 @@ select.form-input option {
     flex-direction: column !important;
     overflow: hidden !important;
     z-index: 999 !important;
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.35) !important;
-    transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    box-shadow: 4px 0 18px rgba(0, 0, 0, 0.28) !important;
+    transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
   }
 
   #sidebar .sidebar-header {
@@ -1693,6 +1689,7 @@ select.form-input option {
     flex: 1 1 auto !important;
     min-height: 0 !important;
     overflow-y: auto !important;
+    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
 
@@ -1810,7 +1807,7 @@ select.form-input option {
   }
 
   #sidebar.open {
-    left: 0 !important; /* Drawer menu opens on hamburger click */
+    transform: translateX(0) !important; /* GPU-composited 60fps drawer slide */
   }
 
   #main-content {
@@ -2048,17 +2045,13 @@ select.form-input option {
 }
 
 @keyframes pulse-live {
-  0% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-  }
-  70% {
+  0%, 100% {
     transform: scale(1);
-    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+    opacity: 1;
   }
-  100% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  50% {
+    transform: scale(0.82);
+    opacity: 0.45;
   }
 }
 
@@ -2828,6 +2821,17 @@ body[data-theme="industrial-dark"] #sidebar {
   background: #16181D !important;
   border-right: 1px solid #2E323B !important;
   box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+body[data-theme="industrial-dark"] .login-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+body[data-theme="industrial-dark"] .login-logo .logo-icon {
+  animation: none !important;
 }
 
 body[data-theme="industrial-dark"] .sidebar-header {
@@ -7045,6 +7049,32 @@ body[data-theme="industrial-dark"] .mp-mob-share-info-v {
   .members-subtab {
     flex: 1;
     justify-content: center;
+  }
+}
+
+/* ===== 60FPS SMOOTHNESS: CONTAINMENT, OVERSCROLL & REDUCED MOTION ===== */
+.table-container,
+.glass-card,
+.modal-content {
+  contain: layout style;
+}
+.modal-content {
+  overscroll-behavior: contain;
+}
+.m-ledger-card,
+.mp-mob-stmt-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 110px;
+}
+#auto-updater-banner {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

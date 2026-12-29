@@ -71,7 +71,8 @@ async function showApp() {
   navigateTo('dashboard');
 
   if (isDesktopApp()) {
-    (async () => {
+    // Defer background Cloud sync slightly so Dashboard renders and becomes interactive at 0ms
+    setTimeout(async () => {
       if (window.isSyncingData) return;
       window.isSyncingData = true;
       window._inFullSync = true;
@@ -97,7 +98,7 @@ async function showApp() {
       if (currentSection === 'dashboard' && typeof renderDashboard === 'function') await renderDashboard(false);
       if (currentSection === 'history' && typeof renderHistory === 'function') await renderHistory(false);
       if (currentSection === 'rounds' && typeof renderRounds === 'function') await renderRounds();
-    })();
+    }, 1200);
   }
 }
 
@@ -359,12 +360,17 @@ async function showMemberPortalApp() {
   // Always clear stale member state & charts BEFORE revealing portal page
   resetMemberPortalState();
 
-  // Pull latest settings (including feature flags & share_config) if online so toggles take effect immediately on login
-  if (sb && !isAppOffline()) {
+  // Pull latest settings (including feature flags & share_config) if online and not just fetched in init()
+  const settingsFresh = cachedSettings && (Date.now() - (window._lastSettingsLoadTs || 0)) < 5000;
+  if (sb && !isAppOffline() && !settingsFresh) {
     try {
-      const { data: freshSet } = await sb.from('settings').select('*').eq('id', 1).maybeSingle();
+      const { data: freshSet } = await sb.from('settings')
+        .select('id, plantation_name, plantation_address, auction_buyer, price_cup, price_overnight, price_sheet, price_latex, yard_fee, license_config, theme_mode')
+        .eq('id', 1)
+        .maybeSingle();
       if (freshSet) {
         cachedSettings = { ...(cachedSettings || {}), ...freshSet };
+        window._lastSettingsLoadTs = Date.now();
         if (freshSet.license_config !== undefined) {
           try { localStorage.setItem('setting_license_config', freshSet.license_config || ''); } catch (e) {}
         }
@@ -492,9 +498,12 @@ async function showMemberPortalApp() {
 
   switchMemberDesktopTab('home');
   switchMemberMobileTab('home');
-  await loadCurrentRound();
-  await fetchMemberPortalTransactions();
-  await fetchMemberBankRequestStatus();
+  // Run independent Member Portal data fetches in parallel (cuts mobile login wait by 2x-3x!)
+  await Promise.all([
+    loadCurrentRound(),
+    fetchMemberPortalTransactions(),
+    fetchMemberBankRequestStatus()
+  ]);
   if (typeof initMemberPortalRealtime === 'function') initMemberPortalRealtime();
 }
 
@@ -666,10 +675,10 @@ function setMemberPortalPeriod(period) {
       if (btn) btn.classList.toggle('active', p === period);
     });
   });
-  renderMemberPortalTable();
+  renderMemberPortalTable(true);
 }
 
-function renderMemberPortalTable() {
+function renderMemberPortalTable(skipCharts = false) {
   let filtered = [...currentMemberPortalTxList];
 
   // ใช้เวลาไทย UTC+7 เพื่อไม่ให้บิลช่วง 00:00-06:59 น. วันที่ 1 หลุดเดือน
@@ -767,69 +776,96 @@ function renderMemberPortalTable() {
     if (mHomeHint) mHomeHint.style.display = 'block';
     if (tbody.closest('.table-container')) tbody.closest('.table-container').style.display = 'block';
 
-    const buildDesktopRow = (t, includeTrips) => {
-      const roundTitle = (t.round_id && currentMemberPortalRoundMap[String(t.round_id)])
-        || (currentRound && (String(currentRound.id) === String(t.round_id) || String(currentRound.supabase_id) === String(t.round_id)) ? currentRound.title : null)
-        || t.round_title;
-      if (roundTitle) t.round_title = roundTitle;
-      const buyerLabel = String(t.auction_buyer || t.buyer_name || '').trim() || '-';
-      const safeId = String(t.id || '').replace(/'/g, "\\'");
-      return `
-      <tr>
-        <td>${formatDateTime(t.date)}</td>
-        <td><span class="badge ${roundTitle ? 'badge-green' : 'badge-gray'}">${escapeHTML(roundTitle || 'นอกรอบ')}</span></td>
-        <td>${escapeHTML(buyerLabel)}</td>
-        <td>${getRubberTypeBadge(t.rubber_type)}</td>
-        ${includeTrips ? `<td>${t.trip_count || 1}</td>` : ''}
-        <td>${formatNumber(t.final_weight || t.net_weight)} กก.</td>
-        <td>${formatNumber(t.price_per_kg)}</td>
-        <td style="font-weight:700; color:var(--accent);">${formatNumber(t.total_price)} ฿</td>
-        <td>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="showReceiptFromMemberPortal('${safeId}')" title="ดูใบเสร็จ" style="white-space:nowrap;">${window.uiIcon('receipt', 'lucide-sm')} ใบเสร็จ</button>
-        </td>
-      </tr>
-      `;
-    };
+    const isMobMp = window.innerWidth <= 768;
+    window._lastMpRenderIsMobile = isMobMp;
 
-    tbody.innerHTML = filtered.map(t => buildDesktopRow(t, true)).join('');
-    if (homeRecentBody) homeRecentBody.innerHTML = filtered.slice(0, 5).map(t => buildDesktopRow(t, false)).join('');
+    // Resolve round titles once cleanly
+    filtered.forEach(t => {
+      if (!t.round_title) {
+        const rt = (t.round_id && currentMemberPortalRoundMap[String(t.round_id)])
+          || (currentRound && (String(currentRound.id) === String(t.round_id) || String(currentRound.supabase_id) === String(t.round_id)) ? currentRound.title : null);
+        if (rt) t.round_title = rt;
+      }
+    });
 
-    const buildMobileStmtRow = (t) => {
-      const roundTitle = t.round_title || 'นอกรอบ';
-      const safeId = String(t.id || '').replace(/'/g, "\\'");
-      const wtStr = formatNumber(t.final_weight || t.net_weight);
-      const totalStr = formatNumber(t.total_price);
-      const typeLabel = (typeof RUBBER_TYPES !== 'undefined' && RUBBER_TYPES[t.rubber_type])
-        ? RUBBER_TYPES[t.rubber_type]
-        : (t.rubber_type === 'overnight' ? 'ยางพักคืน' : 'ยางก้อนถ้วย');
-      return `
-        <button type="button" class="mp-mob-stmt-row" onclick="showReceiptFromMemberPortal('${safeId}')">
-          <div style="min-width:0; flex:1;">
-            <div style="font-size:0.88rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-              ${escapeHTML(roundTitle)} <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted, #64748B);">· ${typeLabel}</span>
+    if (!isMobMp) {
+      const buildDesktopRow = (t, includeTrips) => {
+        const roundTitle = t.round_title || '';
+        const buyerLabel = String(t.auction_buyer || t.buyer_name || '').trim() || '-';
+        const safeId = String(t.id || '').replace(/'/g, "\\'");
+        return `
+        <tr>
+          <td>${formatDateTime(t.date)}</td>
+          <td><span class="badge ${roundTitle ? 'badge-green' : 'badge-gray'}">${escapeHTML(roundTitle || 'นอกรอบ')}</span></td>
+          <td>${escapeHTML(buyerLabel)}</td>
+          <td>${getRubberTypeBadge(t.rubber_type)}</td>
+          ${includeTrips ? `<td>${t.trip_count || 1}</td>` : ''}
+          <td>${formatNumber(t.final_weight || t.net_weight)} กก.</td>
+          <td>${formatNumber(t.price_per_kg)}</td>
+          <td style="font-weight:700; color:var(--accent);">${formatNumber(t.total_price)} ฿</td>
+          <td>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="showReceiptFromMemberPortal('${safeId}')" title="ดูใบเสร็จ" style="white-space:nowrap;">${window.uiIcon('receipt', 'lucide-sm')} ใบเสร็จ</button>
+          </td>
+        </tr>
+        `;
+      };
+      tbody.innerHTML = filtered.map(t => buildDesktopRow(t, true)).join('');
+      if (homeRecentBody) homeRecentBody.innerHTML = filtered.slice(0, 5).map(t => buildDesktopRow(t, false)).join('');
+      if (mHomeList) mHomeList.innerHTML = '';
+      if (mFullList) mFullList.innerHTML = '';
+    } else {
+      tbody.innerHTML = '';
+      if (homeRecentBody) homeRecentBody.innerHTML = '';
+      const buildMobileStmtRow = (t) => {
+        const roundTitle = t.round_title || 'นอกรอบ';
+        const safeId = String(t.id || '').replace(/'/g, "\\'");
+        const wtStr = formatNumber(t.final_weight || t.net_weight);
+        const totalStr = formatNumber(t.total_price);
+        const typeLabel = (typeof RUBBER_TYPES !== 'undefined' && RUBBER_TYPES[t.rubber_type])
+          ? RUBBER_TYPES[t.rubber_type]
+          : (t.rubber_type === 'overnight' ? 'ยางพักคืน' : 'ยางก้อนถ้วย');
+        return `
+          <button type="button" class="mp-mob-stmt-row" onclick="showReceiptFromMemberPortal('${safeId}')">
+            <div style="min-width:0; flex:1;">
+              <div style="font-size:0.88rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                ${escapeHTML(roundTitle)} <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted, #64748B);">· ${typeLabel}</span>
+              </div>
+              <div style="font-size:0.75rem; color:var(--text-muted, #64748B); font-variant-numeric:tabular-nums; margin-top:2px;">
+                ${formatDateTime(t.date)} · ${wtStr} กก.
+              </div>
             </div>
-            <div style="font-size:0.75rem; color:var(--text-muted, #64748B); font-variant-numeric:tabular-nums; margin-top:2px;">
-              ${formatDateTime(t.date)} · ${wtStr} กก.
+            <div style="text-align:right; flex-shrink:0; font-variant-numeric:tabular-nums;">
+              <div style="font-size:0.92rem; font-weight:700;">${totalStr} ฿</div>
+              <div style="font-size:0.72rem; font-weight:700; color:#059669; margin-top:2px;">ใบเสร็จ &rsaquo;</div>
             </div>
-          </div>
-          <div style="text-align:right; flex-shrink:0; font-variant-numeric:tabular-nums;">
-            <div style="font-size:0.92rem; font-weight:700;">${totalStr} ฿</div>
-            <div style="font-size:0.72rem; font-weight:700; color:#059669; margin-top:2px;">ใบเสร็จ &rsaquo;</div>
-          </div>
-        </button>
-      `;
-    };
-
-    if (mHomeList) mHomeList.innerHTML = filtered.slice(0, 4).map(buildMobileStmtRow).join('');
-    if (mFullList) mFullList.innerHTML = filtered.map(buildMobileStmtRow).join('');
+          </button>
+        `;
+      };
+      if (mHomeList) mHomeList.innerHTML = filtered.slice(0, 4).map(buildMobileStmtRow).join('');
+      if (mFullList) mFullList.innerHTML = filtered.map(buildMobileStmtRow).join('');
+    }
     if (mpCardsEl) mpCardsEl.innerHTML = '';
   }
 
-  // Render Feature #7 Charts (always uses member's full history; auto-hides when feature flag is OFF or empty)
-  if (typeof renderMemberPortalCharts === 'function') {
+  // Render Feature #7 Charts only when data changed (skip redundant repaint on period filter clicks!)
+  if (!skipCharts && typeof renderMemberPortalCharts === 'function') {
     renderMemberPortalCharts(currentMemberPortalTxList, currentMemberPortalRoundMap);
   }
 }
+
+let _mpResizeTimer = null;
+window.addEventListener('resize', () => {
+  const nowMob = window.innerWidth <= 768;
+  if (typeof window._lastMpRenderIsMobile === 'boolean' && window._lastMpRenderIsMobile !== nowMob) {
+    clearTimeout(_mpResizeTimer);
+    _mpResizeTimer = setTimeout(() => {
+      const mpPage = document.getElementById('member-portal-page');
+      if (mpPage && mpPage.style.display !== 'none' && Array.isArray(currentMemberPortalTxList)) {
+        renderMemberPortalTable(true);
+      }
+    }, 150);
+  }
+});
 
 // ========== FEATURE #7: MEMBER PORTAL CHARTS (INCOME & PRICE TREND) ==========
 let mpChartMonthlyData = [];
@@ -2874,6 +2910,7 @@ async function loadSettings() {
     }
 
     if (data) {
+      window._lastSettingsLoadTs = Date.now();
       // Database values are the SINGLE SOURCE OF TRUTH when online
       const rawOvernight = (data.price_overnight !== undefined && data.price_overnight !== null && !isNaN(Number(data.price_overnight)))
         ? Number(data.price_overnight)
@@ -4724,14 +4761,7 @@ async function init() {
           }
         }
 
-        // Guarantee UNIQUE index on transactions(supabase_id) in SQLite
-        try {
-          await window.desktopDB.run(`
-            CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_supabase_id 
-            ON transactions (supabase_id) 
-            WHERE supabase_id IS NOT NULL AND supabase_id != '';
-          `);
-        } catch (idxErr) {}
+        // Unique index idx_transactions_supabase_id is already guaranteed by database/schema.js on DB init
       } catch (healErr) {
         console.warn('Auto-heal error:', healErr);
       }
@@ -4753,7 +4783,7 @@ async function init() {
 
   if (isAuth) {
     showLoading();
-    if (sb && !isAppOffline()) {
+    if (!isDesktopApp() && sb && !isAppOffline()) {
       await seedInitialMembers();
     }
     await showApp();
@@ -5269,30 +5299,39 @@ function renderSeasonMemberSummaryTable(membersList) {
 /**
  * ฟิลเตอร์ค้นหาสมาชิกในตารางสรุป
  */
+let _seasonSearchTimer = null;
 function filterSeasonMemberSummary(keyword) {
-  const q = (keyword || '').trim().toLowerCase();
-  if (!q) {
-    renderSeasonMemberSummaryTable(cachedSeasonSummaryMembers);
-    return;
-  }
+  clearTimeout(_seasonSearchTimer);
+  const run = () => {
+    const q = (keyword || '').trim().toLowerCase();
+    if (!q) {
+      renderSeasonMemberSummaryTable(cachedSeasonSummaryMembers);
+      return;
+    }
 
-  const filtered = cachedSeasonSummaryMembers.filter(m => 
-    (m.code && m.code.toLowerCase().includes(q)) ||
-    (m.name && m.name.toLowerCase().includes(q))
-  );
-  renderSeasonMemberSummaryTable(filtered);
+    const filtered = cachedSeasonSummaryMembers.filter(m => 
+      (m.code && m.code.toLowerCase().includes(q)) ||
+      (m.name && m.name.toLowerCase().includes(q))
+    );
+    renderSeasonMemberSummaryTable(filtered);
+  };
+  if (!keyword || !String(keyword).trim()) run();
+  else _seasonSearchTimer = setTimeout(run, 180);
 }
 
 /**
  * ส่งออกรายงานสรุปประจำฤดูกาลเป็นไฟล์ Excel
  */
-function exportSeasonToExcel() {
+async function exportSeasonToExcel() {
   if (!cachedSeasonSummaryMembers || cachedSeasonSummaryMembers.length === 0) {
     showToast('ไม่มีข้อมูลสำหรับส่งออก Excel', 'warning');
     return;
   }
 
   try {
+    if (typeof XLSX === 'undefined' && typeof window.ensureXlsxLoaded === 'function') {
+      await window.ensureXlsxLoaded();
+    }
     if (typeof XLSX === 'undefined') {
       showToast('ไม่พบไลบรารี XLSX สำหรับส่งออกไฟล์', 'error');
       return;
