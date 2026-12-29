@@ -5445,6 +5445,8 @@ body[data-theme="industrial-dark"] .license-banner.is-locked {
   body[data-theme="industrial-dark"] textarea.form-input,
   #section-purchase .num-input,
   #section-purchase .trip-gross-input,
+  body:not([data-theme="industrial-dark"]) #section-purchase .trip-gross-input,
+  body[data-theme="industrial-dark"] #section-purchase .trip-gross-input,
   #section-purchase input.form-input,
   #section-purchase select.form-input {
     font-size: 16px !important;
@@ -6685,10 +6687,19 @@ body[data-theme="industrial-dark"] #section-settings .settings-v2-box-ok {
   height: 28px;
   display: block;
 }
-.user-avatar.has-cute-mascot {
+.user-avatar.has-cute-mascot,
+body:not([data-theme="industrial-dark"]) .user-avatar.has-cute-mascot {
   background: var(--bg-card, #FFFFFF) !important;
   border: 1px solid var(--border, #E2E8F0);
   padding: 2px;
+}
+@media (max-width: 900px) {
+  #sidebar .sidebar-footer .user-avatar.has-cute-mascot .ip-mascot-svg {
+    width: 100%;
+    height: 100%;
+    max-width: 24px;
+    max-height: 24px;
+  }
 }
 .ip-picker-header {
   display: flex;

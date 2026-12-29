@@ -147,6 +147,9 @@ function updateMemberMobileHeader() {
 }
 
 function switchMemberMobileTab(tab) {
+  if (tab === 'shares' && typeof isFeatureEnabled === 'function' && !isFeatureEnabled('member_shares')) {
+    tab = 'home';
+  }
   currentMemberMobileTab = tab;
   ['home', 'history', 'shares', 'profile'].forEach(t => {
     const pane = document.getElementById('mp-mob-pane-' + t);
@@ -154,8 +157,9 @@ function switchMemberMobileTab(tab) {
     if (pane) pane.classList.toggle('active', t === tab);
     if (btn) btn.classList.toggle('active', t === tab);
   });
-  if (tab === 'shares' && typeof renderMemberPortalShares === 'function') {
-    renderMemberPortalShares();
+  if (tab === 'shares') {
+    if (typeof renderMemberPortalShares === 'function') renderMemberPortalShares();
+    if (typeof refreshMemberPortalSharesLive === 'function') refreshMemberPortalSharesLive();
   }
   updateMemberMobileHeader();
   window.scrollTo({ top: 0, behavior: 'auto' });
@@ -181,17 +185,60 @@ function confirmMemberMobileLogout() {
 }
 
 function switchMemberDesktopTab(tab) {
+  if (tab === 'shares' && typeof isFeatureEnabled === 'function' && !isFeatureEnabled('member_shares')) {
+    tab = 'home';
+  }
   ['home', 'history', 'shares', 'profile'].forEach(t => {
     const pane = document.getElementById('mp-dpane-' + t);
     const nav = document.getElementById('mp-dnav-' + t);
     if (pane) pane.classList.toggle('active', t === tab);
     if (nav) nav.classList.toggle('active', t === tab);
   });
-  if (tab === 'shares' && typeof renderMemberPortalShares === 'function') {
-    renderMemberPortalShares();
+  if (tab === 'shares') {
+    if (typeof renderMemberPortalShares === 'function') renderMemberPortalShares();
+    if (typeof refreshMemberPortalSharesLive === 'function') refreshMemberPortalSharesLive();
   }
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
+
+async function refreshMemberPortalSharesLive() {
+  if (!currentMemberUser || !currentMemberUser.code) return;
+  try {
+    const mCode = currentMemberUser.code;
+    const mNorm = normalizeMemberCodeStr(mCode);
+    const escMCode = window.escapePostgrestVal ? window.escapePostgrestVal(mCode) : mCode;
+    const escMNorm = window.escapePostgrestVal ? window.escapePostgrestVal(mNorm) : mNorm;
+    if (sb && !isAppOffline()) {
+      const [memRes, setRes] = await Promise.all([
+        sb.from('members').select('share_count').or(`code.eq.${escMCode},code.eq.${escMNorm}`).limit(1),
+        sb.from('settings').select('license_config').eq('id', 1).maybeSingle()
+      ]);
+      if (memRes && !memRes.error && memRes.data && memRes.data.length > 0 && memRes.data[0].share_count !== undefined && memRes.data[0].share_count !== null) {
+        currentMemberUser.share_count = Number(memRes.data[0].share_count);
+        sessionStorage.setItem('rb_member_user', JSON.stringify(currentMemberUser));
+      }
+      if (setRes && !setRes.error && setRes.data && setRes.data.license_config !== undefined) {
+        if (!cachedSettings) cachedSettings = {};
+        cachedSettings.license_config = setRes.data.license_config;
+        try { localStorage.setItem('setting_license_config', setRes.data.license_config || ''); } catch (e) {}
+        if (typeof applyFeatureFlagsUI === 'function') applyFeatureFlagsUI();
+      }
+    } else if (isDesktopApp()) {
+      const localRows = await window.desktopDB.query(
+        'SELECT share_count FROM members WHERE code = ? OR code = ? LIMIT 1',
+        [mCode, mNorm]
+      );
+      if (localRows && localRows.length > 0 && localRows[0].share_count !== undefined && localRows[0].share_count !== null) {
+        currentMemberUser.share_count = Number(localRows[0].share_count);
+        sessionStorage.setItem('rb_member_user', JSON.stringify(currentMemberUser));
+      }
+    }
+    renderMemberPortalShares();
+  } catch (e) {
+    // Silent fallback to cached value
+  }
+}
+window.refreshMemberPortalSharesLive = refreshMemberPortalSharesLive;
 
 function renderMemberPortalShares() {
   const cfg = typeof window.getShareConfig === 'function'
@@ -256,11 +303,44 @@ function toggleMemberQuickTheme() {
   }
 }
 
+let currentMemberPortalRoundMetaMap = {};
+
 function resetMemberPortalState() {
   currentMemberPortalPeriod = 'all';
   currentMemberPortalTxList = [];
   currentMemberPortalRoundMap = {};
+  currentMemberPortalRoundMetaMap = {};
   currentMemberPortalFilteredCount = 0;
+
+  // Clear chart state & DOM immediately to prevent cross-member financial data leaks on logout/login
+  mpChartMonthlyData = [];
+  mpChartPriceData = [];
+  mpChartActiveIncIdx = 0;
+  mpChartActivePrcIdx = 0;
+  mpChartActiveMobTab = 'income';
+
+  const mobCard = document.getElementById('mp-mob-charts-card');
+  const deskGrid = document.getElementById('mp-desk-charts-grid');
+  if (mobCard) mobCard.style.display = 'none';
+  if (deskGrid) deskGrid.style.display = 'none';
+  ['mp-mob-bar-chart', 'mp-desk-bar-chart', 'mp-mob-price-svg', 'mp-desk-price-svg'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '';
+  });
+  ['mp-mob-inc-val', 'mp-desk-inc-val', 'mp-mob-prc-val', 'mp-desk-prc-val'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = '0.00';
+  });
+  ['mp-mob-inc-label', 'mp-mob-inc-sub', 'mp-desk-inc-sub', 'mp-mob-prc-label', 'mp-mob-prc-sub', 'mp-desk-prc-sub',
+   'mp-mob-prc-max', 'mp-mob-prc-avg', 'mp-mob-prc-min', 'mp-desk-prc-max', 'mp-desk-prc-avg', 'mp-desk-prc-min'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = '-';
+  });
+  ['mp-mob-inc-delta', 'mp-desk-inc-delta', 'mp-mob-prc-delta', 'mp-desk-prc-delta'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.style.display = 'none'; el.textContent = ''; }
+  });
+
   ['all', 'month', 'round'].forEach(p => {
     ['mp-btn-', 'mp-mhome-btn-', 'mp-mhist-btn-'].forEach(prefix => {
       const btn = document.getElementById(prefix + p);
@@ -276,6 +356,29 @@ window.confirmMemberMobileLogout = confirmMemberMobileLogout;
 window.resetMemberPortalState = resetMemberPortalState;
 
 async function showMemberPortalApp() {
+  // Always clear stale member state & charts BEFORE revealing portal page
+  resetMemberPortalState();
+
+  // Pull latest settings (including feature flags & share_config) if online so toggles take effect immediately on login
+  if (sb && !isAppOffline()) {
+    try {
+      const { data: freshSet } = await sb.from('settings').select('*').eq('id', 1).maybeSingle();
+      if (freshSet) {
+        cachedSettings = { ...(cachedSettings || {}), ...freshSet };
+        if (freshSet.license_config !== undefined) {
+          try { localStorage.setItem('setting_license_config', freshSet.license_config || ''); } catch (e) {}
+        }
+        if (typeof applyFeatureFlagsUI === 'function') applyFeatureFlagsUI();
+      }
+    } catch (e) {}
+  }
+
+  if (typeof isFeatureEnabled === 'function' && !isFeatureEnabled('member_portal')) {
+    if (typeof handleMemberLogout === 'function') handleMemberLogout();
+    if (typeof showToast === 'function') showToast('ระบบพอร์ทัลสมาชิกถูกปิดใช้งานโดยผู้ดูแลระบบ', 'warning');
+    return;
+  }
+
   document.getElementById('login-page').style.display = 'none';
   document.getElementById('app').classList.remove('active');
   const mpPage = document.getElementById('member-portal-page');
@@ -286,13 +389,14 @@ async function showMemberPortalApp() {
   if (titleEl) titleEl.textContent = plantName;
 
   if (currentMemberUser && currentMemberUser.code) {
-    // Refresh latest profile (bank account_no / phone / name) from DB so approved changes reflect immediately without re-login!
+    // Refresh latest profile (bank account_no / phone / name / share_count) from DB so approved changes reflect immediately without re-login!
     try {
       const mCode = currentMemberUser.code;
       const mNorm = normalizeMemberCodeStr(mCode);
       const escMCode = window.escapePostgrestVal ? window.escapePostgrestVal(mCode) : mCode;
       const escMNorm = window.escapePostgrestVal ? window.escapePostgrestVal(mNorm) : mNorm;
       let freshMember = null;
+      let cloudHadShareCount = false;
       if (sb && !isAppOffline()) {
         let freshRes = await sb.from('members')
           .select('code, name, phone, account_no, share_count')
@@ -303,9 +407,23 @@ async function showMemberPortalApp() {
             .select('code, name, phone, account_no')
             .or(`code.eq.${escMCode},code.eq.${escMNorm}`)
             .limit(1);
+        } else if (freshRes && !freshRes.error) {
+          cloudHadShareCount = true;
         }
         const freshRows = freshRes?.data;
         if (freshRows && freshRows.length > 0) freshMember = freshRows[0];
+        // Desktop online fallback: if Cloud lacked share_count column, preserve local SQLite share_count
+        if (isDesktopApp() && freshMember && !cloudHadShareCount) {
+          try {
+            const localShareRows = await window.desktopDB.query(
+              'SELECT share_count FROM members WHERE code = ? OR code = ? LIMIT 1',
+              [mCode, mNorm]
+            );
+            if (localShareRows && localShareRows.length > 0 && localShareRows[0].share_count !== null && localShareRows[0].share_count !== undefined) {
+              freshMember.share_count = localShareRows[0].share_count;
+            }
+          } catch (e) {}
+        }
       } else if (isDesktopApp()) {
         const localRows = await window.desktopDB.query(
           'SELECT code, name, phone, account_no, share_count FROM members WHERE code = ? OR code = ? LIMIT 1',
@@ -372,13 +490,76 @@ async function showMemberPortalApp() {
     }
   } catch (e) {}
 
-  resetMemberPortalState();
   switchMemberDesktopTab('home');
   switchMemberMobileTab('home');
   await loadCurrentRound();
   await fetchMemberPortalTransactions();
   await fetchMemberBankRequestStatus();
+  if (typeof initMemberPortalRealtime === 'function') initMemberPortalRealtime();
 }
+
+let memberPortalRealtimeChannel = null;
+function initMemberPortalRealtime() {
+  if (!sb || isAppOffline() || !currentMemberUser || !currentMemberUser.code) return;
+  if (memberPortalRealtimeChannel) {
+    try { sb.removeChannel(memberPortalRealtimeChannel); } catch (e) {}
+    memberPortalRealtimeChannel = null;
+  }
+  const myCode = String(currentMemberUser.code).trim();
+  const myNorm = normalizeMemberCodeStr(myCode);
+  let mpRefreshTimer = null;
+  const scheduleMpTxRefresh = () => {
+    clearTimeout(mpRefreshTimer);
+    mpRefreshTimer = setTimeout(() => {
+      if (currentMemberUser && document.getElementById('member-portal-page')?.style.display !== 'none') {
+        fetchMemberPortalTransactions();
+      }
+    }, 500);
+  };
+
+  memberPortalRealtimeChannel = sb.channel('member-portal-realtime')
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'settings' }, (payload) => {
+      if (!payload?.new) return;
+      if (!cachedSettings) cachedSettings = {};
+      if (payload.new.plantation_name) cachedSettings.plantation_name = payload.new.plantation_name;
+      if (payload.new.license_config !== undefined) {
+        cachedSettings.license_config = payload.new.license_config;
+        try { localStorage.setItem('setting_license_config', payload.new.license_config || ''); } catch (e) {}
+      }
+      if (typeof applyFeatureFlagsUI === 'function') applyFeatureFlagsUI();
+      if (typeof renderMemberPortalShares === 'function') renderMemberPortalShares();
+    })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'members' }, (payload) => {
+      const m = payload?.new;
+      if (!m || !currentMemberUser) return;
+      const c = String(m.code || '').trim();
+      if (c === myCode || normalizeMemberCodeStr(c) === myNorm) {
+        if (m.name) currentMemberUser.name = m.name;
+        if (m.phone !== undefined) currentMemberUser.phone = m.phone || '';
+        if (m.account_no !== undefined) currentMemberUser.account_no = m.account_no || '';
+        if (m.share_count !== undefined && m.share_count !== null) currentMemberUser.share_count = Number(m.share_count);
+        sessionStorage.setItem('rb_member_user', JSON.stringify(currentMemberUser));
+        if (typeof renderMemberPortalShares === 'function') renderMemberPortalShares();
+      }
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, (payload) => {
+      const row = payload?.new || payload?.old;
+      if (!row || !currentMemberUser) return;
+      const rc = String(row.member_code || '').trim();
+      if (!rc || rc === myCode || normalizeMemberCodeStr(rc) === myNorm) {
+        scheduleMpTxRefresh();
+      }
+    })
+    .subscribe();
+}
+
+function cleanupMemberPortalRealtime() {
+  if (memberPortalRealtimeChannel && sb) {
+    try { sb.removeChannel(memberPortalRealtimeChannel); } catch (e) {}
+    memberPortalRealtimeChannel = null;
+  }
+}
+window.cleanupMemberPortalRealtime = cleanupMemberPortalRealtime;
 
 async function fetchMemberPortalTransactions() {
   if (!currentMemberUser || !currentMemberUser.code) return;
@@ -398,7 +579,7 @@ async function fetchMemberPortalTransactions() {
         'SELECT * FROM transactions WHERE member_code = ? OR member_code = ? ORDER BY date DESC',
         [code, codeNorm]
       ) || [];
-      rounds = await window.desktopDB.query('SELECT id, title, supabase_id FROM purchase_rounds') || [];
+      rounds = await window.desktopDB.query('SELECT id, title, start_date, supabase_id FROM purchase_rounds') || [];
       // Also try cloud if online to get latest
       if (sb && !isAppOffline()) {
         try {
@@ -417,10 +598,17 @@ async function fetchMemberPortalTransactions() {
             txs = [...dirtyLocal, ...filteredCloud].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
           }
 
-          const { data: cloudRounds } = await sb.from('purchase_rounds').select('id, title');
+          const roundsFetcher = () => sb.from('purchase_rounds').select('id, title, start_date');
+          const { data: cloudRounds } = typeof fetchAllSupabaseRows === 'function'
+            ? await fetchAllSupabaseRows(roundsFetcher)
+            : await roundsFetcher();
           if (cloudRounds && cloudRounds.length > 0) {
             cloudRounds.forEach(cr => {
-              if (!rounds.some(r => String(r.supabase_id) === String(cr.id) || String(r.id) === String(cr.id))) {
+              const exLocal = rounds.find(r => String(r.supabase_id) === String(cr.id) || String(r.id) === String(cr.id));
+              if (exLocal) {
+                if (cr.title) exLocal.title = cr.title;
+                if (cr.start_date) exLocal.start_date = cr.start_date;
+              } else {
                 rounds.push(cr);
               }
             });
@@ -439,15 +627,27 @@ async function fetchMemberPortalTransactions() {
       txs = data || [];
 
       try {
-        const { data: rData } = await sb.from('purchase_rounds').select('id, title');
+        const roundsFetcher = () => sb.from('purchase_rounds').select('id, title, start_date');
+        const { data: rData } = typeof fetchAllSupabaseRows === 'function'
+          ? await fetchAllSupabaseRows(roundsFetcher)
+          : await roundsFetcher();
         rounds = rData || [];
       } catch (e) { /* ignore */ }
     }
 
     currentMemberPortalRoundMap = {};
+    currentMemberPortalRoundMetaMap = {};
     (rounds || []).forEach(r => {
-      if (r.id) currentMemberPortalRoundMap[String(r.id)] = r.title;
-      if (r.supabase_id) currentMemberPortalRoundMap[String(r.supabase_id)] = r.title;
+      const canonicalId = String(r.supabase_id || r.id || '');
+      const meta = { canonicalId, title: r.title || '', start_date: r.start_date || '' };
+      if (r.id) {
+        currentMemberPortalRoundMap[String(r.id)] = r.title;
+        currentMemberPortalRoundMetaMap[String(r.id)] = meta;
+      }
+      if (r.supabase_id) {
+        currentMemberPortalRoundMap[String(r.supabase_id)] = r.title;
+        currentMemberPortalRoundMetaMap[String(r.supabase_id)] = meta;
+      }
     });
 
     currentMemberPortalTxList = txs;
@@ -639,10 +839,13 @@ let mpChartActivePrcIdx = 0;
 let mpChartActiveMobTab = 'income';
 
 function formatShortCompactBaht(val) {
-  const n = Number(val || 0);
-  if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
-  return Math.round(n).toString();
+  const n = Number(val);
+  if (!Number.isFinite(n)) return '0';
+  const sign = n < 0 ? '-' : '';
+  const abs = Math.abs(n);
+  if (abs >= 999950) return `${sign}${(abs / 1000000).toFixed(1)}M`;
+  if (abs >= 1000) return `${sign}${(abs / 1000).toFixed(1)}k`;
+  return `${sign}${Math.round(abs)}`;
 }
 
 function parseThaiRoundTitleDate(title) {
@@ -661,7 +864,7 @@ function parseThaiRoundTitleDate(title) {
     'พ.ย.': 10, 'พฤศจิกายน': 10,
     'ธ.ค.': 11, 'ธันวาคม': 11
   };
-  const m = title.match(/(\d{1,2})\s+(ม\.ค\.|มกราคม|ก\.พ\.|กุมภาพันธ์|มี\.ค\.|มีนาคม|เม\.ย\.|เมษายน|พ\.ค\.|พฤษภาคม|มิ\.ย\.|มิถุนายน|ก\.ค\.|กรกฎาคม|ส\.ค\.|สิงหาคม|ก\.ย\.|กันยายน|ต\.ค\.|ตุลาคม|พ\.ย\.|พฤศจิกายน|ธ\.ค\.|ธันวาคม)\.?\s*(\d{2,4})/);
+  const m = title.match(/(\d{1,2})\s*(ม\.ค\.|มกราคม|ก\.พ\.|กุมภาพันธ์|มี\.ค\.|มีนาคม|เม\.ย\.|เมษายน|พ\.ค\.|พฤษภาคม|มิ\.ย\.|มิถุนายน|ก\.ค\.|กรกฎาคม|ส\.ค\.|สิงหาคม|ก\.ย\.|กันยายน|ต\.ค\.|ตุลาคม|พ\.ย\.|พฤศจิกายน|ธ\.ค\.|ธันวาคม)\.?\s*(\d{2}|\d{4})(?!\d)/);
   if (!m) return null;
   const dd = parseInt(m[1], 10);
   const mm = monthMap[m[2]];
@@ -669,11 +872,26 @@ function parseThaiRoundTitleDate(title) {
   if (isNaN(dd) || mm === undefined || isNaN(yNum) || dd < 1 || dd > 31) return null;
   if (yNum < 100) yNum = 2500 + yNum - 543;
   else if (yNum >= 2400) yNum = yNum - 543;
+  const maxDay = new Date(Date.UTC(yNum, mm + 1, 0)).getUTCDate();
+  if (dd > maxDay) return null;
   return { yyyy: yNum, mm, dd, ts: Date.UTC(yNum, mm, dd, 5, 0, 0) };
 }
 
+function parseUtcSafeDate(dateVal) {
+  if (!dateVal) return null;
+  let str = String(dateVal).trim();
+  // Normalize SQLite datetime('now') format ("YYYY-MM-DD HH:MM:SS") without timezone to UTC
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(str)) {
+    str = str.replace(' ', 'T') + 'Z';
+  }
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d;
+}
+
 function resolveTxChartDate(t, rMap) {
-  const roundTitle = (t.round_id && rMap[String(t.round_id)])
+  const roundMeta = t.round_id && currentMemberPortalRoundMetaMap[String(t.round_id)] ? currentMemberPortalRoundMetaMap[String(t.round_id)] : null;
+  const roundTitle = (roundMeta && roundMeta.title)
+    || (t.round_id && rMap[String(t.round_id)])
     || (currentRound && (String(currentRound.id) === String(t.round_id) || String(currentRound.supabase_id) === String(t.round_id)) ? currentRound.title : null)
     || t.round_title
     || '';
@@ -681,8 +899,10 @@ function resolveTxChartDate(t, rMap) {
   if (fromRound) {
     return { ...fromRound, roundTitle };
   }
-  const d = t.date ? new Date(t.date) : null;
-  if (!d || isNaN(d.getTime())) return null;
+  const roundStartDate = (roundMeta && roundMeta.start_date)
+    || (currentRound && (String(currentRound.id) === String(t.round_id) || String(currentRound.supabase_id) === String(t.round_id)) ? currentRound.start_date : null);
+  const d = parseUtcSafeDate(roundStartDate) || parseUtcSafeDate(t.date);
+  if (!d) return null;
   const thaiD = new Date(d.getTime() + 7 * 3600 * 1000);
   return {
     yyyy: thaiD.getUTCFullYear(),
@@ -728,8 +948,10 @@ function renderMemberPortalCharts(txList, roundMap) {
       });
     }
     const b = monthBuckets.get(key);
-    b.totalPrice = Math.round((b.totalPrice + Number(t.total_price || 0)) * 100) / 100;
-    b.totalWeight = Math.round((b.totalWeight + Number(t.final_weight || t.net_weight || 0)) * 100) / 100;
+    const txAmt = Number(t.total_price);
+    const txWt = Number(t.final_weight || t.net_weight);
+    b.totalPrice = Math.round((b.totalPrice + (Number.isFinite(txAmt) ? txAmt : 0)) * 100) / 100;
+    b.totalWeight = Math.round((b.totalWeight + (Number.isFinite(txWt) ? txWt : 0)) * 100) / 100;
     b.count += 1;
   });
 
@@ -756,16 +978,19 @@ function renderMemberPortalCharts(txList, roundMap) {
   // 2. Aggregate Rubber Net Price Trend (last 6 distinct rounds/dates, ordered by actual round date)
   const roundBuckets = new Map();
   list.forEach(t => {
-    const pKg = Number(t.price_per_kg || 0);
-    if (!pKg || pKg <= 0) return;
+    const pKg = Number(t.price_per_kg);
+    if (!Number.isFinite(pKg) || pKg <= 0) return;
     const eff = resolveTxChartDate(t, rMap);
-    const ts = eff ? eff.ts : 0;
-    const dateShort = eff
-      ? `${String(eff.dd).padStart(2, '0')} ${thaiMonthsShort[eff.mm]}`
-      : '-';
-    const rKey = t.round_id ? `r_${t.round_id}` : `d_${eff ? `${eff.yyyy}-${eff.mm}-${eff.dd}` : t.id}`;
-    const rTitle = (eff && eff.roundTitle) || `วันที่ ${dateShort}`;
-    const wt = Math.max(0.01, Number(t.final_weight || t.net_weight || 1));
+    if (!eff) return;
+    const ts = eff.ts;
+    const dateShort = `${String(eff.dd).padStart(2, '0')} ${thaiMonthsShort[eff.mm]}`;
+    const canonicalRoundId = t.round_id
+      ? (currentMemberPortalRoundMetaMap[String(t.round_id)]?.canonicalId || String(t.round_id))
+      : '';
+    const rKey = canonicalRoundId ? `r_${canonicalRoundId}` : `d_${eff.yyyy}-${eff.mm}-${eff.dd}`;
+    const rTitle = eff.roundTitle || `วันที่ ${dateShort}`;
+    const rawWt = Number(t.final_weight || t.net_weight);
+    const wt = (Number.isFinite(rawWt) && rawWt > 0) ? Math.max(0.01, rawWt) : 1;
     const buyer = String(t.auction_buyer || t.buyer_name || '').trim();
     const typeLabel = t.rubber_type === 'sheet' ? 'ยางแผ่น'
       : t.rubber_type === 'latex' ? 'น้ำยางสด'
@@ -780,11 +1005,14 @@ function renderMemberPortalCharts(txList, roundMap) {
         roundTitle: rTitle,
         buyer: buyer || '-',
         typeLabel,
+        typeSet: new Set([typeLabel]),
         weightedPriceSum: 0,
         weightSum: 0
       });
     }
     const rb = roundBuckets.get(rKey);
+    rb.typeSet.add(typeLabel);
+    if (rb.typeSet.size > 1) rb.typeLabel = 'หลายประเภท';
     if (ts > rb.ts) {
       rb.ts = ts;
       rb.axisLabel = dateShort;
@@ -841,17 +1069,28 @@ function paintMemberIncomeCharts() {
   if (!data || data.length === 0) {
     if (mobWrap) mobWrap.innerHTML = '<div class="mp-chart-empty">ยังไม่มีข้อมูลรายเดือน</div>';
     if (deskWrap) deskWrap.innerHTML = '<div class="mp-chart-empty">ยังไม่มีข้อมูลรายเดือน</div>';
+    const setT = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    setT('mp-mob-inc-label', 'รายได้รายเดือน');
+    setT('mp-mob-inc-val', '0.00');
+    setT('mp-mob-inc-sub', '-');
+    setT('mp-desk-inc-val', '0.00');
+    setT('mp-desk-inc-sub', '-');
+    ['mp-mob-inc-delta', 'mp-desk-inc-delta'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.style.display = 'none'; el.textContent = ''; }
+    });
     return;
   }
 
-  const maxVal = Math.max(...data.map(d => d.totalPrice), 1);
+  const maxVal = Math.max(...data.map(d => (Number.isFinite(d.totalPrice) ? d.totalPrice : 0)), 1);
   const colsStyle = `grid-template-columns: repeat(${data.length}, minmax(0, 1fr));`;
   const barsHtml = data.map((d, i) => {
-    const hPct = Math.max(12, Math.round((d.totalPrice / maxVal) * 100));
+    const safePrice = Number.isFinite(d.totalPrice) ? d.totalPrice : 0;
+    const hPct = safePrice <= 0 ? 0 : Math.max(8, Math.round((safePrice / maxVal) * 100));
     const isAct = i === mpChartActiveIncIdx;
     return `
       <button type="button" class="mp-bar-col ${isAct ? 'active' : ''}" onclick="selectMemberIncomeBar(${i})">
-        <span class="mp-bar-val tnum">${formatShortCompactBaht(d.totalPrice)}</span>
+        <span class="mp-bar-val tnum">${formatShortCompactBaht(safePrice)}</span>
         <span class="mp-bar-track"><span class="mp-bar-fill" style="height:${hPct}%;"></span></span>
         <span class="mp-bar-lbl">${escapeHTML(d.shortMonth)}</span>
       </button>
@@ -956,18 +1195,38 @@ function renderMemberPriceSvg(svgEl, W, H, data, activeIdx) {
 
 function paintMemberPriceCharts() {
   const data = mpChartPriceData;
-  if (!data || data.length === 0) return;
+  const mobSvg = document.getElementById('mp-mob-price-svg');
+  const deskSvg = document.getElementById('mp-desk-price-svg');
+  const setT = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  if (!data || data.length === 0) {
+    if (mobSvg) mobSvg.innerHTML = '<text x="165" y="62" text-anchor="middle" font-size="11" fill="var(--text-muted, #64748B)">ยังไม่มีข้อมูลราคายางย้อนหลัง</text>';
+    if (deskSvg) deskSvg.innerHTML = '<text x="215" y="58" text-anchor="middle" font-size="11" fill="var(--text-muted, #64748B)">ยังไม่มีข้อมูลราคายางย้อนหลัง</text>';
+    setT('mp-mob-prc-label', 'แนวโน้มราคายางสุทธิ');
+    setT('mp-mob-prc-val', '0.00');
+    setT('mp-mob-prc-sub', '-');
+    setT('mp-mob-prc-max', '-');
+    setT('mp-mob-prc-avg', '-');
+    setT('mp-mob-prc-min', '-');
+    setT('mp-desk-prc-val', '0.00');
+    setT('mp-desk-prc-sub', '-');
+    setT('mp-desk-prc-max', '-');
+    setT('mp-desk-prc-avg', '-');
+    setT('mp-desk-prc-min', '-');
+    ['mp-mob-prc-delta', 'mp-desk-prc-delta'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.style.display = 'none'; el.textContent = ''; }
+    });
+    return;
+  }
 
-  renderMemberPriceSvg(document.getElementById('mp-mob-price-svg'), 330, 116, data, mpChartActivePrcIdx);
-  renderMemberPriceSvg(document.getElementById('mp-desk-price-svg'), 430, 108, data, mpChartActivePrcIdx);
+  renderMemberPriceSvg(mobSvg, 330, 116, data, mpChartActivePrcIdx);
+  renderMemberPriceSvg(deskSvg, 430, 108, data, mpChartActivePrcIdx);
 
   const prices = data.map(d => d.price);
   const maxP = Math.max(...prices);
   const minP = Math.min(...prices);
   const avgP = prices.reduce((s, v) => s + v, 0) / prices.length;
   const cur = data[mpChartActivePrcIdx] || data[data.length - 1];
-
-  const setT = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
   setT('mp-mob-prc-label', `${cur.typeLabel} · ${cur.roundTitle}`);
   setT('mp-mob-prc-val', cur.price.toFixed(2));
   setT('mp-mob-prc-sub', cur.buyer && cur.buyer !== '-' ? `ผู้ประมูล: ${cur.buyer}` : 'ราคาสุทธิหลังหักค่าบริหารจัดการ');
@@ -1110,6 +1369,7 @@ async function saveMemberPhone() {
     }
 
     // Update in session state
+    if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('members');
     currentMemberUser.phone = newPhone;
     sessionStorage.setItem('rb_member_user', JSON.stringify(currentMemberUser));
 
@@ -1780,6 +2040,50 @@ function initRealtimeSubscriptions() {
     }, 400);
   }
 
+  let dashboardRefreshTimeout = null;
+  let pendingDashboardNewTx = null;
+  function debounceDashboardRefresh(newTx = null) {
+    if (newTx) pendingDashboardNewTx = newTx;
+    if (dashboardRefreshTimeout) clearTimeout(dashboardRefreshTimeout);
+    dashboardRefreshTimeout = setTimeout(() => {
+      const txToFlash = pendingDashboardNewTx;
+      pendingDashboardNewTx = null;
+      if (currentSection === 'dashboard' && !window.isSyncingData && typeof renderDashboard === 'function') {
+        renderDashboard(false, txToFlash);
+      }
+    }, 450);
+  }
+
+  let membersRefreshTimeout = null;
+  function debounceMembersRefresh() {
+    if (membersRefreshTimeout) clearTimeout(membersRefreshTimeout);
+    membersRefreshTimeout = setTimeout(() => {
+      if (!window.isSyncingData) {
+        if (currentSection === 'members' && typeof renderMembers === 'function') {
+          const curQ = document.getElementById('member-search')?.value || '';
+          renderMembers(curQ);
+        }
+        if (currentSection === 'dashboard') {
+          debounceDashboardRefresh();
+        }
+      }
+    }, 450);
+  }
+
+  let deleteToastTimeout = null;
+  let pendingDeleteToastCount = 0;
+  function debounceTxDeleteToast() {
+    pendingDeleteToastCount++;
+    if (deleteToastTimeout) clearTimeout(deleteToastTimeout);
+    deleteToastTimeout = setTimeout(() => {
+      const cnt = pendingDeleteToastCount;
+      pendingDeleteToastCount = 0;
+      if (!window.isSyncingData && cnt > 0) {
+        showToast(cnt > 1 ? `มีการลบรายการรับซื้อในระบบ (${cnt} รายการ)` : 'มีการลบรายการรับซื้อในระบบ', 'info');
+      }
+    }, 500);
+  }
+
   realtimeChannel = sb.channel('dashboard-realtime-changes')
     .on(
       'postgres_changes',
@@ -1995,14 +2299,14 @@ function initRealtimeSubscriptions() {
             } catch (e) {}
           }
           if (!window.isSyncingData) {
-            showToast('มีการลบรายการรับซื้อในระบบ', 'info');
+            debounceTxDeleteToast();
           }
         }
 
-        // Live update dashboard metrics silently without screen flicker (only when not syncing)
+        // Live update dashboard metrics silently without screen flicker (only when not syncing, debounced for bulk safety)
         if (!window.isSyncingData) {
           if (currentSection === 'dashboard') {
-            await renderDashboard(false, payload.eventType === 'INSERT' ? payload.new : null);
+            debounceDashboardRefresh(payload.eventType === 'INSERT' ? payload.new : null);
           }
           if (currentSection === 'history') {
             debounceHistoryFilter();
@@ -2055,8 +2359,7 @@ function initRealtimeSubscriptions() {
             console.warn('Realtime members SQLite sync error:', mRtErr);
           }
         }
-        if (currentSection === 'dashboard') renderDashboard(false);
-        if (currentSection === 'members') renderMembers();
+        debounceMembersRefresh();
       }
     )
     .on(
@@ -2197,6 +2500,12 @@ function initRealtimeSubscriptions() {
         }
         await loadSettings();
         renderSettings();
+        if (currentSection === 'members' && typeof renderMemberSharesTable === 'function') {
+          const sharesPane = document.getElementById('members-pane-shares');
+          if (sharesPane && sharesPane.classList.contains('active')) {
+            renderMemberSharesTable(document.getElementById('member-shares-search')?.value || '');
+          }
+        }
         if (payload.eventType === 'UPDATE') {
           showToast('มีการอัปเดตตั้งค่าลานยาง/ชื่อผู้ประมูลจากเครื่องอื่นแล้ว!', 'info');
         }
@@ -2240,7 +2549,8 @@ function initRealtimeSubscriptions() {
               console.warn('Realtime store_products SQLite insert error:', e);
             }
           }
-          if (!window._isSubmittingPosSale) {
+          const storeEnabled = typeof isFeatureEnabled === 'function' ? isFeatureEnabled('store_pos') : true;
+          if (storeEnabled && !window._isSubmittingPosSale) {
             if (typeof renderStoreProducts === 'function') await renderStoreProducts(true);
             const invQ = document.getElementById('store-search-input')?.value || '';
             if (invQ.trim() && typeof filterStoreProducts === 'function') filterStoreProducts(invQ);
@@ -2248,7 +2558,9 @@ function initRealtimeSubscriptions() {
             if (posQ.trim() && typeof filterPosProducts === 'function') filterPosProducts(posQ);
             else if (typeof renderPosProducts === 'function') renderPosProducts();
           }
-          showToast(`มีสินค้าใหม่เพิ่มจากเครื่องอื่น: ${p.name}!`, 'info');
+          if (storeEnabled) {
+            showToast(`มีสินค้าใหม่เพิ่มจากเครื่องอื่น: ${p.name}!`, 'info');
+          }
         } else if (payload.eventType === 'UPDATE' && p) {
           if (isDesktopApp()) {
             try {
@@ -2401,8 +2713,11 @@ function initRealtimeSubscriptions() {
               console.warn('Realtime store_transactions SQLite insert error:', e);
             }
           }
-          if (currentSection === 'store-inventory' && typeof renderStoreSalesHistory === 'function') await renderStoreSalesHistory(true);
-          showToast(`มีบิลขายสินค้าใหม่จากเครื่องอื่น: ${st.receipt_no || ''} (${formatNumber(st.total_amount)} ฿)`, 'info');
+          const storeEnabled = typeof isFeatureEnabled === 'function' ? isFeatureEnabled('store_pos') : true;
+          if (storeEnabled && currentSection === 'store-inventory' && typeof renderStoreSalesHistory === 'function') await renderStoreSalesHistory(true);
+          if (storeEnabled) {
+            showToast(`มีบิลขายสินค้าใหม่จากเครื่องอื่น: ${st.receipt_no || ''} (${formatNumber(st.total_amount)} ฿)`, 'info');
+          }
         } else if (payload.eventType === 'DELETE') {
           const oldSt = payload.old;
           if (isDesktopApp() && oldSt && oldSt.id) {
@@ -3304,7 +3619,7 @@ function applyFeatureFlagsUI() {
     navigateTo('dashboard');
   }
 
-  // 2. Member Portal login switcher visibility
+  // 2. Member Portal login switcher visibility & active member session guard
   const roleBtnMember = document.getElementById('role-btn-member');
   if (roleBtnMember) roleBtnMember.style.display = memberPortalOn ? '' : 'none';
   if (!memberPortalOn) {
@@ -3312,16 +3627,26 @@ function applyFeatureFlagsUI() {
     if (mForm && mForm.style.display !== 'none' && typeof switchLoginRole === 'function') {
       switchLoginRole('staff');
     }
+    const mpPage = document.getElementById('member-portal-page');
+    if (currentMemberUser && mpPage && mpPage.style.display !== 'none' && typeof handleMemberLogout === 'function') {
+      handleMemberLogout();
+      if (typeof showToast === 'function') showToast('ระบบพอร์ทัลสมาชิกถูกปิดใช้งานโดยผู้ดูแลระบบ', 'warning');
+    }
   }
 
-  // 3. Member Portal "หุ้นของฉัน" & Committee "ข้อมูลหุ้นสมาชิก" tab visibility
+  // 3. Member Portal "หุ้นของฉัน" & Committee "ข้อมูลหุ้นสมาชิก" tab + column visibility
   const dnavShares = document.getElementById('mp-dnav-shares');
   const mtabShares = document.getElementById('mp-mtab-shares');
   const mobNav = document.getElementById('mp-mobile-bottom-nav');
   const memSharesSubBtn = document.getElementById('members-subtab-btn-shares');
+  const memSharesTh = document.getElementById('members-table-th-shares');
   if (dnavShares) dnavShares.style.display = sharesOn ? '' : 'none';
   if (mtabShares) mtabShares.style.display = sharesOn ? '' : 'none';
   if (memSharesSubBtn) memSharesSubBtn.style.display = sharesOn ? '' : 'none';
+  if (memSharesTh) memSharesTh.style.display = sharesOn ? '' : 'none';
+  document.querySelectorAll('.members-share-col').forEach(td => {
+    td.style.display = sharesOn ? '' : 'none';
+  });
   if (mobNav) mobNav.classList.toggle('mp-mob-nav-3cols', !sharesOn);
   if (!sharesOn) {
     const dPaneShares = document.getElementById('mp-dpane-shares');
@@ -3515,7 +3840,10 @@ async function saveLicenseConfig() {
     featuresObj[k] = cb ? Boolean(cb.checked) : true;
   });
 
+  // Preserve existing share_config (and any other nested settings inside license_config) so toggling flags NEVER wipes custom share rules!
+  const existingLicCfg = getLicenseConfig();
   const newCfg = {
+    ...(existingLicCfg && existingLicCfg.share_config ? { share_config: existingLicCfg.share_config } : {}),
     status: document.getElementById('lic-edit-status')?.value || 'active',
     plan_name: document.getElementById('lic-edit-plan')?.value?.trim() || DEFAULT_LICENSE_CONFIG.plan_name,
     expires_at: document.getElementById('lic-edit-expiry')?.value || DEFAULT_LICENSE_CONFIG.expires_at,
@@ -3534,6 +3862,8 @@ async function saveLicenseConfig() {
     let cloudColMissing = false;
     if (isDesktopApp()) {
       await window.desktopDB.update('settings', { license_config: jsonStr }, { id: 1 });
+      // Remove superseded offline settings queue rows so stale flags/lock NEVER replay over newer config!
+      await window.desktopDB.run("DELETE FROM sync_queue WHERE table_name = 'settings'");
       if (sb && !isAppOffline()) {
         try {
           const { error } = await sb.from('settings').update({ license_config: jsonStr }).eq('id', 1);
@@ -3754,6 +4084,8 @@ document.addEventListener('keydown', (e) => {
       ['round-report-modal', () => closeRoundReportModal()],
       ['truck-members-modal', (el) => el.classList.remove('show')],
       ['member-sales-modal', () => closeMemberSalesModal()],
+      ['share-rule-modal', () => typeof closeShareRuleModal === 'function' ? closeShareRuleModal() : null],
+      ['member-share-edit-modal', () => typeof closeMemberShareEditModal === 'function' ? closeMemberShareEditModal() : null],
       ['start-round-modal', () => closeStartRoundModal()],
       ['member-modal', () => closeMemberModal()],
       ['user-modal', () => closeUserModal()],
@@ -4429,7 +4761,12 @@ async function init() {
   } else if (checkMemberAuth()) {
     showLoading();
     try { await loadSettings(); } catch (e) { /* ignore */ }
-    await showMemberPortalApp();
+    if (typeof isFeatureEnabled === 'function' && !isFeatureEnabled('member_portal')) {
+      if (typeof handleMemberLogout === 'function') handleMemberLogout();
+      if (typeof showToast === 'function') showToast('ระบบพอร์ทัลสมาชิกถูกปิดใช้งานโดยผู้ดูแลระบบ', 'warning');
+    } else {
+      await showMemberPortalApp();
+    }
     hideLoading();
   } else {
     document.getElementById('login-page').style.display = 'flex';
