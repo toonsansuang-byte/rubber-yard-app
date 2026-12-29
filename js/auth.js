@@ -652,7 +652,8 @@
           code: memberMatch.code,
           name: memberMatch.name,
           account_no: memberMatch.account_no || '',
-          phone: memberMatch.phone || ''
+          phone: memberMatch.phone || '',
+          share_count: (memberMatch.share_count !== undefined && memberMatch.share_count !== null) ? Number(memberMatch.share_count) : null
         };
 
         sessionStorage.setItem('rb_member_session', 'logged_in');

@@ -272,11 +272,16 @@ async function getCachedWebMembers(force = false) {
     return window.__webCache.members;
   }
   if (!sb || isAppOffline()) return window.__webCache.members || [];
-  const { data, error } = await fetchAllSupabaseRows(() =>
-    sb.from('members').select('id, code, name, phone, account_no, created_at').order('code')
+  let res = await fetchAllSupabaseRows(() =>
+    sb.from('members').select('id, code, name, phone, account_no, share_count, created_at').order('code')
   );
-  if (error) throw error;
-  window.__webCache.members = data || [];
+  if (res && res.error && res.error.message && res.error.message.includes('share_count')) {
+    res = await fetchAllSupabaseRows(() =>
+      sb.from('members').select('id, code, name, phone, account_no, created_at').order('code')
+    );
+  }
+  if (res && res.error) throw res.error;
+  window.__webCache.members = (res && res.data) || [];
   window.__webCache.ts.members = Date.now();
   return window.__webCache.members;
 }
