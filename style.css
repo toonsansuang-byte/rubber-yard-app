@@ -4469,10 +4469,11 @@ input[type="password"]::-ms-clear {
     color: #10B981;
   }
 
-  /* Fixed Clean Ledger Bottom Navigation Bar (Staff 5-Tab) */
+  /* Fixed Clean Ledger Bottom Navigation Bar (Auto-Fit Visible Tabs) */
   #mobile-bottom-nav.mobile-bottom-nav {
     display: grid !important;
-    grid-template-columns: repeat(5, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     position: fixed;
     bottom: 0;
     left: 0;
@@ -5296,10 +5297,11 @@ input[type="password"]::-ms-clear {
     color: #FCA5A5;
   }
 
-  /* Member Portal 4-Tab Hairline Native Bottom Bar */
+  /* Member Portal Hairline Native Bottom Bar (Auto-Fit Visible Tabs) */
   #mp-mobile-bottom-nav.mp-mobile-bottom-nav {
     display: grid !important;
-    grid-template-columns: repeat(4, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     position: fixed;
     bottom: 0;
     left: 0;
