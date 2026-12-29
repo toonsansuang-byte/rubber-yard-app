@@ -929,6 +929,13 @@
             </button>
           </div>
         </div>
+
+        <!-- Per-User Personal Icon Pack Picker (Available to every Admin & Staff account) -->
+        <div class="glass-card" style="margin-top: 16px;">
+          <div class="settings-section-title">ชุดไอคอนและมาสคอตประจำบัญชี (Personal Icon Pack)</div>
+          <p style="font-size:0.8rem; color:var(--text-muted); margin:-6px 0 12px 0;">เลือกสไตล์ไอคอนเฉพาะรหัสผู้ใช้ของคุณเอง เมื่อสลับบัญชีอื่นระบบจะแสดงชุดไอคอนของคนนั้นแยกกันอัตโนมัติ</p>
+          <div id="profile-icon-pack-picker"></div>
+        </div>
       </div>
 
       <!-- ===== USER MANAGEMENT (ADMIN ONLY) ===== -->
@@ -1184,6 +1191,17 @@
                         <span style="font-size:0.75rem; color:var(--text-secondary);">โหมดมืดแบบด้าน ไร้แสงสะท้อน สบายตาตอนกลางคืน</span>
                       </div>
                     </div>
+                  </div>
+                </div>
+
+                <!-- Per-User Personal Icon Pack Selector -->
+                <div class="settings-v2-sec">
+                  <div class="settings-v2-split">
+                    <div class="settings-v2-label">
+                      <h3>ชุดไอคอนประจำบัญชี</h3>
+                      <p>เลือกสไตล์ไอคอนน่ารักหรือแบบทางการเฉพาะรหัสที่ล็อกอินอยู่ (จำแยกตามแต่ละบัญชี ไม่กระทบคนอื่น)</p>
+                    </div>
+                    <div id="settings-icon-pack-picker"></div>
                   </div>
                 </div>
 
@@ -3303,6 +3321,7 @@
   <script src="js/dashboard.js?v=1.3.33"></script>
   <script src="js/history.js?v=1.3.33"></script>
   <script src="js/store.js?v=1.3.33"></script>
+  <script src="js/icon-packs.js?v=1.3.33"></script>
   <script src="app.js?v=1.3.33"></script>
 
   <!-- ===== PRODUCT MODAL (ADD / EDIT) ===== -->

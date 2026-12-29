@@ -6668,6 +6668,130 @@ body[data-theme="industrial-dark"] #section-settings .settings-v2-box-ok {
   }
 }
 
+/* =========================================================
+   PER-USER PERSONAL ICON PACKS (6 Original SVG Packs)
+   ========================================================= */
+.ip-cute-svg {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+.ip-mascot-svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+.user-avatar.has-cute-mascot {
+  background: var(--bg-card, #FFFFFF) !important;
+  border: 1px solid var(--border, #E2E8F0);
+  padding: 2px;
+}
+.ip-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ip-user-badge {
+  font-size: 0.74rem;
+  color: #059669;
+  background: rgba(5, 150, 105, 0.1);
+  border: 1px solid rgba(5, 150, 105, 0.25);
+  padding: 3px 9px;
+  border-radius: 6px;
+}
+[data-theme="industrial-dark"] .ip-user-badge { color: #34D399; }
+.ip-print-note {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.ip-pack-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.ip-pack-card {
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
+  padding: 11px 12px;
+  background: var(--bg-card, #FFFFFF);
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.ip-pack-card:hover {
+  border-color: var(--border-hover, #CBD5E1);
+  background: var(--bg-tertiary, #F8FAFC);
+}
+.ip-pack-card.active {
+  border-color: #059669;
+  background: rgba(5, 150, 105, 0.06);
+}
+.ip-pack-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ip-pack-name {
+  font-size: 0.81rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.ip-pack-check {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--bg-tertiary, #F1F5F9);
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ip-pack-card.active .ip-pack-check {
+  background: #059669;
+  color: #FFFFFF;
+}
+.ip-pack-desc {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.ip-pack-samples {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: var(--bg-input, #FFFFFF);
+  border: 1px solid var(--border);
+}
+.ip-pack-samples .lucide {
+  width: 17px;
+  height: 17px;
+  color: var(--text-secondary);
+}
+@media (max-width: 900px) {
+  .ip-pack-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .ip-pack-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Universal Print Immunity: Force white background & black text when printing regardless of active theme */
 @media print {
   body, body[data-theme="minimal-pos"], body[data-theme="agro-fintech"], body[data-theme="industrial-dark"] {

@@ -60,6 +60,7 @@ async function showApp() {
   if (mpPage) mpPage.style.display = 'none';
   document.getElementById('app').classList.add('active');
   updateUserSidebarUI();
+  if (typeof window.applyUserIconPack === 'function') window.applyUserIconPack();
   await Promise.all([
     loadSettings(),
     typeof loadActiveSeason === 'function' ? loadActiveSeason() : Promise.resolve(),
@@ -2418,6 +2419,9 @@ function updateUserSidebarUI() {
   if (typeof renderLicenseStatusUI === 'function') {
     renderLicenseStatusUI();
   }
+  if (typeof window.applyUserIconPack === 'function') {
+    window.applyUserIconPack();
+  }
 }
 
 function applyThemeMode(theme, persistStaffSetting = true) {
@@ -2774,6 +2778,7 @@ function renderProfile() {
   document.getElementById('profile-old-password').value = '';
   document.getElementById('profile-new-password').value = '';
   document.getElementById('profile-confirm-password').value = '';
+  if (typeof window.renderIconPackPickerUI === 'function') window.renderIconPackPickerUI();
 }
 
 // ========== PROFILE & USER MANAGEMENT (MOVED TO js/auth.js) ==========
@@ -3096,6 +3101,7 @@ async function renderSettings() {
   updateSyncQueueCounts();
   renderActiveSeasonUI();
   renderLicenseStatusUI();
+  if (typeof window.renderIconPackPickerUI === 'function') window.renderIconPackPickerUI();
 }
 
 // ========== LICENSE, MAINTENANCE RENEWAL & SUPER ADMIN CONTROL ==========
