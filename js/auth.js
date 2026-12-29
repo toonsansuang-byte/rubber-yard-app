@@ -391,6 +391,9 @@
     if (typeof window.cleanupRealtimeSubscriptions === 'function') {
       window.cleanupRealtimeSubscriptions();
     }
+    if (typeof window.invalidateWebCache === 'function') {
+      window.invalidateWebCache();
+    }
     sessionStorage.removeItem('rb_session');
     sessionStorage.removeItem('rb_user');
     localStorage.removeItem('rb_user');
@@ -526,6 +529,9 @@
                 };
                 if (Object.prototype.hasOwnProperty.call(memberMatch, 'password')) {
                   syncFields.password = memberMatch.password || '';
+                }
+                if (Object.prototype.hasOwnProperty.call(memberMatch, 'share_count') && memberMatch.share_count !== null && memberMatch.share_count !== undefined) {
+                  syncFields.share_count = Number(memberMatch.share_count);
                 }
                 if (localRows && localRows.length > 0) {
                   await window.desktopDB.update('members', syncFields, { id: localRows[0].id });
@@ -696,6 +702,9 @@
    * จัดการออกจากระบบของสมาชิก
    */
   function handleMemberLogout() {
+    if (typeof window.cleanupMemberPortalRealtime === 'function') {
+      window.cleanupMemberPortalRealtime();
+    }
     sessionStorage.removeItem('rb_member_session');
     sessionStorage.removeItem('rb_member_user');
     window.currentMemberUser = null;
@@ -801,6 +810,7 @@
       sessionStorage.setItem('rb_user', JSON.stringify(window.currentUser));
       try { localStorage.setItem('rb_user', JSON.stringify(window.currentUser)); } catch (e) {}
       if (typeof window.updateUserSidebarUI === 'function') window.updateUserSidebarUI();
+      if (typeof window.renderIconPackPickerUI === 'function') window.renderIconPackPickerUI();
 
       if (typeof window.showToast === 'function') window.showToast('อัปเดตชื่อที่แสดงสำเร็จ!', 'success');
     } catch (err) {

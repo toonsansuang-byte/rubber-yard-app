@@ -12,7 +12,7 @@
 
 // ========== DASHBOARD ==========
 async function renderDashboard(showSpinner = true, newTransaction = null) {
-  const webCacheWarm = !isDesktopApp() && window.__webCache && Array.isArray(window.__webCache.transactions);
+  const webCacheWarm = !isDesktopApp() && window.__webCache && Array.isArray(window.__webCache.transactions) && (Date.now() - (window.__webCache.ts?.transactions || 0)) < 45000;
   const shouldShowSpinner = showSpinner && !isDesktopApp() && !webCacheWarm;
   if (shouldShowSpinner) showLoading();
   try {
@@ -108,7 +108,10 @@ async function renderDashboard(showSpinner = true, newTransaction = null) {
       emptyState.style.display = 'none';
       tbody.closest('.table-container').style.display = 'block';
       tbody.innerHTML = recentTx.map(t => {
-        const isNew = newTransaction && String(t.id) === String(newTransaction.id);
+        const isNew = newTransaction && (
+          String(t.id) === String(newTransaction.id) ||
+          (t.supabase_id && String(t.supabase_id) === String(newTransaction.id))
+        );
         return `
         <tr class="${isNew ? 'new-row-flash' : ''}">
           <td>${formatDateTime(t.date)}</td>

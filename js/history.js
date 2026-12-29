@@ -426,7 +426,7 @@ async function renderHistory() {
 }
 
 async function filterHistory(silent = false) {
-  const webCacheWarm = !isDesktopApp() && window.__webCache && Array.isArray(window.__webCache.transactions);
+  const webCacheWarm = !isDesktopApp() && window.__webCache && Array.isArray(window.__webCache.transactions) && (Date.now() - (window.__webCache.ts?.transactions || 0)) < 45000;
   const shouldShowSpinner = !silent && !isDesktopApp() && !webCacheWarm;
   if (shouldShowSpinner) showLoading();
   try {
@@ -663,6 +663,7 @@ async function deleteSelectedHistory(ids) {
         }
       } catch (chunkErr) {
         if (deletedChunks > 0) {
+          if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('transactions');
           closeConfirmModal();
           await filterHistory();
         }
@@ -789,6 +790,7 @@ async function deleteAllFilteredHistory() {
         }
       } catch (chunkErr) {
         if (deletedChunks > 0) {
+          if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('transactions');
           closeConfirmModal();
           await filterHistory();
         }
@@ -1662,6 +1664,7 @@ async function confirmQuickAssignTruck() {
       throw new Error('ไม่สามารถเปลี่ยนรถพ่วงได้ขณะออฟไลน์บนเว็บแอพ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
 
+    if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('transactions');
     closeQuickAssignTruckModal();
     showToast(`ระบุ "${chosenTruck}" ให้คุณ ${tx.member_name} เรียบร้อยแล้ว!`, 'success');
     await filterHistory();

@@ -9,6 +9,7 @@
 
   // Shared Module State
   let memberSearchTimeout = null;
+  let memberSharesSearchTimeout = null;
 
   // ========== 1. MEMBER CRUD OPERATIONS ==========
 
@@ -99,6 +100,10 @@
         const tbl = tbody.closest('.table-container');
         if (tbl) tbl.style.display = 'block';
 
+        const sharesEnabled = typeof window.isFeatureEnabled === 'function' ? window.isFeatureEnabled('member_shares') : true;
+        const shareTh = document.getElementById('members-table-th-shares');
+        if (shareTh) shareTh.style.display = sharesEnabled ? '' : 'none';
+
         tbody.innerHTML = members.map(m => {
           const shareCnt = resolveMemberShareCount(m);
           return `
@@ -107,7 +112,7 @@
             <td>${escHtml(m.name)}</td>
             <td>${escHtml(m.phone || '-')}</td>
             <td>${escHtml(m.account_no || '-')}</td>
-            <td style="text-align:center;"><span class="member-share-pill">${shareCnt.toLocaleString('th-TH')} หุ้น</span></td>
+            <td class="members-share-col" style="text-align:center;${sharesEnabled ? '' : 'display:none;'}"><span class="member-share-pill">${shareCnt.toLocaleString('th-TH')} หุ้น</span></td>
             <td>
               <button class="btn btn-secondary btn-sm" onclick="showMemberSalesHistory('${escHtml(String(m.code || '').replace(/'/g, "\\'"))}')">
                 ${window.uiIcon('chart', 'lucide-sm')} ประวัติขาย
@@ -172,7 +177,14 @@
       if (nameInput) nameInput.value = member.name;
       if (phoneInput) phoneInput.value = member.phone || '';
       if (accountInput) accountInput.value = member.account_no || '';
-      if (sharesInput) sharesInput.value = resolveMemberShareCount(member);
+      if (sharesInput) {
+        const isAdmin = window.currentUser?.role === 'admin';
+        const sharesEnabled = typeof window.isFeatureEnabled === 'function' ? window.isFeatureEnabled('member_shares') : true;
+        sharesInput.value = resolveMemberShareCount(member);
+        const sharesGroup = sharesInput.closest('.form-group');
+        if (sharesGroup) sharesGroup.style.display = (isAdmin && sharesEnabled) ? '' : 'none';
+        sharesInput.disabled = !(isAdmin && sharesEnabled);
+      }
       if (passwordInput) {
         passwordInput.value = '';
         passwordInput.placeholder = 'เว้นว่างหากไม่เปลี่ยนรหัสผ่าน';
@@ -187,7 +199,14 @@
       if (nameInput) nameInput.value = '';
       if (phoneInput) phoneInput.value = '';
       if (accountInput) accountInput.value = '';
-      if (sharesInput) sharesInput.value = shareCfg.default_shares;
+      if (sharesInput) {
+        const isAdmin = window.currentUser?.role === 'admin';
+        const sharesEnabled = typeof window.isFeatureEnabled === 'function' ? window.isFeatureEnabled('member_shares') : true;
+        sharesInput.value = shareCfg.default_shares;
+        const sharesGroup = sharesInput.closest('.form-group');
+        if (sharesGroup) sharesGroup.style.display = (isAdmin && sharesEnabled) ? '' : 'none';
+        sharesInput.disabled = !(isAdmin && sharesEnabled);
+      }
       if (passwordInput) {
         passwordInput.value = '';
         passwordInput.disabled = false;
@@ -234,12 +253,22 @@
     const phone = document.getElementById('member-phone').value.trim();
     const account_no = document.getElementById('member-account').value.trim();
     const sharesInputEl = document.getElementById('member-shares');
-    const parsedShares = sharesInputEl && sharesInputEl.value !== '' ? parseInt(sharesInputEl.value, 10) : getShareConfig().default_shares;
-    const share_count = isNaN(parsedShares) || parsedShares < 0 ? 0 : parsedShares;
+    const isAdminUser = window.currentUser?.role === 'admin';
+    const sharesFeatureOn = typeof window.isFeatureEnabled === 'function' ? window.isFeatureEnabled('member_shares') : true;
+    const canEditShares = isAdminUser && sharesFeatureOn;
+    let share_count = getShareConfig().default_shares;
+    if (canEditShares && sharesInputEl && sharesInputEl.value.trim() !== '') {
+      const parsedShares = Number(sharesInputEl.value);
+      if (!Number.isFinite(parsedShares) || parsedShares < 0 || !Number.isInteger(parsedShares)) {
+        if (typeof window.showToast === 'function') window.showToast('จำนวนหุ้นต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป', 'error');
+        return;
+      }
+      share_count = parsedShares;
+    }
     const passwordInput = document.getElementById('member-password');
     const password = passwordInput ? passwordInput.value.trim() : '';
 
-    if (hiddenId && password && window.currentUser?.role !== 'admin') {
+    if (hiddenId && password && !isAdminUser) {
       if (typeof window.showToast === 'function') window.showToast('เฉพาะแอดมินเท่านั้นที่สามารถเปลี่ยนรหัสผ่านสมาชิกได้', 'error');
       return;
     }
@@ -266,10 +295,17 @@
       const hashedPassword = password && typeof window.hashPassword === 'function'
         ? await window.hashPassword(password, code)
         : password;
-      const payload = { code, name, phone, account_no, share_count };
-      if (hashedPassword) payload.password = hashedPassword;
-      const cloudPayload = { code, name, phone, account_no, share_count };
-      if (hashedPassword) cloudPayload.password = hashedPassword;
+      const payload = { code, name, phone, account_no };
+      const cloudPayload = { code, name, phone, account_no };
+      // Only allow Admin (with Shares feature enabled) to modify existing member's share_count; new members always initialize share_count
+      if (!hiddenId || canEditShares) {
+        payload.share_count = share_count;
+        cloudPayload.share_count = share_count;
+      }
+      if (hashedPassword) {
+        payload.password = hashedPassword;
+        cloudPayload.password = hashedPassword;
+      }
 
       const runCloudMemberOp = async (fn) => {
         const p = { ...cloudPayload };
@@ -817,32 +853,34 @@
   }
 
   async function saveShareConfig(newShareCfg) {
+    const rawDef = Number(newShareCfg?.default_shares);
+    const rawPar = Number(newShareCfg?.par_value);
     const cleanCfg = {
-      default_shares: Math.max(0, Math.floor(Number(newShareCfg?.default_shares) || 0)),
-      par_value: Math.max(1, Number(newShareCfg?.par_value) || 100)
+      default_shares: (Number.isFinite(rawDef) && rawDef >= 0) ? Math.floor(rawDef) : DEFAULT_SHARE_CONFIG.default_shares,
+      par_value: (Number.isFinite(rawPar) && rawPar >= 1) ? Math.round(rawPar * 100) / 100 : DEFAULT_SHARE_CONFIG.par_value
     };
-    try {
-      localStorage.setItem('setting_share_config', JSON.stringify(cleanCfg));
-    } catch (e) {}
 
     const baseLic = typeof window.getLicenseConfig === 'function' ? window.getLicenseConfig() : {};
     const mergedLic = { ...baseLic, share_config: cleanCfg };
     const jsonStr = JSON.stringify(mergedLic);
 
-    if (window.cachedSettings) {
-      window.cachedSettings.license_config = jsonStr;
-    }
-    try {
-      localStorage.setItem('setting_license_config', jsonStr);
-    } catch (e) {}
-
     if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
       await window.desktopDB.update('settings', { license_config: jsonStr }, { id: 1 });
+      await window.desktopDB.run("DELETE FROM sync_queue WHERE table_name = 'settings'");
+      let cloudOk = false;
       if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
         try {
-          await window.sb.from('settings').update({ license_config: jsonStr }).eq('id', 1);
-        } catch (e) {}
-      } else {
+          const { error } = await window.sb.from('settings').update({ license_config: jsonStr }).eq('id', 1);
+          if (!error) {
+            cloudOk = true;
+          } else {
+            console.warn('[members.js] Cloud update share_config error:', error);
+          }
+        } catch (e) {
+          console.warn('[members.js] Cloud update share_config exception:', e);
+        }
+      }
+      if (!cloudOk) {
         await window.desktopDB.insert('sync_queue', {
           table_name: 'settings',
           action: 'UPDATE',
@@ -851,13 +889,27 @@
         });
       }
     } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-      await window.sb.from('settings').update({ license_config: jsonStr }).eq('id', 1);
+      const { error } = await window.sb.from('settings').update({ license_config: jsonStr }).eq('id', 1);
+      if (error) throw error;
+    } else {
+      throw new Error('ไม่สามารถบันทึกกติกาหุ้นขณะออฟไลน์บนเว็บแอพได้ กรุณาเชื่อมต่ออินเทอร์เน็ต');
     }
+
+    try {
+      localStorage.setItem('setting_share_config', JSON.stringify(cleanCfg));
+    } catch (e) {}
+    if (window.cachedSettings) {
+      window.cachedSettings.license_config = jsonStr;
+    }
+    try {
+      localStorage.setItem('setting_license_config', jsonStr);
+    } catch (e) {}
     return cleanCfg;
   }
 
   function switchMembersSubTab(tabName) {
-    const target = tabName === 'shares' ? 'shares' : 'list';
+    const sharesEnabled = typeof window.isFeatureEnabled === 'function' ? window.isFeatureEnabled('member_shares') : true;
+    const target = (tabName === 'shares' && sharesEnabled) ? 'shares' : 'list';
     ['list', 'shares'].forEach(k => {
       const btn = document.getElementById(`members-subtab-btn-${k}`);
       const pane = document.getElementById(`members-pane-${k}`);
@@ -867,6 +919,11 @@
     if (target === 'shares') {
       renderMemberSharesTable(document.getElementById('member-shares-search')?.value || '');
     }
+  }
+
+  function searchMemberShares(query) {
+    clearTimeout(memberSharesSearchTimeout);
+    memberSharesSearchTimeout = setTimeout(() => renderMemberSharesTable(query), 250);
   }
 
   async function loadAllMembersForShares() {
@@ -990,8 +1047,20 @@
   async function saveShareRuleModal() {
     if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
     if (window.currentUser?.role !== 'admin') return;
-    const std = Math.max(0, Math.floor(Number(document.getElementById('share-rule-std-input')?.value) || 0));
-    const par = Math.max(1, Number(document.getElementById('share-rule-par-input')?.value) || 100);
+    const rawStd = document.getElementById('share-rule-std-input')?.value;
+    const rawPar = document.getElementById('share-rule-par-input')?.value;
+    const stdNum = Number(rawStd);
+    const parNum = Number(rawPar);
+    if (rawStd === '' || !Number.isFinite(stdNum) || stdNum < 0 || !Number.isInteger(stdNum)) {
+      if (typeof window.showToast === 'function') window.showToast('จำนวนหุ้นมาตรฐานต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป', 'error');
+      return;
+    }
+    if (rawPar === '' || !Number.isFinite(parNum) || parNum < 1) {
+      if (typeof window.showToast === 'function') window.showToast('ราคาต่อหุ้นต้องมากกว่าหรือเท่ากับ 1 บาท', 'error');
+      return;
+    }
+    const std = Math.floor(stdNum);
+    const par = Math.round(parNum * 100) / 100;
     if (typeof window.showLoading === 'function') window.showLoading('กำลังบันทึกกติกาหุ้น...');
     try {
       await saveShareConfig({ default_shares: std, par_value: par });
@@ -1037,7 +1106,13 @@
     if (window.currentUser?.role !== 'admin') return;
     const id = document.getElementById('member-share-edit-id')?.value;
     const code = document.getElementById('member-share-edit-code')?.value;
-    const share_count = Math.max(0, Math.floor(Number(document.getElementById('member-share-edit-count')?.value) || 0));
+    const rawCnt = document.getElementById('member-share-edit-count')?.value;
+    const parsedCnt = Number(rawCnt);
+    if (rawCnt === '' || !Number.isFinite(parsedCnt) || parsedCnt < 0 || !Number.isInteger(parsedCnt)) {
+      if (typeof window.showToast === 'function') window.showToast('จำนวนหุ้นต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป', 'error');
+      return;
+    }
+    const share_count = Math.floor(parsedCnt);
 
     if (typeof window.showLoading === 'function') window.showLoading('กำลังบันทึกจำนวนหุ้น...');
     try {
@@ -1045,15 +1120,16 @@
       if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
         if (id) {
           await window.desktopDB.update('members', { share_count }, { id });
+          await window.desktopDB.run('DELETE FROM sync_queue WHERE table_name = "members" AND action = "UPDATE" AND local_id = ?', [id]);
         } else if (code) {
           await window.desktopDB.update('members', { share_count }, { code });
         }
         let cloudOk = false;
         if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline() && code) {
           try {
-            const { error } = await window.sb.from('members').update({ share_count }).eq('code', code);
-            if (!error) cloudOk = true;
-            else if (error.message && error.message.includes('share_count')) cloudColMissing = true;
+            const { data, error } = await window.sb.from('members').update({ share_count }).eq('code', code).select('id');
+            if (!error && data && data.length > 0) cloudOk = true;
+            else if (error && error.message && error.message.includes('share_count')) cloudColMissing = true;
           } catch (e) {}
         }
         if (!cloudOk && code && !cloudColMissing) {
@@ -1063,6 +1139,9 @@
             row_data: JSON.stringify({ code, orig_code: code, share_count }),
             local_id: id || null
           });
+          try {
+            if (typeof window.desktopDB.syncUpload === 'function') window.desktopDB.syncUpload().catch(() => {});
+          } catch (e) {}
         }
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
         const query = id
@@ -1081,8 +1160,11 @@
 
       if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('members');
       closeMemberShareEditModal();
+      const sharesPaneActive = document.getElementById('members-pane-shares')?.classList.contains('active');
       await renderMembers(document.getElementById('member-search')?.value || '');
-      await renderMemberSharesTable(document.getElementById('member-shares-search')?.value || '');
+      if (!sharesPaneActive) {
+        await renderMemberSharesTable(document.getElementById('member-shares-search')?.value || '');
+      }
       if (typeof window.showToast === 'function') {
         if (cloudColMissing) {
           window.showToast('บันทึกในเครื่องแล้ว (กรุณารัน SQL เพิ่มคอลัมน์ share_count ใน Supabase เพื่อซิงค์ขึ้นมือถือสมาชิก)', 'warning');
@@ -1108,6 +1190,7 @@
       msgEl.innerHTML = `
         <span class="confirm-icon"><svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></span>
         ยืนยันกำหนดจำนวนหุ้นมาตรฐานเป็น <strong>${cfg.default_shares} หุ้น (${totalPerPerson} บาท/คน)</strong> ให้สมาชิกทุกคนในระบบใช่หรือไม่?
+        <div style="margin-top:8px; font-size:0.82rem; color:var(--text-muted);">* คำเตือน: รายการที่เคยปรับจำนวนหุ้นรายคนไว้ต่างจากค่ามาตรฐาน จะถูกเปลี่ยนเป็น ${cfg.default_shares} หุ้นทั้งหมดด้วย</div>
       `;
       btn.textContent = 'ยืนยันกำหนดหุ้น';
       btn.className = 'btn btn-primary';
@@ -1123,19 +1206,50 @@
   }
 
   async function executeBulkAssignShares(targetShares) {
-    if (typeof window.showLoading === 'function') window.showLoading(`กำลังกำหนด ${targetShares} หุ้นให้สมาชิกทุกคน...`);
+    if (typeof window.checkLicenseWriteAllowed === 'function' && !window.checkLicenseWriteAllowed()) return;
+    if (window.currentUser?.role !== 'admin') return;
+    const cleanTarget = Math.max(0, Math.floor(Number(targetShares) || 0));
+    if (typeof window.showLoading === 'function') window.showLoading(`กำลังกำหนด ${cleanTarget} หุ้นให้สมาชิกทุกคน...`);
     try {
       let cloudColMissing = false;
+      let queuedOffline = false;
       if (typeof window.isDesktopApp === 'function' && window.isDesktopApp()) {
-        await window.desktopDB.run('UPDATE members SET share_count = ?', [targetShares]);
+        await window.desktopDB.run('UPDATE members SET share_count = ?', [cleanTarget]);
+        let cloudOk = false;
         if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
           try {
-            const { error } = await window.sb.from('members').update({ share_count: targetShares }).neq('code', '');
-            if (error && error.message && error.message.includes('share_count')) cloudColMissing = true;
+            const { error } = await window.sb.from('members').update({ share_count: cleanTarget }).neq('code', '');
+            if (!error) {
+              cloudOk = true;
+            } else if (error.message && error.message.includes('share_count')) {
+              cloudColMissing = true;
+            } else {
+              console.warn('[members.js] Bulk share cloud update error:', error);
+            }
+          } catch (e) {
+            console.warn('[members.js] Bulk share cloud update exception:', e);
+          }
+        }
+        if (!cloudOk && !cloudColMissing) {
+          // Queue per-member updates so offline/failed bulk assign syncs cleanly to Cloud & isn't overwritten by next downloadAll()
+          const allLocal = await window.desktopDB.query('SELECT id, code FROM members') || [];
+          await window.desktopDB.run("DELETE FROM sync_queue WHERE table_name = 'members' AND action = 'UPDATE'");
+          for (const lm of allLocal) {
+            if (!lm.code) continue;
+            await window.desktopDB.insert('sync_queue', {
+              table_name: 'members',
+              action: 'UPDATE',
+              row_data: JSON.stringify({ code: lm.code, orig_code: lm.code, share_count: cleanTarget }),
+              local_id: lm.id || null
+            });
+          }
+          queuedOffline = true;
+          try {
+            if (typeof window.desktopDB.syncUpload === 'function') window.desktopDB.syncUpload().catch(() => {});
           } catch (e) {}
         }
       } else if (window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline()) {
-        const { error } = await window.sb.from('members').update({ share_count: targetShares }).neq('code', '');
+        const { error } = await window.sb.from('members').update({ share_count: cleanTarget }).neq('code', '');
         if (error) {
           if (error.message && error.message.includes('share_count')) {
             throw new Error('กรุณารันคำสั่ง SQL เพิ่มคอลัมน์ share_count ในตาราง members บน Supabase ก่อนครับ');
@@ -1147,13 +1261,18 @@
       }
 
       if (typeof window.invalidateWebCache === 'function') window.invalidateWebCache('members');
+      const sharesPaneActive = document.getElementById('members-pane-shares')?.classList.contains('active');
       await renderMembers(document.getElementById('member-search')?.value || '');
-      await renderMemberSharesTable(document.getElementById('member-shares-search')?.value || '');
+      if (!sharesPaneActive) {
+        await renderMemberSharesTable(document.getElementById('member-shares-search')?.value || '');
+      }
       if (typeof window.showToast === 'function') {
         if (cloudColMissing) {
-          window.showToast(`กำหนด ${targetShares} หุ้นในเครื่องแล้ว (กรุณารัน SQL เพิ่มคอลัมน์ share_count ใน Supabase เพื่อซิงค์ขึ้นมือถือสมาชิก)`, 'warning');
+          window.showToast(`กำหนด ${cleanTarget} หุ้นในเครื่องแล้ว (กรุณารัน SQL เพิ่มคอลัมน์ share_count ใน Supabase เพื่อซิงค์ขึ้นมือถือสมาชิก)`, 'warning');
+        } else if (queuedOffline) {
+          window.showToast(`กำหนด ${cleanTarget} หุ้นในเครื่องแล้ว และบันทึกคิวรอซิงค์ขึ้นคลาวด์อัตโนมัติ`, 'info');
         } else {
-          window.showToast(`กำหนด ${targetShares} หุ้นให้สมาชิกทุกคนเรียบร้อยแล้ว!`, 'success');
+          window.showToast(`กำหนด ${cleanTarget} หุ้นให้สมาชิกทุกคนเรียบร้อยแล้ว!`, 'success');
         }
       }
     } catch (err) {
@@ -1174,21 +1293,38 @@
         if (typeof window.showToast === 'function') window.showToast('ไม่พบไลบรารีส่งออก Excel', 'error');
         return;
       }
+      const safeExcelText = (val) => {
+        const s = String(val ?? '');
+        return /^[=+\-@]/.test(s) ? `'${s}` : s;
+      };
+      let sumShares = 0;
+      let sumCapital = 0;
       const rows = allMembers.map((m, idx) => {
         const sc = resolveMemberShareCount(m);
+        const cap = Math.round(sc * cfg.par_value * 100) / 100;
+        sumShares += sc;
+        sumCapital = Math.round((sumCapital + cap) * 100) / 100;
         return {
           'ลำดับ': idx + 1,
-          'รหัสสมาชิก': m.code || '',
-          'ชื่อ-นามสกุล': m.name || '',
+          'รหัสสมาชิก': safeExcelText(m.code || ''),
+          'ชื่อ-นามสกุล': safeExcelText(m.name || ''),
           'จำนวนหุ้น': sc,
           'ราคาต่อหุ้น (บาท)': cfg.par_value,
-          'ทุนเรือนหุ้นรวม (บาท)': sc * cfg.par_value
+          'ทุนเรือนหุ้นรวม (บาท)': cap
         };
+      });
+      rows.push({
+        'ลำดับ': '',
+        'รหัสสมาชิก': 'รวมทั้งหมด',
+        'ชื่อ-นามสกุล': `${allMembers.length} คน`,
+        'จำนวนหุ้น': sumShares,
+        'ราคาต่อหุ้น (บาท)': cfg.par_value,
+        'ทุนเรือนหุ้นรวม (บาท)': sumCapital
       });
       const ws = window.XLSX.utils.json_to_sheet(rows);
       const wb = window.XLSX.utils.book_new();
       window.XLSX.utils.book_append_sheet(wb, ws, 'ข้อมูลหุ้นสมาชิก');
-      const dStr = new Date().toISOString().slice(0, 10);
+      const dStr = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
       window.XLSX.writeFile(wb, `ทะเบียนหุ้นสมาชิก_${dStr}.xlsx`);
       if (typeof window.showToast === 'function') window.showToast('ส่งออกไฟล์ Excel ข้อมูลหุ้นสมาชิกเรียบร้อยแล้ว', 'success');
     } catch (err) {
@@ -1212,6 +1348,7 @@
   window.saveShareConfig = saveShareConfig;
   window.resolveMemberShareCount = resolveMemberShareCount;
   window.switchMembersSubTab = switchMembersSubTab;
+  window.searchMemberShares = searchMemberShares;
   window.renderMemberSharesTable = renderMemberSharesTable;
   window.openShareRuleModal = openShareRuleModal;
   window.closeShareRuleModal = closeShareRuleModal;

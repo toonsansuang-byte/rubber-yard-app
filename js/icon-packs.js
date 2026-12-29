@@ -150,16 +150,20 @@
     return `user_icon_pack_${userKey || getActiveUserKey()}`;
   }
 
+  function hasPack(key) {
+    return typeof key === 'string' && Object.prototype.hasOwnProperty.call(PACKS, key);
+  }
+
   function getCurrentUserIconPackKey() {
     try {
       const saved = localStorage.getItem(getStorageKey());
-      if (saved && PACKS[saved]) return saved;
+      if (hasPack(saved)) return saved;
     } catch (e) {}
     return 'pro';
   }
 
   function applyUserIconPack(overridePackKey = null) {
-    const key = (overridePackKey && PACKS[overridePackKey]) ? overridePackKey : getCurrentUserIconPackKey();
+    const key = hasPack(overridePackKey) ? overridePackKey : getCurrentUserIconPackKey();
     const pack = PACKS[key] || PACKS.pro;
 
     // 1. Update Left Sidebar Navigation Icons (preserve text, id, onclick 100%)
@@ -241,7 +245,7 @@
   }
 
   function setCurrentUserIconPack(packKey) {
-    if (!PACKS[packKey]) return;
+    if (!hasPack(packKey)) return;
     try {
       localStorage.setItem(getStorageKey(), packKey);
     } catch (e) {}
