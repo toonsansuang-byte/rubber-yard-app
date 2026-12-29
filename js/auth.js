@@ -395,6 +395,7 @@
     sessionStorage.removeItem('rb_user');
     localStorage.removeItem('rb_user');
     window.currentUser = null;
+    if (typeof window.applyUserIconPack === 'function') window.applyUserIconPack('pro');
     if (typeof window.currentSection !== 'undefined') window.currentSection = 'dashboard';
 
     const appEl = document.getElementById('app');
