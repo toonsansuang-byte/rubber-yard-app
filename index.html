@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="ลานยางชุมชน">
   <title>ลานยางพาราชุมชน | ระบบจัดการรับซื้อยาง</title>
-  <link rel="manifest" href="manifest.json?v=1.3.33e">
+  <link rel="manifest" href="manifest.json?v=1.3.33f">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="shortcut icon" href="assets/favicon-32.png">
@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"></noscript>
-  <link rel="stylesheet" href="style.css?v=1.3.33e">
+  <link rel="stylesheet" href="style.css?v=1.3.33f">
   <script>
     (function() {
       try {
@@ -1569,6 +1569,74 @@
                     <button type="button" class="btn btn-primary" onclick="saveLicenseConfig()" style="padding:10px 24px; font-weight:600;">
                       <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> บันทึกสิทธิ์และฟีเจอร์ระบบ
                     </button>
+                  </div>
+
+                  <!-- FEATURE #28: SUPER ADMIN ACCESS ACTIVITY RADAR (SUPER ADMIN ONLY) -->
+                  <div id="sa-activity-card" class="sa-act-section">
+                    <div class="sa-act-head">
+                      <div class="sa-act-head-left">
+                        <h3>
+                          <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                          เรดาร์การเข้าใช้งานระบบ (Access Activity)
+                          <span class="sa-act-lock-pill">เฉพาะ Super Admin</span>
+                        </h3>
+                        <p>ดูรายชื่อสมาชิกและกรรมการที่เข้ามาเปิดใช้งานระบบล่าสุด (1 แถวต่อผู้ใช้ ไม่กระทบความเร็ว)</p>
+                      </div>
+                      <div class="sa-act-head-controls">
+                        <div class="sa-act-range-pills" id="sa-act-range-pills">
+                          <button type="button" class="sa-act-rpill active" data-range="today" onclick="setSuperAdminActivityRange('today')">วันนี้</button>
+                          <button type="button" class="sa-act-rpill" data-range="7d" onclick="setSuperAdminActivityRange('7d')">7 วันล่าสุด</button>
+                          <button type="button" class="sa-act-rpill" data-range="all" onclick="setSuperAdminActivityRange('all')">ทั้งหมด</button>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="loadSuperAdminAccessActivity(true)">
+                          <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg> รีเฟรช
+                        </button>
+                      </div>
+                    </div>
+
+                    <div id="sa-act-status-note" class="sa-act-status-note" style="display:none;"></div>
+
+                    <div class="sa-act-kpi-grid">
+                      <div class="sa-act-kpi">
+                        <div class="sa-act-kpi-lbl"><span>สมาชิกที่เข้ามาดู</span><span id="sa-act-k-range-lbl" style="color:var(--primary-light, #059669); font-weight:700;">วันนี้</span></div>
+                        <div class="sa-act-kpi-val accent"><span id="sa-act-k-members">0</span><span class="sa-act-kpi-unit">คน</span></div>
+                      </div>
+                      <div class="sa-act-kpi">
+                        <div class="sa-act-kpi-lbl"><span>กรรมการ / พนักงาน</span></div>
+                        <div class="sa-act-kpi-val"><span id="sa-act-k-staff">0</span><span class="sa-act-kpi-unit">คน</span></div>
+                      </div>
+                      <div class="sa-act-kpi">
+                        <div class="sa-act-kpi-lbl"><span>ยอดการเข้าใช้งานรวม</span></div>
+                        <div class="sa-act-kpi-val"><span id="sa-act-k-visits">0</span><span class="sa-act-kpi-unit">ครั้ง</span></div>
+                      </div>
+                    </div>
+
+                    <div class="sa-act-toolbar">
+                      <div class="sa-act-role-tabs" id="sa-act-role-tabs">
+                        <button type="button" class="sa-act-rtab active" data-role="member" onclick="setSuperAdminActivityRole('member')">ฝั่งสมาชิก (<span id="sa-act-cnt-member">0</span>)</button>
+                        <button type="button" class="sa-act-rtab" data-role="staff" onclick="setSuperAdminActivityRole('staff')">ฝั่งกรรมการ / พนักงาน (<span id="sa-act-cnt-staff">0</span>)</button>
+                        <button type="button" class="sa-act-rtab" data-role="all" onclick="setSuperAdminActivityRole('all')">ทั้งหมด (<span id="sa-act-cnt-all">0</span>)</button>
+                      </div>
+                      <input type="text" id="sa-act-search" class="form-input sa-act-search" placeholder="ค้นหารหัส หรือ ชื่อผู้ใช้งาน..." oninput="renderSuperAdminAccessActivity()">
+                    </div>
+
+                    <div class="sa-act-table-wrap">
+                      <table class="data-table sa-act-table">
+                        <thead>
+                          <tr>
+                            <th>รหัส / ชื่อผู้ใช้งาน</th>
+                            <th style="text-align:center; width:110px;">กลุ่มผู้ใช้</th>
+                            <th style="width:160px;">อุปกรณ์ / ช่องทาง</th>
+                            <th style="text-align:center; width:100px;">เข้าใช้งาน</th>
+                            <th style="text-align:right; width:170px;">เวลาเข้าล่าสุด</th>
+                          </tr>
+                        </thead>
+                        <tbody id="sa-act-tbody"></tbody>
+                      </table>
+                    </div>
+
+                    <div id="sa-act-mobile-list" class="sa-act-mobile-list"></div>
+                    <div id="sa-act-empty" class="sa-act-empty" style="display:none;">ยังไม่มีรายการเข้าใช้งานในช่วงเวลาที่เลือก</div>
                   </div>
                 </div>
               </div>
@@ -3573,17 +3641,18 @@
 
   <!-- Local JS Libraries (Heavy Export/Logo Scripts Lazy-Loaded On-Demand for Instant Boot!) -->
   <script src="libs/supabase.js"></script>
-  <script src="js/utils.js?v=1.3.33e"></script>
-  <script src="js/db.js?v=1.3.33e"></script>
-  <script src="js/auth.js?v=1.3.33e"></script>
-  <script src="js/members.js?v=1.3.33e"></script>
-  <script src="js/purchase.js?v=1.3.33e"></script>
-  <script src="js/rounds.js?v=1.3.33e"></script>
-  <script src="js/dashboard.js?v=1.3.33e"></script>
-  <script src="js/history.js?v=1.3.33e"></script>
-  <script src="js/store.js?v=1.3.33e"></script>
-  <script src="js/icon-packs.js?v=1.3.33e"></script>
-  <script src="app.js?v=1.3.33e"></script>
+  <script src="js/utils.js?v=1.3.33f"></script>
+  <script src="js/db.js?v=1.3.33f"></script>
+  <script src="js/auth.js?v=1.3.33f"></script>
+  <script src="js/members.js?v=1.3.33f"></script>
+  <script src="js/purchase.js?v=1.3.33f"></script>
+  <script src="js/rounds.js?v=1.3.33f"></script>
+  <script src="js/dashboard.js?v=1.3.33f"></script>
+  <script src="js/history.js?v=1.3.33f"></script>
+  <script src="js/store.js?v=1.3.33f"></script>
+  <script src="js/icon-packs.js?v=1.3.33f"></script>
+  <script src="js/access-activity.js?v=1.3.33f"></script>
+  <script src="app.js?v=1.3.33f"></script>
 
 </body>
 </html>

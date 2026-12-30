@@ -61,6 +61,14 @@ async function showApp() {
   document.getElementById('app').classList.add('active');
   updateUserSidebarUI();
   if (typeof window.applyUserIconPack === 'function') window.applyUserIconPack();
+  if (typeof window.recordAccessActivity === 'function' && window.currentUser) {
+    window.recordAccessActivity(
+      window.currentUser.role === 'admin' ? 'admin' : 'staff',
+      window.currentUser.username,
+      window.currentUser.display_name || window.currentUser.username,
+      false
+    ).catch(() => {});
+  }
   await Promise.all([
     loadSettings(),
     typeof loadActiveSeason === 'function' ? loadActiveSeason() : Promise.resolve(),
@@ -505,6 +513,14 @@ async function showMemberPortalApp() {
     fetchMemberBankRequestStatus()
   ]);
   if (typeof initMemberPortalRealtime === 'function') initMemberPortalRealtime();
+  if (typeof window.recordAccessActivity === 'function' && currentMemberUser && currentMemberUser.code) {
+    window.recordAccessActivity(
+      'member',
+      currentMemberUser.code,
+      currentMemberUser.name || currentMemberUser.code,
+      false
+    ).catch(() => {});
+  }
 }
 
 let memberPortalRealtimeChannel = null;
@@ -3218,6 +3234,9 @@ function switchSettingsTab(tabId) {
       content.style.display = (t === tabId) ? 'block' : 'none';
     }
   });
+  if (tabId === 'system' && isCurrentUserSuperAdmin() && typeof window.loadSuperAdminAccessActivity === 'function') {
+    window.loadSuperAdminAccessActivity(false);
+  }
 
   if (tabId === 'sync') {
     updateSyncQueueCounts();
@@ -3951,6 +3970,7 @@ async function saveLicenseConfig() {
   hideLoading();
 }
 
+window.isCurrentUserSuperAdmin = isCurrentUserSuperAdmin;
 window.checkLicenseWriteAllowed = checkLicenseWriteAllowed;
 window.renderLicenseStatusUI = renderLicenseStatusUI;
 window.dismissLicenseBanner = dismissLicenseBanner;
