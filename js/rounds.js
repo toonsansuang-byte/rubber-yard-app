@@ -2176,7 +2176,7 @@ async function openMarketDeliveryModal(roundId = null) {
   showLoading();
   try {
     if (typeof window.loadScriptOnce === 'function') {
-      try { await window.loadScriptOnce('js/raot-logo.js?v=1.3.33e', () => typeof window.RAOT_LOGO_BASE64 !== 'undefined'); } catch (e) {}
+      try { await window.loadScriptOnce('js/raot-logo.js?v=1.3.33f', () => typeof window.RAOT_LOGO_BASE64 !== 'undefined'); } catch (e) {}
     }
     let round = currentReportRound;
     let transactions = currentReportTxList;
@@ -2675,7 +2675,7 @@ async function openMemberWeightSheetModal(roundId = null) {
   showLoading();
   try {
     if (typeof window.loadScriptOnce === 'function') {
-      try { await window.loadScriptOnce('js/cm-chiangrai-logo.js?v=1.3.33e', () => typeof window.CM_CHIANGRAI_LOGO_BASE64 !== 'undefined'); } catch (e) {}
+      try { await window.loadScriptOnce('js/cm-chiangrai-logo.js?v=1.3.33f', () => typeof window.CM_CHIANGRAI_LOGO_BASE64 !== 'undefined'); } catch (e) {}
     }
     let round = currentReportRound;
     let transactions = currentReportTxList;

@@ -366,6 +366,14 @@
         if (typeof window.showApp === 'function') {
           await window.showApp();
         }
+        if (typeof window.recordAccessActivity === 'function' && window.currentUser) {
+          window.recordAccessActivity(
+            window.currentUser.role === 'admin' ? 'admin' : 'staff',
+            window.currentUser.username,
+            window.currentUser.display_name || window.currentUser.username,
+            true
+          ).catch(() => {});
+        }
         if (typeof window.showToast === 'function') {
           window.showToast(`ยินดีต้อนรับ คุณ${window.currentUser.display_name}!`, 'success');
         }
@@ -399,6 +407,7 @@
     localStorage.removeItem('rb_user');
     window.currentUser = null;
     if (typeof window.applyUserIconPack === 'function') window.applyUserIconPack('pro');
+    if (typeof window.resetSuperAdminAccessActivityState === 'function') window.resetSuperAdminAccessActivityState();
     if (typeof window.currentSection !== 'undefined') window.currentSection = 'dashboard';
 
     const appEl = document.getElementById('app');
@@ -678,6 +687,14 @@
         if (typeof window.showMemberPortalApp === 'function') {
           await window.showMemberPortalApp();
         }
+        if (typeof window.recordAccessActivity === 'function' && window.currentMemberUser) {
+          window.recordAccessActivity(
+            'member',
+            window.currentMemberUser.code,
+            window.currentMemberUser.name || window.currentMemberUser.code,
+            true
+          ).catch(() => {});
+        }
         if (typeof window.showToast === 'function') {
           window.showToast(`ยินดีต้อนรับ คุณ${window.currentMemberUser.name}!`, 'success');
         }
@@ -708,6 +725,9 @@
     sessionStorage.removeItem('rb_member_session');
     sessionStorage.removeItem('rb_member_user');
     window.currentMemberUser = null;
+    if (typeof window.resetSuperAdminAccessActivityState === 'function') {
+      window.resetSuperAdminAccessActivityState();
+    }
     if (typeof window.resetMemberPortalState === 'function') {
       window.resetMemberPortalState();
     }
