@@ -6,6 +6,8 @@
   'use strict';
 
   window.__saActivityCache = [];
+  window.__lastAccessActivityWriteError = '';
+  const _inflightRecordKeys = new Set();
   let currentRange = 'today'; // 'today' | '7d' | 'all'
   let currentRole = 'member'; // 'member' | 'staff' | 'all'
 
@@ -34,8 +36,13 @@
   }
 
   function isMissingTableError(err) {
+    const code = String(err?.code || '').toUpperCase();
     const msg = String(err?.message || err || '').toLowerCase();
-    return msg.includes('user_access_logs') || msg.includes('schema cache') || msg.includes('does not exist') || msg.includes('42p01');
+    if (code === '42P01' || code === 'PGRST205') return true;
+    return msg.includes('could not find the table') ||
+      msg.includes('relation "public.user_access_logs" does not exist') ||
+      msg.includes('relation "user_access_logs" does not exist') ||
+      (msg.includes('schema cache') && msg.includes('user_access_logs'));
   }
 
   function clearSessionLogFlags() {
@@ -60,11 +67,13 @@
     const userKey = `${keyPrefix}:${code.toLowerCase()}`;
     const sessKey = `rb_act_logged_${userKey}`;
 
+    if (_inflightRecordKeys.has(userKey)) return;
     if (!force) {
       try {
         if (sessionStorage.getItem(sessKey) === '1') return;
       } catch (e) {}
     }
+    _inflightRecordKeys.add(userKey);
     try { sessionStorage.setItem(sessKey, '1'); } catch (e) {}
 
     const todayStr = getLocalTodayStr();
@@ -76,6 +85,7 @@
     const isOnline = Boolean(window.sb && typeof window.isAppOffline === 'function' && !window.isAppOffline());
 
     try {
+      window.__lastAccessActivityWriteError = '';
       if (isDesktop) {
         let existing = null;
         try {
@@ -164,6 +174,7 @@
           .maybeSingle();
         if (selErr) {
           if (!isMissingTableError(selErr)) {
+            window.__lastAccessActivityWriteError = `SELECT error (${selErr.code || ''}): ${selErr.message}`;
             console.warn('[access-activity] Cloud select error:', selErr.message);
           }
           return;
@@ -185,12 +196,18 @@
             today_date: todayStr,
             last_seen_at: nowIso
           }, { onConflict: 'user_key' });
-        if (upErr && !isMissingTableError(upErr)) {
-          console.warn('[access-activity] Cloud upsert error:', upErr.message);
+        if (upErr) {
+          if (!isMissingTableError(upErr)) {
+            window.__lastAccessActivityWriteError = `UPSERT error (${upErr.code || ''}): ${upErr.message}`;
+            console.warn('[access-activity] Cloud upsert error:', upErr.message);
+          }
         }
       }
     } catch (err) {
+      window.__lastAccessActivityWriteError = String(err?.message || err);
       console.warn('[access-activity] Record skipped:', err?.message || err);
+    } finally {
+      _inflightRecordKeys.delete(userKey);
     }
   }
 
@@ -290,6 +307,9 @@
       window.__saActivityCache = Array.from(mergedMap.values()).sort(
         (a, b) => new Date(b.last_seen_at || 0) - new Date(a.last_seen_at || 0)
       );
+      if (window.__saActivityCache.length === 0 && window.__lastAccessActivityWriteError) {
+        setStatusNotice('บันทึกประวัติขึ้น Supabase ไม่สำเร็จ (ตรวจสอบ RLS Policy ของตาราง user_access_logs): ' + window.__lastAccessActivityWriteError, 'error');
+      }
       renderSuperAdminAccessActivity();
       if (forceRefresh && !cloudMissingTable && typeof window.showToast === 'function') {
         window.showToast('อัปเดตประวัติการเข้าใช้งานล่าสุดแล้ว', 'success');
@@ -499,6 +519,7 @@
   }
 
   window.recordAccessActivity = recordAccessActivity;
+  window.isAccessActivityMissingTableError = isMissingTableError;
   window.loadSuperAdminAccessActivity = loadSuperAdminAccessActivity;
   window.renderSuperAdminAccessActivity = renderSuperAdminAccessActivity;
   window.setSuperAdminActivityRange = setSuperAdminActivityRange;

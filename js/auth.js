@@ -362,17 +362,23 @@
           setTimeout(() => window.scrollTo(0, 0), 60);
         } catch (e) {}
 
+        // Record login access cleanly (max 2s wait so login stays snappy even on weak 4G)
+        if (typeof window.recordAccessActivity === 'function' && window.currentUser) {
+          try {
+            await Promise.race([
+              window.recordAccessActivity(
+                window.currentUser.role === 'admin' ? 'admin' : 'staff',
+                window.currentUser.username,
+                window.currentUser.display_name || window.currentUser.username,
+                true
+              ),
+              new Promise(r => setTimeout(r, 2000))
+            ]);
+          } catch (e) {}
+        }
         // Show App UI
         if (typeof window.showApp === 'function') {
           await window.showApp();
-        }
-        if (typeof window.recordAccessActivity === 'function' && window.currentUser) {
-          window.recordAccessActivity(
-            window.currentUser.role === 'admin' ? 'admin' : 'staff',
-            window.currentUser.username,
-            window.currentUser.display_name || window.currentUser.username,
-            true
-          ).catch(() => {});
         }
         if (typeof window.showToast === 'function') {
           window.showToast(`ยินดีต้อนรับ คุณ${window.currentUser.display_name}!`, 'success');
@@ -684,16 +690,22 @@
           setTimeout(() => window.scrollTo(0, 0), 60);
         } catch (e) {}
 
+        // Record member login access cleanly before showing portal (max 2s wait so mobile stays snappy)
+        if (typeof window.recordAccessActivity === 'function' && window.currentMemberUser) {
+          try {
+            await Promise.race([
+              window.recordAccessActivity(
+                'member',
+                window.currentMemberUser.code,
+                window.currentMemberUser.name || window.currentMemberUser.code,
+                true
+              ),
+              new Promise(r => setTimeout(r, 2000))
+            ]);
+          } catch (e) {}
+        }
         if (typeof window.showMemberPortalApp === 'function') {
           await window.showMemberPortalApp();
-        }
-        if (typeof window.recordAccessActivity === 'function' && window.currentMemberUser) {
-          window.recordAccessActivity(
-            'member',
-            window.currentMemberUser.code,
-            window.currentMemberUser.name || window.currentMemberUser.code,
-            true
-          ).catch(() => {});
         }
         if (typeof window.showToast === 'function') {
           window.showToast(`ยินดีต้อนรับ คุณ${window.currentMemberUser.name}!`, 'success');
